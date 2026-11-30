@@ -55,8 +55,27 @@ assert.equal(cp.graduationYear, 2028);
 assert.equal(cp.completedCourseIds.length, 1);
 assert.equal(cp.inProgressCourseIds.length, 1);
 assert.ok(cp.evidences.every(e => !CC.hasVerifiedEvidence(e)));
-assert.equal(CC.majorOf('音乐表演'), null);
-const empty=CC.ccProfileFromState({profile:{major:'音乐表演',grade:'大三',gpa:null}});
+assert.equal(CC.majorOf('音乐表演'), 'media_art');
+assert.equal(CC.majorOf('未公开自定义试验班'), null);
+assert.equal(CC.MAJOR_FAMILIES.length, 16);
+assert.equal(CC.MOE_MAJORS.length, 883);
+assert.ok(CC.COMPETITION_CATALOG.length >= 97);
+for (const [mName, expectedFam] of [
+  ['计算机科学与技术', 'cs'], ['通信工程', 'ee_auto'], ['机械电子工程', 'mech_aero'],
+  ['统计学', 'math_phys'], ['化学工程与工艺', 'mat_chem'], ['土木工程', 'civil_geo'],
+  ['环境工程', 'env_energy'], ['动物医学', 'bio_agri'], ['临床医学', 'med_pharm'],
+  ['金融学', 'econ_fin'], ['会计学', 'mgmt_acct'], ['法学', 'law_pub'],
+  ['汉语言文学', 'chinese_hist'], ['英语', 'fl_trans'], ['应用心理学', 'edu_psych'], ['视觉传达设计', 'media_art'],
+]) {
+  assert.equal(CC.majorOf(mName), expectedFam, `Expected ${mName} -> ${expectedFam}`);
+  assert.ok(CC.coursesOfMajor(expectedFam).length >= 15, `Expected >=15 courses for ${expectedFam}`);
+}
+assert.equal(CC.assessExtractedTextQuality('kl\ufffd\ufffdUVmn\ufffdop\ufffdqrs').isGarbled, true);
+const inferredEmb = CC.inferEntryJobFamilyAndSkills({ title: '光流与具身导航算法研究', desc: '基于 PyTorch 与 ROS2 实现单目深度特征聚合与运动控制' });
+assert.equal(inferredEmb.extractedSkills.some(s => s.skillId === 'video_editing'), false);
+assert.equal(inferredEmb.derivedSkills.some(s => s.skillId === 'video_editing'), false);
+assert.notEqual(inferredEmb.family?.id, 'visual-design');
+const empty=CC.ccProfileFromState({profile:{major:'未公开自定义试验班',grade:'大三',gpa:null}});
 assert.equal(empty.graduationYear,null);
 assert.equal(empty.gpaPercent,null);
 const gate={kind:'job',jobType:'campus',hardGate:{minDegree:'bachelor',graduationYears:[2028],minGpaPercent:80}};

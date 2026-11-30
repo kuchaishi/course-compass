@@ -136,7 +136,7 @@
           "maxLength": 1000
         },
         "schemaVersion": {
-          "const": "1.0"
+          "enum": ["1.0", "1.1"]
         },
         "universityId": {
           "type": "string",
@@ -164,8 +164,17 @@
           "enum": [
             "cs_ai",
             "data_ba",
-            "ee_mech",
+            "ee_info",
+            "mech_robo",
+            "civil_arch_env",
+            "mat_chem_bio",
+            "med_ph_pharm",
             "econ_fin",
+            "mgmt_mkt",
+            "law_policy",
+            "media_art_design",
+            "edu_hum_soc",
+            "ee_mech",
             "media_edu_hum"
           ]
         },
@@ -278,7 +287,11 @@
               "cs_core",
               "ee_control_core",
               "econ_fin_core",
-              "research_methods"
+              "research_methods",
+              "law_core",
+              "med_bio_core",
+              "arch_design_core",
+              "chem_mat_core"
             ]
           },
           "uniqueItems": true,
@@ -451,7 +464,7 @@
           "maxLength": 1000
         },
         "schemaVersion": {
-          "const": "1.0"
+          "enum": ["1.0", "1.1"]
         },
         "programId": {
           "type": "string",
@@ -495,6 +508,21 @@
         "majorFamily": {
           "enum": [
             "cs",
+            "ee_auto",
+            "mech_aero",
+            "mat_chem",
+            "env_energy",
+            "civil_geo",
+            "math_phys",
+            "bio_agri",
+            "med_pharm",
+            "econ_fin",
+            "mgmt_acct",
+            "law_pub",
+            "chinese_hist",
+            "fl_trans",
+            "media_art",
+            "edu_psych",
             "mat_mech",
             "econ",
             "chinese",
@@ -610,6 +638,44 @@
             {
               "type": "string",
               "format": "date-time"
+            }
+          ]
+        },
+        "applicantGroupId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S",
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rawProgramTitle": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S",
+              "maxLength": 1000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "isFinalDestination": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "enum": [0, 1]
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
             }
           ]
         }

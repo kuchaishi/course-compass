@@ -55,12 +55,14 @@ const server = createCourseCompassServer({
     assert.doesNotMatch(JSON.stringify(body),/E2E_PRIVATE_SCHOOL|PRIVATE_NAME|13800138000|secret@example\.com/);
     const sys=body.messages[0].content;
     let reply='【综合研判】\n八维字段硬门槛核对清晰，建议重点准备核心工程项目。\n【语义契合与隐含要求】\n- 注重工程落地与联调闭环\n【有据简历定制改写】\n- 完成机电控制模块联调，故障定位耗时缩短 [待补充实测数据]\n【针对性面试追问】\n- 请说明一次软硬件联调排障的完整链路？\n【两周冲刺补短板】\n- 整理一份包含实测日志的最小复现仓库';
-    if(sys.includes('JD 深度拆解助手')){
+    if(sys.includes('JD 深度拆解')){
       reply='【岗位定位】\n面向工程研发与测试联调的核心技术岗。\n【核心硬门槛】\n- 相关工科专业背景\n【加分亮点】\n- 有实际模块开发记录\n【注意事项】\n- 投递前核对最新招聘状态与出勤周期';
-    }else if(sys.includes('选岗对比参谋')){
+    }else if(sys.includes('选岗对比')){
       reply='【选岗优先序】\n优先投递职责更聚焦、来源更明确的首选岗位。\n【关键差异权衡】\n- 两岗在城市与核心技术侧重上存在互补\n【投递策略】\n- 按岗位核心词分别微调简历首屏项目';
-    }else if(sys.includes('经历证据化助手')){
+    }else if(sys.includes('经历证据化')){
       reply='【项目化定位】\n课程实验转化为可复现的工程验证项目。\n【有据简历要点】\n- 独立完成核心模块实验验证，关键指标提升 [待补充实测数据]\n【强化动作】\n- 补齐实验对比数据表与复现说明\n【求职提示】\n- 面试常追问本人独立负责的边界';
+    }else if(sys.includes('航线总参谋')){
+      reply='结合你的档案，建议优先完成 1 个可验证代表作并兼顾本专业深耕与交叉复合岗位。\n【建议追问】\n- 接下来两周我该优先补哪一项实证？\n- 我的专业参加哪项白名单竞赛性价比最高？';
     }
     if(!body.stream) return Response.json({message:{content:reply}});
     const chunks=[reply.slice(0,22),reply.slice(22)].map(piece=>JSON.stringify({message:{content:piece}})+'\n');
@@ -481,8 +483,12 @@ try {
   assert.equal((await savedState()).jobs.filters.company,'all');
   await page.locator('.cc-employment-nav [data-mode="home"]').click();
   const familyId='backend',directionId='software';
-  await page.getByRole('button',{name:'探索其他方向',exact:true}).click();
-  await page.locator(`[data-action="cc-direction"][data-pref="primary"][data-id="${directionId}"]`).click();
+  const homePrefs=page.locator('details.cc-preferences');
+  if(!await homePrefs.evaluate(node=>node.open)) await homePrefs.locator('summary').click();
+  await page.locator(`[data-action="cc-dir-role"][data-pref="primary"][data-id="${directionId}"]`).click();
+  const atlasDir=page.locator('details.cc-atlas-directory');
+  if(!await atlasDir.evaluate(node=>node.open)) await atlasDir.locator('summary').click();
+  await atlasDir.locator(`[data-action="cc-open-direction"][data-id="${directionId}"]`).click();
   assert.equal((await savedState()).jobs.preferences.primaryDirectionId,directionId);
   assert.equal((await savedState()).jobs.viewMode,'direction');
   assert.equal(new URL(page.url()).hash,'#jobs/direction/software');
@@ -692,13 +698,15 @@ try {
   await page.locator('#cc-postmortem-form input[name="question"]').fill('被追问 Redis 缓存击穿与 Kafka 消息幂等');
   await page.locator('#cc-postmortem-form [type="submit"]').click();
   await page.locator('[data-action="cc-postmortem-practice"][data-skill="redis"]').waitFor();
-  await page.locator('.cc-employment-nav [data-mode="roadmap"]').click();
+  await page.locator('.nav-item[data-module="roadmap"]').click();
   await page.locator('.cc-bili-btn').first().waitFor();
   await page.locator('[data-cc-coldstart="suppressed"]').waitFor();
+  await page.locator('.nav-item[data-module="jobs"]').click();
   await page.locator('.cc-employment-nav [data-mode="home"]').click();
   await page.locator('[data-cc-switch-persona]').selectOption('p_mat');
-  await page.locator('.cc-employment-nav [data-mode="roadmap"]').click();
+  await page.locator('.nav-item[data-module="roadmap"]').click();
   await page.locator('[data-cc-coldstart="active"]').waitFor();
+  await page.locator('.nav-item[data-module="jobs"]').click();
   await page.locator('.cc-employment-nav [data-mode="home"]').click();
   await page.locator('.cc-preferences > summary').click();
   await page.locator('#cc-preferences-form input[name="personalized"]').uncheck();
@@ -759,8 +767,7 @@ try {
   await reviewPage.getByRole('button',{name:'有帮助',exact:true}).click();
   await reviewPage.getByRole('button',{name:'符合方向',exact:true}).click();
   await reviewPage.locator('[data-action="cc-close-job"]').click();
-  await reviewPage.locator('.cc-preferences > summary').click();
-  await reviewPage.getByText('试用评测',{exact:true}).click();
+  await reviewPage.locator('.nav-item[data-module="tech"]').click();
   await reviewPage.getByRole('button',{name:'打开试用问卷',exact:false}).click();
   const questionnaire=reviewPage.locator('#cc-pilot-form');
   await questionnaire.locator('input[name="scoreMeaning"][value="profile_alignment"]').check();
@@ -955,7 +962,7 @@ try {
     assert.equal(await vaultPage.locator('.cc-quick-tools').count(), 0, 'Duplicate quick tools bar must be removed');
     assert.equal(await vaultPage.getByText('求职就绪度概览', { exact: false }).count(), 0, 'Fake KPI strip must be removed');
     assert.equal(await vaultPage.getByLabel('31.8万校招仓定向直通车').count(), 0, 'Duplicate warehouse strip must be removed from home');
-    const jobsDirName = (await vaultPage.locator('.cc-direction-card h3').first().textContent()).trim();
+    const jobsDirName = (await vaultPage.locator('.cc-atlas-star strong').first().textContent()).trim();
     assert.equal(diagDirName, jobsDirName, 'Diagnosis direction must match Employment direction card');
     await vaultPage.locator('.cc-employment-nav [data-mode="list"]').click();
     await vaultPage.locator('.cc-job-card [data-action="cc-save-job"]').first().click();
@@ -1007,8 +1014,8 @@ try {
     await vaultPage.locator('[data-action="profile-save"]').click();
     await vaultPage.locator('.nav-item[data-module="jobs"]').click();
     assert.ok(await vaultPage.locator('.cc-profile-bar').getByText('已继承课设/实验 1 项', { exact: false }).first().isVisible());
-    assert.ok(await vaultPage.getByRole('heading', { name: '方向与岗位族', exact: true }).isVisible());
-    assert.ok(await vaultPage.getByRole('heading', { name: '软件开发', exact: true }).first().isVisible());
+    assert.ok(await vaultPage.getByLabel('岗位大类星图').isVisible());
+    assert.ok(await vaultPage.locator('.cc-atlas-star strong').filter({ hasText: '软件开发' }).first().isVisible());
 
     // Verify Experience Intel M0-M4 full UX loop: Home 4-slot digest -> Diagnosis peer cards -> Adopt to Conflict workload -> Import interview questions -> Zero-knowledge feedback
     await vaultPage.locator('.nav-item[data-module="dash"]').click();
@@ -1093,7 +1100,7 @@ try {
     await abroadPage.locator('[data-action="abroad-open-outline"][data-id="e2e_program"]').click();
     assert.ok(await abroadPage.locator('#abroad-outline-preview').getByText('程序设计基础', { exact:false }).isVisible());
     await abroadPage.locator('[data-action="abroad-tab"][data-tab="shortlist"]').click();
-    assert.equal(await abroadPage.locator('[data-abroad-stage="e2e_program"]').inputValue(), 'submitted');
+    assert.equal(await abroadPage.locator('[data-action="abroad-stage"][data-id="e2e_program"][data-stage="submitted"]').getAttribute('aria-pressed'), 'true');
     await nav('conflict');
     const deadlines = abroadPage.locator('[data-abroad-deadline]');
     assert.equal(await deadlines.count(), 2);
@@ -1105,6 +1112,45 @@ try {
     assert.equal(await abroadPage.locator('[data-abroad-stage="e2e_program"]').inputValue(), 'submitted');
   } finally {
     await abroadPage.close();
+  }
+
+  const v3Page = await browser.newPage({ locale: 'zh-CN', timezoneId: 'Asia/Shanghai' });
+  try {
+    v3Page.on('pageerror', error => errors.push(error.message));
+    await v3Page.route('**/*', route => route.request().url().startsWith(origin + '/')
+      ? route.continue()
+      : route.fulfill({ status: 200, body: '' }));
+    await v3Page.goto(origin);
+    // 1. Test Global Copilot Drawer
+    await v3Page.locator('#copilot-open-btn').click();
+    assert.ok(await v3Page.locator('#copilot-drawer.show').isVisible(), 'Global Copilot drawer should slide open');
+    await v3Page.locator('#copilot-chat-input').fill('动物医学本科生想兼顾深耕和交叉破局该怎么准备？');
+    await v3Page.locator('#copilot-send-btn').click();
+    await v3Page.locator('#copilot-chat-body .cp-msg.ai').filter({ hasText: '可验证代表作' }).waitFor();
+    await v3Page.locator('[data-action="copilot-drawer-close"]').click();
+    // 2. Test Full-Field Editable Resume Import Workbench
+    await v3Page.locator('.nav-item[data-module="profile"]').click();
+    await v3Page.locator('[data-action="cc-open-resume-import"]').click();
+    await v3Page.locator('#cc-full-resume-parse textarea[name="fullResume"]').fill(
+      '教育背景\n中国农业大学 ｜ 动物医学 ｜ 2023.09 - 2027.06\n平均学分绩：87.5/100\n主修课程：兽医内科学、兽医药理学、生物统计\n\n科研与项目经历\n伴侣动物传染病分子诊断试剂盒优化 ｜ 2025.03 - 2025.10\n- 负责 PCR 引物设计与临床样本灵敏度对比实验，提升检出率 12%。'
+    );
+    await v3Page.locator('#cc-full-resume-parse button[type="submit"]').click();
+    await v3Page.locator('#cc-resume-import-modal input[name="pr_major"]').waitFor();
+    assert.equal(await v3Page.locator('#cc-resume-import-modal input[name="pr_major"]').inputValue(), '动物医学');
+    // Inline edit major, title, role, and description directly inside the modal
+    await v3Page.locator('#cc-resume-import-modal input[name="pr_school"]').fill('华中农业大学');
+    await v3Page.locator('#cc-resume-import-modal input[name="title_0"]').fill('犬细小病毒快速分子诊断试剂研发');
+    await v3Page.locator('#cc-resume-import-modal input[name="role_0"]').fill('实验设计与数据分析负责人');
+    await v3Page.locator('#cc-resume-import-modal textarea[name="desc_0"]').fill('独立完成 80 例样本 qPCR 对照验证与 R 统计建模。');
+    await v3Page.locator('#cc-full-resume-apply button[type="submit"]').click();
+    const v3Saved = await v3Page.evaluate(() => JSON.parse(localStorage.getItem('course-compass-v1')));
+    assert.equal(v3Saved.profile.school, '华中农业大学');
+    assert.equal(v3Saved.profile.major, '动物医学');
+    assert.equal(v3Saved.profile.achievements[0].title, '犬细小病毒快速分子诊断试剂研发');
+    assert.equal(v3Saved.profile.achievements[0].role, '实验设计与数据分析负责人');
+    assert.match(v3Saved.profile.achievements[0].desc, /80 例样本 qPCR/);
+  } finally {
+    await v3Page.close();
   }
 
   assert.deepEqual(errors, []);

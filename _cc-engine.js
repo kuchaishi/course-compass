@@ -64,7 +64,43 @@
     'docker': { skillId: 'linux_deploy', subTag: 'Docker' },
     'ubuntu': { skillId: 'linux_deploy', subTag: 'Ubuntu' },
   };
-  const SKILL_BY_ID = new Map([...D.skills, ...EXTRA_SKILLS.map(([id, name]) => ({ id, name, category: '行业硬核技能' }))].map(s => [s.id, s]));
+  const V3_EXTRA_SKILLS = [
+    ['legal_research','法律检索与案例研判','法学公管'],['contract_review','合同起草与合规审查','法学公管'],
+    ['bar_exam','法律职业资格/法考A证','法学公管'],['ip_compliance','知识产权与专利实务','法学公管'],
+    ['public_policy','政策分析与行政实务','法学公管'],['litigation_arbitration','诉讼仲裁文书与庭审实务','法学公管'],
+    ['gcp_clinical','GCP临床试验与监查','医药健康'],['pharmacovigilance','药物警戒PV与医学注册','医药健康'],
+    ['medical_writing','医学撰写与文献循证','医药健康'],['molecular_bio','分子克隆与细胞实验','医药生科'],
+    ['chromatography_ms','色谱质谱与药物分析','医药化工'],['epi_biostat','流行病学调查与医学统计','医药健康'],
+    ['medical_imaging_diag','医学影像与临床检验诊断','医药健康'],['food_qc_haccp','食品理化检测与HACCP体系','生科农食'],
+    ['vet_clinical','兽医临床诊断与疫病防控','生科农食'],['bioinformatics','生物信息学与组学分析','生科农食'],
+    ['plant_breeding','作物栽培与现代育种','生科农食'],['bioprocess_ferment','微生物发酵与生物分离工程','生科农食'],
+    ['bim_revit','BIM建模与Revit协同','土建测绘'],['cost_bidding','工程造价与招投标计量','土建测绘'],
+    ['gis_spatial','GIS空间分析与遥感解译','土建测绘'],['urban_planning','国土空间与城乡规划设计','土建测绘'],
+    ['structural_calc','结构计算与PKPM/YJK建模','土建测绘'],['gnss_surveying','GNSS精密测绘与点云处理','土建测绘'],
+    ['chem_process_aspen','化工流程模拟Aspen Plus','材料化工'],['ehs_safety','化工过程安全与EHS管理','材料化工'],
+    ['eia_carbon','环境影响评价与双碳核算','能源环境'],['thermal_storage','热管理与储能系统设计','能源环境'],
+    ['semicon_process','半导体工艺与薄膜表征','材料电子'],['mat_characterization','材料微观表征XRD/SEM/TEM','材料化工'],
+    ['water_waste_treat','水污染控制与固废处理工艺','能源环境'],['pv_wind_grid','光伏风电系统与微电网仿真','能源环境'],
+    ['power_grid_relay','电力系统潮流与继电保护','电子电气'],['rf_signal_dsp','信号处理与射频通信仿真','电子电气'],
+    ['cae_cfd_sim','流体与多物理场仿真ANSYS/CFD','机械车辆'],['cnc_cam_mfg','数控加工CAM与精密公差GD&T','机械车辆'],
+    ['math_modeling_opt','运筹优化与数学建模求解器','数理统计'],['actuarial_pricing','精算建模与寿险非寿险定价','数理金融'],
+    ['cpa_accounting','企业会计准则与CPA实务','经管财会'],['tax_planning','税务申报与税务筹划','经管财会'],
+    ['risk_compliance','金融风控与内控合规','经管财会'],['quant_backtest','量化因子挖掘与回测','数理金融'],
+    ['supply_erp','ERP系统与供应链协同','经管财会'],['intl_trade_customs','国际贸易实务与跨境结算单证','经管外语'],
+    ['figma_uiux','Figma交互原型与设计系统','艺术传媒'],['visual_branding','品牌视觉与版式设计','艺术传媒'],
+    ['3d_modeling_dcc','Blender/C4D三维视觉与渲染','艺术传媒'],['game_ta','游戏引擎美术与Shader基础','艺术传媒'],
+    ['av_production','视听影视摄制与音频后期制作','艺术传媒'],['translation_catti','笔译口译实务与CATTI','外语国际'],
+    ['cross_border_bd','海外市场拓展与跨文化商务','外语国际'],['multilingual_loc','多语种本地化与术语管理','外语国际'],
+    ['foreign_lang_proficiency','外语专四专八与小语种认证','外语国际'],['teacher_cert','教师资格证与课堂教学实训','教育心理'],
+    ['psych_assessment','心理测量与量表统计分析','教育心理'],['ux_research','用户体验研究UXR与可用性测试','教育心理'],
+    ['counseling_eap','心理咨询访谈与EAP辅导实务','教育心理'],['archival_museum','文献考据与文博策展实务','人文文博'],
+    ['ancient_philology','古籍整理校勘与出版编校实务','人文文博'],
+  ];
+  const SKILL_BY_ID = new Map([
+    ...V3_EXTRA_SKILLS.map(([id, name, category]) => ({ id, name, category })),
+    ...D.skills,
+    ...EXTRA_SKILLS.map(([id, name]) => ({ id, name, category: '行业硬核技能' })),
+  ].map(s => [s.id, s]));
   const COURSE_BY_ID = new Map(D.courses.map((c) => [c.id, c]));
   const JOB_BY_ID = new Map(D.jobs.map((j) => [j.id, j]));
   const ALIASES = {
@@ -83,7 +119,24 @@
   const round3 = (n) => Math.round(n * 1000) / 1000;
   const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const isAscii = (a) => /^[\x20-\x7e]+$/.test(a);
-  const coursesOfMajor = (m) => D.courses.filter((c) => c.major === m);
+  const DEFAULT_LEGACY_COURSE_FAMILY_MAP = {
+    cs_intro: 'cs', cs_ds: 'cs', cs_db: 'cs', cs_java: 'cs', cs_statistics: 'cs', cs_os: 'cs',
+    cs_net: 'cs', cs_web: 'cs', cs_se: 'cs', cs_ml: 'cs', cs_ai: 'cs',
+    chn_modern: 'chinese_hist', chn_writing: 'chinese_hist', chn_literature: 'chinese_hist',
+    chn_media: 'chinese_hist', chn_marketing: 'chinese_hist', chn_statistics: 'chinese_hist',
+    chn_admin: 'chinese_hist', chn_research: 'chinese_hist', chn_ai: 'chinese_hist', chn_speech: 'chinese_hist',
+    econ_math: 'econ_fin', econ_micro: 'econ_fin', econ_finance: 'econ_fin',
+    econ_statistics: 'econ_fin', econ_invest: 'econ_fin', econ_ba: 'econ_fin',
+    econ_accounting: 'mgmt_acct', econ_marketing: 'mgmt_acct', econ_audit: 'mgmt_acct', econ_consult: 'mgmt_acct',
+    mm_math: 'mech_aero', mm_cad: 'mech_aero', mm_mechanics: 'mech_aero', mm_design: 'mech_aero', mm_automation: 'mech_aero',
+    mm_materials: 'mat_chem', mm_quality: 'mat_chem', mm_process: 'mat_chem', mm_battery: 'mat_chem', mm_experiment: 'mat_chem',
+  };
+  const LEGACY_COURSE_FAMILY_MAP = D.legacyCourseFamilyMap || DEFAULT_LEGACY_COURSE_FAMILY_MAP;
+  const coursesOfMajor = (m) => {
+    if (!m) return [];
+    if (['chinese', 'econ', 'mat_mech'].includes(m)) return D.courses.filter((c) => c.major === m);
+    return D.courses.filter((c) => c.major === m || LEGACY_COURSE_FAMILY_MAP[c.id] === m);
+  };
   const rankPercent = (p) => (p.rank ? (p.rank.position / p.rank.total) * 100 : null);
   const skillName = (id) => (SKILL_BY_ID.get(id) ? SKILL_BY_ID.get(id).name : id);
   const courseName = (id) => (COURSE_BY_ID.get(id) ? COURSE_BY_ID.get(id).name : id);
@@ -1524,14 +1577,373 @@
   ];
   PORTALS.forEach((p) => SOURCES.push(p));
 
+  /* ---- 全专业统一竞赛中枢（97 项教育部白名单与高认可赛事，归一化 16 专业族 + 时间线 + 双语 CV 映射） ---- */
+  const COMP_MAJOR_EXPAND = {
+    cs: ['cs', 'math_phys'],
+    mat_mech: ['mech_aero', 'ee_auto', 'mat_chem', 'mat_mech'],
+    econ: ['econ_fin', 'mgmt_acct', 'econ'],
+    chinese: ['chinese_hist', 'media_art', 'fl_trans', 'edu_psych', 'chinese'],
+    med: ['med_pharm', 'bio_agri'],
+    civil: ['civil_geo'],
+    chem: ['mat_chem', 'env_energy'],
+    art: ['media_art'],
+    geo: ['civil_geo'],
+    env: ['env_energy', 'mat_chem'],
+    agri: ['bio_agri'],
+    law: ['law_pub'],
+    edu: ['edu_psych', 'chinese_hist'],
+    lang: ['fl_trans', 'chinese_hist'],
+  };
+  function expandCompMajors(rawMajors = []) {
+    const out = new Set();
+    for (const m of rawMajors) {
+      if (COMP_MAJOR_EXPAND[m]) for (const x of COMP_MAJOR_EXPAND[m]) out.add(x);
+      else out.add(m);
+    }
+    return [...out];
+  }
+  const COMP_CATEGORY_SCHEDULE = {
+    '程序设计竞赛': { signupMonths: [10, 11, 3], finalMonths: [4, 5, 8], estPrepHours: 48, enTag: 'Programming & Algorithmic Competition' },
+    '软件设计': { signupMonths: [3, 4], finalMonths: [7, 8], estPrepHours: 64, enTag: 'Collegiate Software System Design Contest' },
+    '信息安全': { signupMonths: [3, 4], finalMonths: [7, 8], estPrepHours: 56, enTag: 'National Collegiate Information Security Contest (CTF & Works)' },
+    '数学建模': { signupMonths: [1, 7, 8], finalMonths: [2, 9], estPrepHours: 45, enTag: 'Mathematical Contest in Modeling (CUMCM / MCM-ICM)' },
+    '统计与数据分析': { signupMonths: [11, 3], finalMonths: [5, 7], estPrepHours: 44, enTag: 'National Collegiate Statistical Modeling & Market Research Contest' },
+    '电子与智能硬件': { signupMonths: [3, 4, 5], finalMonths: [7, 8], estPrepHours: 72, enTag: 'National Collegiate Electronics, Embedded & Robotics Contest' },
+    '机械与工程实践': { signupMonths: [3, 4], finalMonths: [7, 8, 10], estPrepHours: 60, enTag: 'National Collegiate Mechanical & Engineering Innovation Contest' },
+    '土木建筑与水利': { signupMonths: [3, 4], finalMonths: [7, 8, 10], estPrepHours: 56, enTag: 'Collegiate Structural, BIM & Urban-Water Engineering Design Contest' },
+    '化学化工': { signupMonths: [3, 4], finalMonths: [7, 8], estPrepHours: 58, enTag: 'National Collegiate Chemical Process & Experiment Innovation Contest' },
+    '能源与环境': { signupMonths: [3, 4], finalMonths: [7, 8], estPrepHours: 50, enTag: 'National Collegiate Energy Conservation & Carbon-Neutral Contest' },
+    '地质与测绘': { signupMonths: [4, 5], finalMonths: [8, 10], estPrepHours: 46, enTag: 'National Collegiate Geomatics & Geological Skills Contest' },
+    '医学生命': { signupMonths: [3, 4], finalMonths: [7, 8, 10], estPrepHours: 54, enTag: 'National Collegiate Biomedical, Clinical & Life Sciences Contest' },
+    '农林与生物': { signupMonths: [4, 5], finalMonths: [8, 10], estPrepHours: 52, enTag: 'International Collegiate Smart Agricultural & Bio-Engineering Contest' },
+    '经管': { signupMonths: [3, 4, 9], finalMonths: [6, 11], estPrepHours: 40, enTag: 'National Collegiate Finance, Tax & Accounting Case Competition' },
+    '创新创业': { signupMonths: [4, 5, 6], finalMonths: [8, 10], estPrepHours: 56, enTag: 'China International College Students Innovation & Entrepreneurship Competition' },
+    '学术科技': { signupMonths: [3, 4], finalMonths: [9, 10], estPrepHours: 64, enTag: 'Challenge Cup National Undergraduate Curricular Academic Science Contest' },
+    '设计与传媒': { signupMonths: [3, 4, 5], finalMonths: [6, 8], estPrepHours: 42, enTag: 'National Collegiate Digital Media, Visual & Industrial Design Award' },
+    '文科·创意传播': { signupMonths: [3, 4, 5], finalMonths: [6, 8], estPrepHours: 40, enTag: 'National Collegiate Advertising Art Contest' },
+    '文科·语言文化': { signupMonths: [4, 5], finalMonths: [8, 10], estPrepHours: 36, enTag: 'National Chinese Classics Recitation, Writing & Lecturing Contest' },
+    '外语能力': { signupMonths: [5, 9], finalMonths: [10, 12], estPrepHours: 36, enTag: 'National Foreign Language Public Speaking, Translation & Intercultural Contest' },
+    '法学与公管': { signupMonths: [3, 9], finalMonths: [5, 11], estPrepHours: 52, enTag: 'National Moot Court & Public Policy Case Competition' },
+    '教育与心理': { signupMonths: [4, 9], finalMonths: [7, 11], estPrepHours: 44, enTag: 'National Normal University Teaching Skills & Applied Psychology Contest' },
+    '职业技能': { signupMonths: [4, 5], finalMonths: [8, 10], estPrepHours: 45, enTag: 'WorldSkills & Vocational Technical Innovation Competition' },
+  };
+  const COMP_EN_OVERRIDES = {
+    comp_lanqiao: 'Lanqiao Cup National Software and Information Technology Professionals Competition',
+    comp_acm: 'ICPC / CCPC International Collegiate Programming Contest',
+    comp_mcm: 'CUMCM / COMAP Mathematical Contest in Modeling (MCM/ICM)',
+    comp_hulianwang: 'China International College Students Innovation Competition (Internet+)',
+    comp_tiaozhanbei: 'Challenge Cup National Undergraduate Academic Science and Technology Contest',
+    comp_softcup: '"China Software Cup" College Student Software Design Competition',
+    comp_daguangsai: 'National College Mechanical & Advertising Art Design Competition (NCDA-Ad)',
+    comp_nuedc: 'National Undergraduate Electronics Design Contest (NUEDC)',
+    comp_smartcar: 'National University Students Intelligent Car Race',
+    comp_robomaster: 'DJI RoboMaster University Championship (RMUC)',
+    comp_tjjm: 'National College Student Statistical Modeling Competition',
+    comp_shidiao: 'National College Student Market Survey and Analysis Competition',
+    comp_uchallenge: 'FLTRP·ETIC Cup National Foreign Language Proficiency Competition',
+    comp_jessup_moot: 'Jessup / Lee & Li Cup National Collegiate Moot Court Competition',
+    comp_pub_case: 'China Collegiate Public Policy & Governance Case Competition',
+    comp_teach_skill: 'Tin Ka Ping Cup National Teaching Skills Competition for Normal University Students',
+    comp_psych_innov: 'National Collegiate Applied Psychology & Counseling Case Innovation Contest',
+    comp_yaoxue: 'National Collegiate Pharmaceutical Sciences Innovation Forum & Experiment Contest',
+  };
+  const COMP_CAHE_SRC = 'https://www.cahe.edu.cn/site/content/16011.html';
+  const mkCompExtra = (o) => ({
+    id: o.id, kind: 'competition', title: o.t, org: o.org || '', category: o.cat,
+    majors: o.majors || [], paths: o.paths || ['job', 'baoyan'],
+    hardGate: { graduationYears: [], minDegree: null, minGpaPercent: null, maxRankPercent: null, englishRequirement: null,
+      otherGates: [o.gates || '校赛 / 省赛 / 国赛，细则以官网为准'] },
+    skills: o.skills.map(([skillId, weight]) => ({ skillId, weight })),
+    bonusEvidenceTypes: o.ev || ['参赛作品与说明', '获奖证书'],
+    isBenchmarkModel: true, snapshotDate: V,
+    citation: o.site ? cite(o.siteName || '大赛官网', o.site) : cite('中国高等教育学会《全国普通高校大学生竞赛分析报告》竞赛目录', COMP_CAHE_SRC),
+  });
+  const EXTRA_COMPETITIONS_RAW = [
+    { id:'comp_nuedc', t:'全国大学生电子设计竞赛（电赛）', org:'教育部高等教育司 / 工业和信息化部人事教育司', cat:'电子与智能硬件', majors:['ee_auto','mech_aero','cs','mat_mech'], paths:['job','baoyan'],
+      skills:[['analog_digital',.25],['embedded_c',.2],['mcu',.2],['pcb',.15],['control_system',.1],['teamwork_comm',.1]], gates:'3 人组队，两年一届（奇数年国赛）', ev:['参赛作品与测试报告','获奖证书'], site:'http://nuedc.xjtu.edu.cn', siteName:'全国大学生电子设计竞赛官网' },
+    { id:'comp_smartcar', t:'全国大学生智能汽车竞赛', org:'中国自动化学会', cat:'电子与智能硬件', majors:['ee_auto','mech_aero','cs','mat_mech'], paths:['job','baoyan','abroad'],
+      skills:[['embedded_c',.2],['mcu',.2],['control_system',.2],['computer_vision',.15],['pcb',.1],['teamwork_comm',.15]], gates:'团队参赛，分竞速 / 创意 / 室外赛', ev:['车模作品与技术报告','获奖证书'], site:'http://www.smartcarrace.com', siteName:'全国大学生智能汽车竞赛官网' },
+    { id:'comp_jsjds', t:'中国大学生计算机设计大赛（4C）', org:'教育部高校计算机类教指委', cat:'程序设计竞赛', majors:['cs','media_art','edu_psych','chinese'], paths:['job','baoyan'],
+      skills:[['programming_basics',.25],['web_frontend',.2],['data_analysis',.15],['ml_basics',.1],['video_editing',.1],['teamwork_comm',.2]], gates:'校级 - 省级 - 国赛三级，作品赛', ev:['参赛作品与演示视频','获奖证明'], site:'https://jsjds.blcu.edu.cn/', siteName:'中国大学生计算机设计大赛官网' },
+    { id:'comp_c4', t:'中国高校计算机大赛（C4，含天梯赛）', org:'全国高等学校计算机教育研究会', cat:'程序设计竞赛', majors:['cs','math_phys'], paths:['job','baoyan'],
+      skills:[['programming_basics',.25],['data_structures',.2],['algorithms',.2],['data_analysis',.15],['llm_app_dev',.1],['teamwork_comm',.1]], gates:'多赛道：天梯赛 / 大数据 / 移动应用 / AI 等', ev:['天梯赛成绩 / 赛道获奖','可运行作品与源码'], site:'http://www.c4best.cn/', siteName:'中国高校计算机大赛官网' },
+    { id:'comp_ciscn', t:'全国大学生信息安全竞赛', org:'教育部高校网络空间安全专业教指委', cat:'信息安全', majors:['cs','math_phys','law_pub'], paths:['job','baoyan'],
+      skills:[['computer_networks',.25],['os',.2],['linux_deploy',.2],['python',.2],['programming_basics',.15]], gates:'作品赛 / 创新实践能力赛（CTF）', ev:['作品 / 漏洞分析报告','CTF 比赛排名'], site:'http://www.ciscn.cn', siteName:'全国大学生信息安全竞赛官网' },
+    { id:'comp_tjjm', t:'全国大学生统计建模大赛', org:'中国统计教育学会', cat:'统计与数据分析', majors:['math_phys','econ_fin','mgmt_acct','cs','econ'], paths:['baoyan','job','abroad'],
+      skills:[['statistics',.3],['data_analysis',.25],['python',.15],['research_writing',.2],['teamwork_comm',.1]], gates:'3 人组队，论文评审', ev:['参赛论文与代码','获奖证书'], site:'http://tjjmds.ai-learning.net', siteName:'全国大学生统计建模大赛官网' },
+    { id:'comp_shidiao', t:'全国大学生市场调查与分析大赛（正大杯）', org:'中国商业统计学会', cat:'统计与数据分析', majors:['econ_fin','mgmt_acct','math_phys','media_art','law_pub','econ'], paths:['job','baoyan'],
+      skills:[['market_research',.3],['statistics',.2],['data_analysis',.2],['excel_advanced',.1],['logic_expression',.1],['teamwork_comm',.1]], gates:'知识赛（网考）+ 实践赛团队调研', ev:['调研报告与数据','答辩视频 / 获奖证书'], site:'http://www.china-cssc.org/list-60-1.html', siteName:'中国商业统计学会 · 市调大赛专题' },
+    { id:'comp_sanchuan', t:'全国大学生电子商务「创新、创意及创业」挑战赛（三创赛）', org:'全国电子商务产教融合创新联盟', cat:'创新创业', majors:['mgmt_acct','econ_fin','cs','media_art','fl_trans','econ','chinese'], paths:['job','baoyan'],
+      skills:[['market_research',.2],['business_analysis',.2],['project_mgmt',.2],['logic_expression',.2],['new_media_ops',.1],['teamwork_comm',.1]], gates:'校赛 - 省赛 - 国赛，团队项目', ev:['商业计划书','项目路演视频'], site:'http://www.3chuang.net', siteName:'三创赛官网' },
+    { id:'comp_uchallenge', t:'「外研社·国才杯」「理解当代中国」全国大学生外语能力大赛', org:'北京外国语大学 / 外语教学与研究出版社', cat:'外语能力', majors:['fl_trans','chinese_hist','law_pub','econ_fin','mgmt_acct','edu_psych','chinese','econ','cs','mat_mech'], paths:['job','baoyan','abroad','civil_service'],
+      skills:[['english_ielts',.25],['english_cet6',.2],['translation_catti',.2],['logic_expression',.2],['language_norm',.15]], gates:'英语组 / 多语种组，校赛 - 省赛 - 国赛', ev:['演讲 / 笔译口译作品与证书','省赛以上获奖证明'], site:'https://ucc.fltrp.com', siteName:'大赛官网' },
+    { id:'comp_gcxl', t:'中国大学生工程实践与创新能力大赛（工创赛）', org:'教育部高等教育司', cat:'机械与工程实践', majors:['mech_aero','ee_auto','env_energy','cs','mat_mech'], paths:['job','baoyan'],
+      skills:[['solidworks',.2],['cad_drawing',.15],['mechanics_of_materials',.15],['process_engineering',.15],['project_mgmt',.15],['teamwork_comm',.2]], gates:'校赛 - 省赛 - 国赛，两年一届', ev:['实物作品与技术方案','获奖证书'], site:'http://www.gcxl.edu.cn/', siteName:'工创赛官网' },
+    { id:'comp_chengtu', t:'全国大学生先进成图技术与产品信息建模创新大赛', org:'教育部高校工程图学课程教指委', cat:'机械与工程实践', majors:['mech_aero','civil_geo','mat_mech'], paths:['job','baoyan'],
+      skills:[['cad_drawing',.35],['solidworks',.35],['bim_revit',.15],['teamwork_comm',.15]], gates:'5 人团队，分机械 / 建筑 / 水利 / 道桥类别', ev:['二维绘图与三维建模作品','获奖证书'], site:'http://www.chengtudasai.com/', siteName:'成图大赛官网' },
+    { id:'comp_3dds', t:'全国三维数字化创新设计大赛（3D 大赛）', org:'全国 3D 技术推广服务与教育培训联盟', cat:'机械与工程实践', majors:['mech_aero','media_art','cs','mat_mech'], paths:['job','baoyan'],
+      skills:[['solidworks',.3],['cad_drawing',.2],['3d_modeling_dcc',.2],['finite_element',.15],['teamwork_comm',.15]], gates:'开放赛项，数字工业 / 数字人居 / 数字文化等方向', ev:['三维模型与设计说明','获奖证书'], site:'https://3dds.3ddl.net/', siteName:'全国 3D 大赛官网' },
+    { id:'comp_robomaster', t:'RoboMaster 机甲大师高校系列赛', org:'共青团中央 / 全国学联（大疆发起）', cat:'电子与智能硬件', majors:['mech_aero','ee_auto','cs','mat_mech'], paths:['job','baoyan','abroad'],
+      skills:[['embedded_c',.2],['mcu',.15],['computer_vision',.2],['cpp_modern',.15],['control_system',.15],['teamwork_comm',.15]], gates:'战队制，机械 / 电控 / 视觉 / 算法分工', ev:['机器人作品与开源代码','赛区 / 国赛排名'], site:'https://www.robomaster.com/zh-CN', siteName:'RoboMaster 官网' },
+    // 5 Flagship Law / Public Policy / Normal Teaching / Applied Psychology / Pharmaceutical Contests
+    { id:'comp_jessup_moot', t:'「理律杯」全国高校模拟法庭竞赛 / Jessup 国际法模拟法庭选拔赛', org:'清华大学法学院 / 理律文教基金会 / ILSA', cat:'法学与公管', majors:['law_pub','fl_trans'], paths:['job','baoyan','abroad','civil_service'],
+      skills:[['legal_research',.3],['litigation_arbitration',.25],['contract_review',.15],['logic_expression',.15],['english_cet6',.15]], gates:'书状撰写 + 庭审言词辩论，法学院核心赛事', ev:['起诉状/答辩状书状','庭审辩论晋级与最佳辩手证书'], site:'http://www.moot.tsinghua.edu.cn/', siteName:'理律杯模拟法庭官网' },
+    { id:'comp_pub_case', t:'中国公共管理案例大赛 / 城市治理创新案例赛', org:'全国公共管理专业学位教指委 / 高校公管联盟', cat:'法学与公管', majors:['law_pub','mgmt_acct','econ_fin','chinese_hist'], paths:['baoyan','job','civil_service'],
+      skills:[['public_policy',.3],['market_research',.2],['research_writing',.2],['data_analysis',.15],['logic_expression',.15]], gates:'实地调研 + 政策分析报告 + 现场案例论辩', ev:['政策案例调研正文','决赛路演答辩证书'], site:'http://www.mpa.org.cn/', siteName:'中国公共管理案例大赛平台' },
+    { id:'comp_teach_skill', t:'「田家炳杯」全国师范生教学技能竞赛', org:'全国地方高等师范院校教务处长联席会议 / 浙江师范大学', cat:'教育与心理', majors:['edu_psych','chinese_hist','math_phys','fl_trans'], paths:['job','baoyan','civil_service'],
+      skills:[['teacher_cert',.3],['teaching_design',.3],['logic_expression',.2],['language_norm',.2]], gates:'教学设计 + 多媒体课件制作 + 即席讲演 + 模拟授课板书', ev:['完整教案与说课视频','国赛获奖证书'], site:'http://qgsfs.zjnu.edu.cn/', siteName:'全国师范生教学技能竞赛官网' },
+    { id:'comp_psych_innov', t:'全国大学生心理辅导课教学创新展示暨应用心理实务大赛', org:'教育部高等学校心理学类专业教学指导委员会', cat:'教育与心理', majors:['edu_psych','med_pharm'], paths:['baoyan','job','abroad'],
+      skills:[['psych_assessment',.3],['counseling_eap',.25],['ux_research',.15],['experiment_design',.15],['research_writing',.15]], gates:'心理测量实验设计 / 心理团辅课程录像与现场答辩', ev:['量表数据分析报告或辅导视频','获奖证书'], site:'https://psy.pku.edu.cn/', siteName:'高校心理学教指委赛事专栏' },
+    { id:'comp_yaoxue', t:'全国大学生药苑论坛（药学/中药学创新实验成果大赛）', org:'教育部高等学校药学类专业教学指导委员会', cat:'医学生命', majors:['med_pharm','bio_agri','mat_chem'], paths:['baoyan','job','abroad'],
+      skills:[['chromatography_ms',.25],['gcp_clinical',.2],['molecular_bio',.2],['experiment_design',.2],['research_writing',.15]], gates:'药学科学实验论文 + 壁报交流 + 现场答辩', ev:['药学创新实验论文与原始图谱','药苑论坛获奖证书'], site:'http://www.cpu.edu.cn/', siteName:'药学类教指委·药苑论坛' },
+    // 71 CAHE Directory Contests
+    { id:'comp_cat07_medskill', t:'中国大学生医学技术技能大赛', cat:'医学生命', majors:['med'], skills:[['medical_imaging_diag',.25],['clinical_care',.25],['experiment_design',.2],['logic_expression',.15],['teamwork_comm',.15]], gates:'分临床 / 护理 / 预防 / 中医赛道，团队赛', ev:['技能操作考核记录','获奖证书'], site:'https://medu.bjmu.edu.cn/cms/show.action?code=publish_4af037e16e264f60016eaa7dea950ef4&siteid=100001' },
+    { id:'comp_cat08_jixie', t:'全国大学生机械创新设计大赛', cat:'机械与工程实践', majors:['mech_aero','cs'], skills:[['solidworks',.3],['cad_drawing',.2],['mechanics_of_materials',.2],['process_engineering',.15],['teamwork_comm',.15]], gates:'团队作品，校赛 - 省赛 - 国赛' },
+    { id:'comp_cat09_jiegou', t:'全国大学生结构设计竞赛', cat:'土木建筑与水利', majors:['civil','mech_aero'], skills:[['structural_calc',.3],['mechanics_of_materials',.25],['finite_element',.2],['cad_drawing',.15],['teamwork_comm',.1]], gates:'结构模型设计与加载，团队赛' },
+    { id:'comp_cat14_wuliu', t:'全国大学生物流设计大赛', cat:'创新创业', majors:['mgmt_acct','econ_fin','cs'], skills:[['logistics_planning',.25],['supply_erp',.2],['business_analysis',.2],['data_analysis',.2],['teamwork_comm',.15]], gates:'案例分析与方案设计，团队赛', site:'http://www.clpp.org.cn/', siteName:'全国大学生物流设计大赛（中国物流与采购联合会）' },
+    { id:'comp_cat16_huacan', t:'两岸新锐设计竞赛·华灿奖', cat:'设计与传媒', majors:['art','chinese_hist'], skills:[['visual_branding',.25],['figma_uiux',.2],['copywriting',.2],['video_editing',.15],['teamwork_comm',.2]], gates:'两岸高校设计作品征集' },
+    { id:'comp_cat17_dachuang', t:'全国大学生创新创业训练计划年会展示', cat:'学术科技', majors:['cs','econ','chinese','mat_mech','bio_agri','med_pharm','law_pub'], skills:[['research_writing',.3],['project_mgmt',.25],['logic_expression',.2],['teamwork_comm',.25]], gates:'国家级大创项目展示，需先立项', site:'http://gjcxcy.bjtu.edu.cn/Index.aspx', siteName:'国家级大学生创新创业训练计划平台' },
+    { id:'comp_cat18_huagong', t:'全国大学生化工设计竞赛', cat:'化学化工', majors:['mat_chem','env_energy'], skills:[['chem_process_aspen',.3],['process_engineering',.25],['ehs_safety',.15],['cad_drawing',.15],['teamwork_comm',.15]], gates:'按化工装置设计任务书完成作品', ev:['Aspen流程模拟与PID图纸','获奖证书'], site:'http://iche.zju.edu.cn/' },
+    { id:'comp_cat23_siemens', t:'“西门子杯”中国智能制造挑战赛', cat:'电子与智能硬件', majors:['ee_auto','mech_aero','cs'], skills:[['plc',.3],['control_system',.25],['industrial_bus',.2],['project_mgmt',.1],['teamwork_comm',.15]], gates:'工程应用赛项，团队赛', site:'http://www.siemenscup-cimc.org.cn/' },
+    { id:'comp_cat24_fwwb', t:'中国大学生服务外包创新创业大赛', cat:'软件设计', majors:['cs','mgmt_acct','econ_fin'], skills:[['spring_boot',.2],['web_frontend',.2],['sql_rdbms',.15],['api_design',.15],['project_mgmt',.15],['teamwork_comm',.15]], gates:'企业命题，团队作品', site:'http://www.fwwb.org.cn/' },
+    { id:'comp_cat28_milan', t:'米兰设计周 · 中国高校设计学科师生优秀作品展', cat:'设计与传媒', majors:['art','civil_geo'], skills:[['visual_branding',.25],['figma_uiux',.2],['3d_modeling_dcc',.2],['copywriting',.15],['teamwork_comm',.2]], gates:'设计作品征集，分命题 / 自由命题' },
+    { id:'comp_cat29_dizhi', t:'全国大学生地质技能竞赛', cat:'地质与测绘', majors:['civil_geo','env_energy'], skills:[['gis_spatial',.3],['gnss_surveying',.2],['experiment_design',.2],['data_analysis',.15],['teamwork_comm',.15]], gates:'地质技能实操与知识竞赛', site:'http://yuanxi.cugb.edu.cn/competition/' },
+    { id:'comp_cat30_guangdian', t:'全国大学生光电设计竞赛', cat:'电子与智能硬件', majors:['ee_auto','math_phys','cs'], skills:[['rf_signal_dsp',.25],['analog_digital',.25],['mcu',.2],['pcb',.15],['teamwork_comm',.15]], gates:'光电系统设计，实物作品', site:'http://gd.p.moocollege.com/' },
+    { id:'comp_cat31_ic', t:'全国大学生集成电路创新创业大赛', cat:'电子与智能硬件', majors:['ee_auto','cs','mat_chem'], skills:[['fpga_verilog',.35],['semicon_process',.2],['analog_digital',.2],['pcb',.15],['teamwork_comm',.1]], gates:'芯片设计 / 应用赛道，团队赛', site:'http://univ.ciciec.com/' },
+    { id:'comp_cat32_jinxiang', t:'全国大学生金相技能大赛', cat:'机械与工程实践', majors:['mat_chem','mech_aero'], skills:[['mat_characterization',.3],['heat_treatment',.3],['materials_science',.25],['teamwork_comm',.15]], gates:'金相制样与组织分析实操', site:'http://www.jxds.tech/' },
+    { id:'comp_cat34_ncda', t:'未来设计师 · 全国高校数字艺术设计大赛', cat:'设计与传媒', majors:['art','cs','chinese_hist'], skills:[['figma_uiux',.25],['visual_branding',.25],['video_editing',.2],['3d_modeling_dcc',.15],['teamwork_comm',.15]], gates:'数字艺术设计作品征集', site:'https://www.ncda.org.cn/' },
+    { id:'comp_cat35_mechanics', t:'全国周培源大学生力学竞赛', cat:'机械与工程实践', majors:['math_phys','mech_aero','civil_geo'], skills:[['mechanics_of_materials',.45],['cae_cfd_sim',.2],['finite_element',.2],['teamwork_comm',.15]], gates:'个人赛，力学竞赛', ev:['答题与力学分析记录','获奖证书'], site:'http://zpy.cstam.org.cn/index.aspx' },
+    { id:'comp_cat36_jixiechuangyi', t:'中国大学生机械工程创新创意大赛', cat:'机械与工程实践', majors:['mech_aero','mat_chem'], skills:[['solidworks',.3],['cnc_cam_mfg',.2],['process_engineering',.2],['mechanics_of_materials',.15],['teamwork_comm',.15]], gates:'机械创新设计作品评审' },
+    { id:'comp_cat37_robocup', t:'中国机器人大赛暨 RoboCup 机器人世界杯中国赛', cat:'电子与智能硬件', majors:['cs','ee_auto','mech_aero'], skills:[['ros_slam',.25],['computer_vision',.25],['cpp_modern',.2],['control_system',.15],['teamwork_comm',.15]], gates:'机器人竞技与仿真，团队赛' },
+    { id:'comp_cat39_maker', t:'中美青年创客大赛', cat:'创新创业', majors:['cs','econ_fin','mgmt_acct','media_art'], skills:[['project_mgmt',.25],['market_research',.2],['logic_expression',.2],['business_analysis',.15],['teamwork_comm',.2]], gates:'中美青年组队，创客项目', site:'https://chinaus-maker.cscse.edu.cn/' },
+    { id:'comp_cat40_raicom', t:'睿抗机器人开发者大赛（RAICOM）', cat:'电子与智能硬件', majors:['cs','ee_auto','mech_aero'], skills:[['ros_slam',.25],['computer_vision',.2],['embedded_c',.2],['control_system',.2],['teamwork_comm',.15]], gates:'机器人开发者赛项，团队赛', site:'https://www.robocom.com.cn/' },
+    { id:'comp_cat41_datang', t:'“大唐杯”全国大学生新一代信息通信技术大赛', cat:'电子与智能硬件', majors:['ee_auto','cs'], skills:[['rf_signal_dsp',.3],['computer_networks',.25],['industrial_bus',.2],['embedded_c',.15],['teamwork_comm',.1]], gates:'5G / 通信技术赛项，团队赛' },
+    { id:'comp_cat42_huawei', t:'华为 ICT 大赛', cat:'电子与智能硬件', majors:['cs','ee_auto'], skills:[['computer_networks',.35],['linux_deploy',.2],['cloud_k8s',.15],['python',.15],['teamwork_comm',.15]], gates:'ICT 技术赛道，含实践赛', site:'https://e.huawei.com/cn/talent/ict-academy/', siteName:'华为 ICT 大赛官网' },
+    { id:'comp_cat43_soc', t:'全国大学生嵌入式芯片与系统设计竞赛', cat:'电子与智能硬件', majors:['ee_auto','cs','mech_aero'], skills:[['embedded_c',.3],['mcu',.25],['fpga_verilog',.2],['pcb',.15],['teamwork_comm',.1]], gates:'芯片与系统设计，团队作品', site:'http://www.socchina.net/' },
+    { id:'comp_cat44_culsc', t:'全国大学生生命科学竞赛（CULSC）', cat:'医学生命', majors:['bio_agri','med_pharm','mat_chem'], skills:[['molecular_bio',.25],['bioinformatics',.2],['experiment_design',.25],['research_writing',.15],['teamwork_comm',.15]], gates:'科学探究 / 创新创业赛道', site:'https://www.culsc.cn/' },
+    { id:'comp_cat45_wuli', t:'全国大学生物理实验竞赛', cat:'学术科技', majors:['math_phys','ee_auto','mat_chem'], skills:[['experiment_design',.35],['statistics',.2],['data_analysis',.2],['research_writing',.1],['teamwork_comm',.15]], gates:'物理实验设计与教学案例', site:'http://wlsycx.moocollege.com/' },
+    { id:'comp_cat46_bim', t:'国际高校 BIM 毕业设计创新大赛', cat:'土木建筑与水利', majors:['civil_geo','mgmt_acct'], skills:[['bim_revit',.35],['cost_bidding',.2],['cad_drawing',.2],['project_mgmt',.15],['teamwork_comm',.1]], gates:'BIM 毕业设计作品', site:'http://gxbsxs.glodonedu.com/' },
+    { id:'comp_cat47_shangye', t:'全国高校商业精英挑战赛', cat:'创新创业', majors:['econ_fin','mgmt_acct','fl_trans','law_pub'], skills:[['intl_trade_customs',.25],['business_analysis',.2],['market_research',.2],['english_cet6',.15],['teamwork_comm',.2]], gates:'国际贸易/商业案例分析与谈判', site:'http://cubec.org.cn/' },
+    { id:'comp_cat48_xuechuang', t:'“学创杯”全国大学生创业综合模拟大赛', cat:'创新创业', majors:['mgmt_acct','econ_fin','cs'], skills:[['business_analysis',.3],['financial_accounting',.2],['excel_advanced',.2],['project_mgmt',.15],['teamwork_comm',.15]], gates:'创业综合模拟，经营决策', site:'http://www.bster.cn/cyds/index' },
+    { id:'comp_cat49_zhineng', t:'中国高校智能机器人创意大赛', cat:'电子与智能硬件', majors:['mech_aero','ee_auto','cs'], skills:[['ros_slam',.2],['computer_vision',.2],['mcu',.2],['solidworks',.15],['teamwork_comm',.25]], gates:'智能机器人创意作品', site:'http://www.robotcontest.cn/' },
+    { id:'comp_cat50_haochuangyi', t:'中国好创意暨全国数字艺术设计大赛', cat:'设计与传媒', majors:['media_art','chinese_hist'], skills:[['av_production',.25],['visual_branding',.25],['video_editing',.2],['copywriting',.15],['teamwork_comm',.15]], gates:'数字艺术与创意作品', site:'https://www.cdec.org.cn/' },
+    { id:'comp_cat51_robotai', t:'中国机器人及人工智能大赛', cat:'电子与智能硬件', majors:['cs','ee_auto','mech_aero'], skills:[['computer_vision',.25],['deep_learning',.2],['python',.2],['ros_slam',.2],['teamwork_comm',.15]], gates:'机器人及人工智能应用作品' },
+    { id:'comp_cat52_jieneng', t:'全国大学生节能减排社会实践与科技竞赛', cat:'能源与环境', majors:['env_energy','mech_aero','mat_chem','ee_auto'], skills:[['eia_carbon',.25],['thermal_storage',.25],['experiment_design',.2],['process_engineering',.15],['teamwork_comm',.15]], gates:'节能减排作品与调研报告', site:'http://www.jienengjianpai.org/' },
+    { id:'comp_cat53_21st', t:'“21世纪杯”全国英语演讲比赛', cat:'外语能力', majors:['fl_trans','chinese_hist','law_pub','edu_psych','econ_fin'], skills:[['english_ielts',.25],['foreign_lang_proficiency',.25],['logic_expression',.2],['translation_catti',.15],['language_norm',.15]], gates:'英语演讲，个人赛', ev:['演讲视频','获奖证书'], site:'https://contest.i21st.cn/' },
+    { id:'comp_cat54_ican', t:'iCAN 大学生创新创业大赛', cat:'创新创业', majors:['ee_auto','cs','mgmt_acct','mech_aero'], skills:[['project_mgmt',.25],['market_research',.2],['logic_expression',.2],['business_analysis',.15],['teamwork_comm',.2]], gates:'创新创业项目，团队赛', site:'http://www.g-ican.com/home/index' },
+    { id:'comp_cat55_gonghang', t:'“工行杯”全国大学生金融科技创新大赛', cat:'创新创业', majors:['econ_fin','mgmt_acct','cs','math_phys'], skills:[['quant_backtest',.2],['financial_modeling',.25],['risk_compliance',.2],['python',.15],['teamwork_comm',.2]], gates:'金融科技方案，团队赛', site:'https://www.gonghangbei.com/' },
+    { id:'comp_cat57_kuawenhua', t:'“外教社杯”全国高校学生跨文化能力大赛', cat:'外语能力', majors:['fl_trans','chinese_hist','edu_psych','mgmt_acct'], skills:[['cross_border_bd',.25],['multilingual_loc',.2],['english_ielts',.25],['logic_expression',.2],['teamwork_comm',.1]], gates:'跨文化能力展示，团队赛', site:'https://ict.sflep.com/' },
+    { id:'comp_cat58_baidu', t:'百度之星程序设计大赛', cat:'程序设计竞赛', majors:['cs','math_phys'], skills:[['algorithms',.35],['data_structures',.3],['programming_basics',.25],['teamwork_comm',.1]], gates:'个人赛，在线编程', ev:['在线判题记录','获奖证书'], site:'https://star.baidu.com/' },
+    { id:'comp_cat59_gongyesheji', t:'全国大学生工业设计大赛', cat:'设计与传媒', majors:['media_art','mech_aero'], skills:[['3d_modeling_dcc',.25],['solidworks',.25],['figma_uiux',.2],['competitive_analysis',.15],['teamwork_comm',.15]], gates:'工业设计作品征集', site:'https://www.cuidc.net/' },
+    { id:'comp_cat60_shuili', t:'全国大学生水利创新设计大赛', cat:'土木建筑与水利', majors:['civil_geo','env_energy','mech_aero'], skills:[['water_waste_treat',.25],['structural_calc',.2],['cae_cfd_sim',.2],['project_mgmt',.15],['teamwork_comm',.2]], gates:'水利工程创新设计作品' },
+    { id:'comp_cat61_huagongshiyan', t:'全国大学生化工实验大赛', cat:'化学化工', majors:['mat_chem','env_energy'], skills:[['chem_process_aspen',.3],['experiment_design',.3],['ehs_safety',.2],['teamwork_comm',.2]], gates:'化工实验操作与仿真', site:'http://www.cteic.com/higherEducation-199.html' },
+    { id:'comp_cat62_huaxueshiyan', t:'全国大学生化学实验创新设计大赛', cat:'化学化工', majors:['mat_chem','bio_agri','med_pharm'], skills:[['chromatography_ms',.25],['mat_characterization',.2],['experiment_design',.3],['research_writing',.15],['teamwork_comm',.1]], gates:'化学实验创新设计作品', site:'https://cid.nju.edu.cn/' },
+    { id:'comp_cat63_system', t:'全国大学生计算机系统能力大赛', cat:'程序设计竞赛', majors:['cs','ee_auto'], skills:[['os',.25],['cpp_modern',.25],['data_structures',.2],['linux_deploy',.15],['teamwork_comm',.15]], gates:'计算机系统能力赛项，团队赛', site:'https://compiler.educg.net/' },
+    { id:'comp_cat64_huayuan', t:'全国大学生花园设计建造竞赛', cat:'土木建筑与水利', majors:['civil_geo','media_art','bio_agri'], skills:[['urban_planning',.25],['plant_breeding',.2],['cad_drawing',.2],['project_mgmt',.15],['teamwork_comm',.2]], gates:'花园 / 景观设计建造作品', site:'http://www.lalavision.com/hysjjzjs' },
+    { id:'comp_cat65_iot', t:'全国大学生物联网设计竞赛', cat:'电子与智能硬件', majors:['cs','ee_auto'], skills:[['embedded_c',.25],['mcu',.2],['computer_networks',.2],['cloud_k8s',.15],['teamwork_comm',.2]], gates:'物联网应用作品', site:'https://developer.huaweicloud.com/college/wulianwang.html', siteName:'全国大学生物联网设计竞赛（华为云）' },
+    { id:'comp_cat66_isclab', t:'全国大学生信息安全与对抗技术竞赛', cat:'信息安全', majors:['cs'], skills:[['computer_networks',.25],['os',.2],['linux_deploy',.2],['programming_basics',.2],['teamwork_comm',.15]], gates:'信息安全对抗与技术赛', ev:['靶场 / 对抗记录','获奖证书'], site:'https://www.isclab.org.cn/' },
+    { id:'comp_cat67_cehui', t:'全国大学生测绘学科创新创业智能大赛', cat:'地质与测绘', majors:['civil_geo','cs'], skills:[['gnss_surveying',.3],['gis_spatial',.25],['computer_vision',.15],['python',.15],['teamwork_comm',.15]], gates:'测绘技能与创新应用', site:'http://smt.whu.edu.cn/index.htm' },
+    { id:'comp_cat69_nengyuan', t:'全国大学生能源经济学术创意大赛', cat:'能源与环境', majors:['env_energy','econ_fin','mgmt_acct'], skills:[['eia_carbon',.25],['econometrics',.25],['statistics',.2],['research_writing',.15],['teamwork_comm',.15]], gates:'能源经济与双碳学术作品', site:'http://energy.qibebt.ac.cn/eneco/contribution/index.html' },
+    { id:'comp_cat70_jichuyixue', t:'全国大学生基础医学创新研究暨实验设计论坛（大赛）', cat:'医学生命', majors:['med_pharm','bio_agri'], skills:[['molecular_bio',.25],['epi_biostat',.2],['medical_writing',.2],['experiment_design',.2],['teamwork_comm',.15]], gates:'基础医学创新研究 / 实验设计', site:'http://www.jcyxds.com/' },
+    { id:'comp_cat71_shuzimeiti', t:'全国大学生数字媒体科技作品及创意竞赛', cat:'设计与传媒', majors:['media_art','cs','chinese_hist'], skills:[['av_production',.25],['game_ta',.2],['web_frontend',.2],['copywriting',.15],['teamwork_comm',.2]], gates:'数字媒体科技作品', site:'http://mit.caai.cn/' },
+    { id:'comp_cat72_shuishou', t:'全国本科院校税收风险管控案例大赛', cat:'经管', majors:['econ_fin','mgmt_acct','law_pub'], skills:[['tax_planning',.3],['cpa_accounting',.25],['risk_compliance',.2],['excel_advanced',.15],['teamwork_comm',.1]], gates:'税收风险管控案例分析' },
+    { id:'comp_cat73_qiyemoni', t:'全国企业模拟竞赛大赛', cat:'创新创业', majors:['mgmt_acct','econ_fin'], skills:[['supply_erp',.25],['business_analysis',.25],['financial_accounting',.2],['project_mgmt',.15],['teamwork_comm',.15]], gates:'企业经营模拟对抗', site:'http://www.ibizsim.cn/' },
+    { id:'comp_cat74_shapan', t:'全国高等院校数智化企业经营沙盘大赛', cat:'创新创业', majors:['mgmt_acct','econ_fin'], skills:[['supply_erp',.3],['business_analysis',.25],['financial_accounting',.2],['excel_advanced',.15],['teamwork_comm',.1]], gates:'数智化经营沙盘模拟' },
+    { id:'comp_cat75_shuzijianzhu', t:'全国数字建筑创新应用大赛', cat:'土木建筑与水利', majors:['civil_geo','mgmt_acct'], skills:[['bim_revit',.3],['cost_bidding',.25],['structural_calc',.2],['project_mgmt',.15],['teamwork_comm',.1]], gates:'数字建筑创新应用作品', site:'http://bisai.ccen.com.cn' },
+    { id:'comp_cat76_aialgo', t:'全球校园人工智能算法精英大赛', cat:'程序设计竞赛', majors:['cs','math_phys','ee_auto'], skills:[['deep_learning',.25],['python',.25],['algorithms',.2],['ml_basics',.15],['teamwork_comm',.15]], gates:'AI 算法赛题，团队赛', site:'https://developer.huawei.com/consumer/cn/activity/digixActivity/digixdetail/101655281685926449', siteName:'全球校园人工智能算法精英大赛（华为开发者）' },
+    { id:'comp_cat77_nongye', t:'国际大学生智能农业装备创新大赛', cat:'农林与生物', majors:['bio_agri','mech_aero','ee_auto'], skills:[['plant_breeding',.2],['solidworks',.2],['control_system',.2],['computer_vision',.2],['teamwork_comm',.2]], gates:'智能农业装备作品', site:'http://uiaec.ujs.edu.cn' },
+    { id:'comp_cat78_keyun', t:'“科云杯”全国大学生财会职业能力大赛', cat:'经管', majors:['mgmt_acct','econ_fin'], skills:[['cpa_accounting',.3],['tax_planning',.2],['financial_accounting',.2],['audit_basics',.15],['excel_advanced',.15]], gates:'财会职业能力赛项', site:'http://match.xmkeyun.com.cn/' },
+    { id:'comp_cat79_voc', t:'世界职业院校技能大赛', cat:'职业技能', majors:[], paths:['job'], skills:[['process_engineering',.25],['quality_control',.2],['plc',.2],['cad_drawing',.15],['teamwork_comm',.2]], gates:'面向职业院校学生，本科同学按需了解', site:'https://www.vcsc.org.cn/' },
+    { id:'comp_cat80_robotac', t:'全国大学生机器人大赛-RoboTac', cat:'电子与智能硬件', majors:['mech_aero','ee_auto','cs'], skills:[['embedded_c',.2],['mcu',.2],['control_system',.2],['ros_slam',.15],['teamwork_comm',.25]], gates:'机器人竞技赛项，团队赛', site:'http://www.robotac.cn' },
+    { id:'comp_cat81_worldskills', t:'世界技能大赛', cat:'职业技能', majors:[], paths:['job'], skills:[['quality_control',.25],['process_engineering',.25],['teamwork_comm',.25],['plc',.15],['cad_drawing',.1]], gates:'面向技能人才，按赛项报名', site:'https://worldskills.org/' },
+    { id:'comp_cat82_wscchina', t:'世界技能大赛中国选拔赛', cat:'职业技能', majors:[], paths:['job'], skills:[['quality_control',.25],['process_engineering',.25],['teamwork_comm',.2],['plc',.15],['cad_drawing',.15]], gates:'世赛项目国内选拔', site:'http://worldskillschina.mohrss.gov.cn/' },
+    { id:'comp_cat83_brskills', t:'一带一路暨金砖国家技能发展与技术创新大赛', cat:'职业技能', majors:[], paths:['job','baoyan'], skills:[['process_engineering',.2],['programming_basics',.15],['plc',.15],['quality_control',.15],['english_cet6',.1],['teamwork_comm',.25]], gates:'技能发展与技术创新赛项，分赛道', site:'http://www.brskills.com/' },
+    { id:'comp_cat84_matibei', t:'码蹄杯全国职业院校程序设计大赛', cat:'职业技能', majors:[], paths:['job'], skills:[['programming_basics',.3],['data_structures',.3],['algorithms',.3],['python',.1]], gates:'面向职业院校学生，本科同学按需了解', site:'https://matiji.net/matibei' },
+    // 9 International & Specialized Discipline Benchmark Contests (97 total)
+    { id:'comp_kaggle_tianchi', t:'Kaggle / 阿里云天池全球数据科学与大模型算法挑战赛', org:'Google Kaggle / 阿里云天池平台', cat:'程序设计竞赛', majors:['cs','math_phys','econ_fin','bio_agri'], paths:['job','abroad','baoyan'], skills:[['deep_learning',.25],['ml_basics',.25],['python',.25],['data_analysis',.25]], gates:'个人或组队线上榜单赛，Top 5% 奖牌全球大厂与海外名校高度认可', ev:['Leaderboard 排名截图','开源复现方案与特征工程仓库'], site:'https://tianchi.aliyun.com/', siteName:'阿里云天池大赛平台' },
+    { id:'comp_cfa_rc', t:'CFA Institute 全球投资分析大赛（Research Challenge）', org:'CFA 协会（特许金融分析师协会）', cat:'经管', majors:['econ_fin','mgmt_acct','math_phys'], paths:['job','abroad','baoyan'], skills:[['financial_modeling',.35],['industry_research',.25],['cpa_accounting',.15],['english_ielts',.15],['logic_expression',.1]], gates:'全英文上市公司深度估值研报 + 英文路演答辩，券商投行高度认可', ev:['全英文估值研报与 DCF 模型','赛区晋级与获奖证明'], site:'https://www.cfainstitute.org/societies/challenge', siteName:'CFA Research Challenge 官网' },
+    { id:'comp_igem', t:'国际遗传工程机器大赛（iGEM）', org:'iGEM Foundation', cat:'医学生命', majors:['bio_agri','med_pharm','mat_chem','cs'], paths:['abroad','baoyan','job'], skills:[['molecular_bio',.3],['bioinformatics',.25],['experiment_design',.2],['web_frontend',.1],['english_ielts',.15]], gates:'跨学科合成生物学国际赛事，湿实验 + 干实验建模 + Wiki 网页交付', ev:['Team Wiki 官网记录','金/银/铜牌与单项提名证明'], site:'https://igem.org/', siteName:'iGEM 国际官网' },
+    { id:'comp_vet_skill', t:'“雄鹰杯”小动物医师技能大赛 / 全国大学生动物医学专业技能大赛', org:'中国兽医协会 / 高校动物医学教指委', cat:'农林与生物', majors:['bio_agri','med_pharm'], paths:['job','baoyan'], skills:[['vet_clinical',.4],['molecular_bio',.2],['experiment_design',.2],['teamwork_comm',.2]], gates:'临床外科实操 + 病原学检测与病例分析，动医专业核心赛事', ev:['临床实操考核评分与病例报告','获奖证书'], site:'https://www.cvma.org.cn/', siteName:'中国兽医协会赛事专栏' },
+    { id:'comp_food_innov', t:'全国大学生食品工程创新大赛 / 生命科学创新食品赛道', org:'中国食品科学技术学会', cat:'农林与生物', majors:['bio_agri','mat_chem'], paths:['job','baoyan'], skills:[['food_qc_haccp',.35],['bioprocess_ferment',.25],['experiment_design',.2],['market_research',.2]], gates:'食品配方工艺研发 + 质量安全控制方案与样品答辩', ev:['工艺配方实验报告与质检记录','获奖证书'], site:'https://www.cifst.org.cn/', siteName:'中国食品科学技术学会' },
+    { id:'comp_urban_plan', t:'全国高等学校城乡规划学科城市设计/社会综合实践调研竞赛（专指委）', org:'全国高等学校城乡规划学科专业指导委员会', cat:'土木建筑与水利', majors:['civil_geo','media_art','law_pub'], paths:['baoyan','abroad','job'], skills:[['urban_planning',.35],['gis_spatial',.25],['cad_drawing',.2],['research_writing',.2]], gates:'城乡规划专指委权威作业评优（城市设计 / 社会调研报告 / 乡村规划）', ev:['A1展板图纸集与社会调研报告','专指委佳作奖/一二三等奖'], site:'http://www.planning.org.cn/', siteName:'中国城市规划学会专栏' },
+    { id:'comp_env_innov', t:'全国大学生市政环境类创新实践能力大赛', org:'哈尔滨工业大学 / 高校环境科学与工程教指委联盟', cat:'能源与环境', majors:['env_energy','mat_chem','civil_geo'], paths:['job','baoyan'], skills:[['water_waste_treat',.35],['eia_carbon',.25],['experiment_design',.2],['cad_drawing',.2]], gates:'化验赛 + 水处理虚拟仿真与工程工艺设计赛', ev:['水处理工艺设计说明书与仿真成绩','获奖证书'], site:'http://env-contest.hit.edu.cn/', siteName:'市政环境创新大赛平台' },
+    { id:'comp_hanjiao_trans', t:'“韩素音国际翻译大赛” / 全国口译大赛（LSCAT）', org:'中国翻译协会 / 中国外文局翻译院', cat:'外语能力', majors:['fl_trans','chinese_hist','law_pub'], paths:['job','abroad','baoyan','civil_service'], skills:[['translation_catti',.4],['foreign_lang_proficiency',.25],['multilingual_loc',.2],['language_norm',.15]], gates:'英/法/俄/日/西/德/阿等多语种笔译与交替传译权威赛事', ev:['参赛译文对照稿 / 口译录音','中国译协获奖证书'], site:'http://www.tac-online.org.cn/', siteName:'中国翻译协会官网' },
+    { id:'comp_hr_case', t:'全国大学生人力资源管理综合能力竞赛（精创教育杯）', org:'中国人力资源开发研究会', cat:'经管', majors:['mgmt_acct','edu_psych','law_pub'], paths:['job','baoyan'], skills:[['counseling_eap',.2],['psych_assessment',.2],['business_analysis',.25],['contract_review',.15],['teamwork_comm',.2]], gates:'HR 大数据经营对抗 + 劳动法合规与人才测评实务答辩', ev:['人才盘点与薪酬激励方案书','赛区/国赛获奖证书'], site:'http://www.chrd.com.cn/', siteName:'中国人力资源开发研究会' },
+  ];
+  function enrichCompetitionRecord(rawComp) {
+    const sched = COMP_CATEGORY_SCHEDULE[rawComp.category] || { signupMonths: [3, 9], finalMonths: [6, 11], estPrepHours: 45, enTag: 'National Collegiate Academic & Innovation Competition' };
+    const englishTitle = COMP_EN_OVERRIDES[rawComp.id] || `${sched.enTag} (${rawComp.title.replace(/[“”「」]/g, '')})`;
+    const majors = expandCompMajors(rawComp.majors || []);
+    const topSkills = (rawComp.skills || []).slice().sort((a, b) => b.weight - a.weight).slice(0, 3).map(s => skillName(s.skillId));
+    return {
+      ...rawComp,
+      majors,
+      englishTitle,
+      signupMonths: sched.signupMonths,
+      finalMonths: sched.finalMonths,
+      estPrepHours: sched.estPrepHours,
+      deliverableTemplate: `围绕「${rawComp.title}」完成${(rawComp.bonusEvidenceTypes || ['参赛作品'])[0]}，重点沉淀 ${topSkills.join(' / ')} 可复核工程指标与本人独立分工证据。`,
+    };
+  }
+  const COMPETITION_CATALOG = [
+    ...COMPETITIONS.map(enrichCompetitionRecord),
+    ...EXTRA_COMPETITIONS_RAW.map(mkCompExtra).map(enrichCompetitionRecord),
+  ];
+  const COMP_BY_ID = new Map(COMPETITION_CATALOG.map(c => [c.id, c]));
+
   /* ---- 统一需求库（岗位 + 竞赛 + 用户粘贴） ---- */
   const REQ_BY_ID = new Map();
   D.jobs.forEach((j) => REQ_BY_ID.set(j.id, Object.assign({ kind: 'job' }, j)));
-  COMPETITIONS.forEach((c) => REQ_BY_ID.set(c.id, c));
+  COMPETITION_CATALOG.forEach((c) => REQ_BY_ID.set(c.id, c));
   function allRequirements() { return [...REQ_BY_ID.values()]; }
   function setImportedJobs(jobs) {
     for (const [id, req] of REQ_BY_ID) if (req.userImported) REQ_BY_ID.delete(id);
     for (const job of jobs) if (job.userImported && !REQ_BY_ID.has(job.id)) REQ_BY_ID.set(job.id, job);
+  }
+
+  /* ---- 竞赛中枢六页联动算法 ---- */
+  function searchCompetitions(filters = {}, cp = null) {
+    const q = String(filters.q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const cat = filters.category && filters.category !== 'all' ? filters.category : null;
+    const maj = filters.major && filters.major !== 'all' ? (majorOf(filters.major) || filters.major) : null;
+    const paths = Array.isArray(filters.paths) && filters.paths.length ? filters.paths : null;
+    const userMaj = cp?.major || null;
+    const list = COMPETITION_CATALOG.filter(comp => {
+      if (cat && comp.category !== cat) return false;
+      if (maj && comp.majors.length && !comp.majors.includes(maj)) return false;
+      if (paths && !paths.some(pk => (comp.paths || []).includes(pk))) return false;
+      if (!q.length) return true;
+      const hay = [comp.title, comp.englishTitle, comp.org, comp.category, ...(comp.skills || []).map(s => skillName(s.skillId)), ...(comp.bonusEvidenceTypes || [])].join(' ').toLowerCase();
+      return q.every(w => hay.includes(w));
+    });
+    if (userMaj) {
+      list.sort((a, b) => Number(!(a.majors || []).includes(userMaj)) - Number(!(b.majors || []).includes(userMaj)));
+    }
+    return list;
+  }
+  function recommendCompetitionsForPath(pathKey, cp = {}, limit = 3) {
+    const mappedPath = ({ baoyan: 'baoyan', kaoyan: 'baoyan', liuxue: 'abroad', jiuye: 'job' })[pathKey] || pathKey || 'job';
+    const userMaj = cp?.major || majorOf(cp?.majorRaw || '');
+    const stMap = cp?.personalized === false ? new Map() : skillStatusMap(cp || { completedCourseIds: [], evidences: [] });
+    return COMPETITION_CATALOG
+      .filter(comp => !/职业院校|技能人才|世赛/.test((comp.hardGate?.otherGates || []).join(' ')))
+      .filter(comp => (comp.paths || []).includes(mappedPath) || (mappedPath === 'abroad' && (comp.paths || []).includes('baoyan')))
+      .map(comp => {
+        const majorFit = userMaj ? ((comp.majors || []).includes(userMaj) ? 1 : (comp.majors || []).length === 0 ? 0.5 : 0) : 0.4;
+        const cov = coverageOf(stMap, comp);
+        const gapGain = (comp.skills || []).filter(s => (stMap.get(s.skillId) || 'not_learned') !== 'evidenced').length;
+        const score = round2(majorFit * 45 + cov.weightedCoverage * 30 + Math.min(3, gapGain) * 8 + ((comp.paths || []).includes(mappedPath) ? 12 : 4));
+        return { comp, score, coverage: Math.round(cov.weightedCoverage * 100), majorFit: majorFit >= 1 };
+      })
+      .filter(x => x.majorFit || !userMaj || x.coverage >= 25)
+      .sort((a, b) => b.score - a.score || a.comp.id.localeCompare(b.comp.id))
+      .slice(0, limit);
+  }
+  function recommendCompetitionsForJob(job, cp = {}, limit = 3) {
+    if (!job) return [];
+    const jobSkills = new Map((job.skills || []).map(s => [s.skillId, s.weight || 0.5]));
+    const stMap = cp?.personalized === false ? new Map() : skillStatusMap(cp || { completedCourseIds: [], evidences: [] });
+    const userMaj = cp?.major || null;
+    return COMPETITION_CATALOG
+      .filter(comp => !/职业院校|技能人才|世赛/.test((comp.hardGate?.otherGates || []).join(' ')))
+      .map(comp => {
+        const matched = (comp.skills || []).filter(s => jobSkills.has(s.skillId));
+        if (!matched.length) return null;
+        const gapSkills = matched.filter(s => (stMap.get(s.skillId) || 'not_learned') !== 'evidenced');
+        const overlapScore = matched.reduce((sum, s) => sum + (s.weight || 0.2) * (jobSkills.get(s.skillId) || 0.5) * (gapSkills.includes(s) ? 1.4 : 0.8), 0);
+        const majorBonus = userMaj && (comp.majors || []).includes(userMaj) ? 0.25 : 0;
+        return { comp, matchedSkillIds: matched.map(s => s.skillId), gapSkillIds: gapSkills.map(s => s.skillId), score: round3(overlapScore + majorBonus) };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.score - a.score || b.gapSkillIds.length - a.gapSkillIds.length)
+      .slice(0, limit);
+  }
+  function linkExperienceCompetitions(expItem) {
+    if (!expItem) return [];
+    const text = [expItem.title, expItem.summary, ...(expItem.keyTakeaways || []), expItem.actionTask?.title].filter(Boolean).join(' ');
+    const expSkills = new Set(expItem.mappedSkillIds || []);
+    const hits = [];
+    for (const comp of COMPETITION_CATALOG) {
+      const shortTitle = comp.title.replace(/（.*?）|\(.*?\)|全国大学生|中国大学生|全国高校/g, '').trim();
+      const nameHit = (shortTitle.length >= 3 && text.includes(shortTitle)) ||
+        (/蓝桥杯/.test(comp.title) && /蓝桥杯/.test(text)) ||
+        (/数学建模/.test(comp.title) && /数学建模|数模|美赛|国赛/.test(text)) ||
+        (/电子设计/.test(comp.title) && /电赛|电子设计竞赛/.test(text)) ||
+        (/挑战杯/.test(comp.title) && /挑战杯/.test(text)) ||
+        (/互联网\+/.test(comp.title) && /互联网\+|创新大赛/.test(text)) ||
+        (/RoboMaster/i.test(comp.title) && /robomaster|机甲大师/i.test(text)) ||
+        (/模拟法庭/.test(comp.title) && /模拟法庭|理律杯|jessup/i.test(text));
+      const skillOverlap = (comp.skills || []).filter(s => expSkills.has(s.skillId)).length;
+      if (nameHit || skillOverlap >= 3) {
+        hits.push({ comp, directMention: nameHit, skillOverlap });
+      }
+    }
+    return hits.sort((a, b) => Number(b.directMention) - Number(a.directMention) || b.skillOverlap - a.skillOverlap).slice(0, 2).map(h => h.comp);
+  }
+  function mapCompetitionsToAbroadCV(evidences = [], program = null) {
+    const out = [];
+    const progSkillIds = new Set((program?.coreModules || []).flatMap(m => extractSkillsFromText(m).map(s => s.skillId)));
+    for (const ev of evidences || []) {
+      if (!ev || verificationOf(ev) === 'rejected') continue;
+      const text = (ev.title || '') + ' ' + (ev.description || '');
+      const isComp = evidenceKindOf(ev) === 'competition' || /赛|奖|杯|MCM|ICPC|CTF|Moot/i.test(text);
+      if (!isComp) continue;
+      const matchedComp = COMPETITION_CATALOG.find(c => {
+        const core = c.title.replace(/（.*?）|\(.*?\)|全国大学生|中国大学生/g, '').trim();
+        return (core.length >= 3 && text.includes(core)) || (c.id === 'comp_mcm' && /数模|数学建模|MCM|ICM/i.test(text)) ||
+          (c.id === 'comp_lanqiao' && /蓝桥杯/.test(text)) || (c.id === 'comp_acm' && /ICPC|CCPC|ACM/i.test(text));
+      });
+      const enTitle = matchedComp ? matchedComp.englishTitle : 'Collegiate Academic & Engineering Competition Entry';
+      const relSkills = (ev.skillIds || []).filter(sid => !progSkillIds.size || progSkillIds.has(sid)).slice(0, 3).map(skillName);
+      out.push({
+        evidenceId: ev.id,
+        zhTitle: ev.title,
+        englishTitle: enTitle,
+        cvBullet: `${enTitle} — Verified Evidence (${ev.id})${relSkills.length ? ' · Demonstrated: ' + relSkills.join(', ') : ''} · Outcome/Metrics: ${(ev.metrics || []).filter(m => m?.verified && m.value != null).map(m => `${m.label}: ${m.value}`).join('; ') || PLACEHOLDER}`,
+      });
+    }
+    return out;
+  }
+  function buildCompetitionMilestones(targetCompIds = [], now = new Date()) {
+    const curYear = now.getFullYear();
+    const curMonth = now.getMonth() + 1;
+    const milestones = [];
+    for (const id of targetCompIds || []) {
+      const comp = COMP_BY_ID.get(id);
+      if (!comp) continue;
+      const nextMonthOf = (months) => {
+        const sorted = [...(months || [4])].sort((a, b) => a - b);
+        const upcoming = sorted.find(m => m >= curMonth);
+        return upcoming != null ? { year: curYear, month: upcoming } : { year: curYear + 1, month: sorted[0] };
+      };
+      const signup = nextMonthOf(comp.signupMonths);
+      const finals = nextMonthOf(comp.finalMonths);
+      const pad = n => String(n).padStart(2, '0');
+      const weeklyLoad = Math.max(3, Math.min(12, Math.round((comp.estPrepHours || 48) / 8)));
+      milestones.push({
+        id: 'comp_signup_' + comp.id,
+        source: 'competition_target',
+        compId: comp.id,
+        path: (comp.paths || []).includes('baoyan') ? 'baoyan' : 'jiuye',
+        month: `${signup.year}-${pad(signup.month)}`,
+        deadline: `${signup.year}-${pad(signup.month)}-20`,
+        title: `${comp.title} · 报名与组队立项`,
+        hours: Math.max(2, Math.round(weeklyLoad * 0.6)),
+        detail: `预计总备赛 ${comp.estPrepHours}h（建议每周投入约 ${weeklyLoad}h）· ${(comp.hardGate?.otherGates || [])[0] || '详见官网通知'}`,
+      });
+      milestones.push({
+        id: 'comp_final_' + comp.id,
+        source: 'competition_target',
+        compId: comp.id,
+        path: (comp.paths || []).includes('baoyan') ? 'baoyan' : 'jiuye',
+        month: `${finals.year}-${pad(finals.month)}`,
+        deadline: `${finals.year}-${pad(finals.month)}-15`,
+        title: `${comp.title} · 作品冲刺与省/国赛节点`,
+        hours: weeklyLoad,
+        detail: `交付物目标：${comp.deliverableTemplate}`,
+      });
+    }
+    return milestones;
   }
 
   /* ---- 自进化：djb2 hash 比对（MVP 离线快照核验；生产由官网接口定时刷新） ---- */
@@ -1553,18 +1965,123 @@
     return round2(w * 1.0 + (gap.status === 'evidenced' ? 1.2 : 0));
   }
 
-  /* ---- 桥接：原型 profile（中文课程名 / achievements）→ CC profile ---- */
-  const MAJOR_KW = {
-    cs: ['计算机', '软件', '数据科学', '人工智能', '网络工程', '信息安全', '物联网', '编程', '数学', '统计'],
-    econ: ['营销', '工商', '管理', '经济', '金融', '会计', '市场', '商务', '经管', '财务', '审计'],
-    mat_mech: ['材料', '化学', '化工', '高分子', '机械', '物理', '力学', '工程', '制造'],
-    chinese: ['汉语', '中文', '文学', '汉语言', '师范', '教育', '新闻', '传播', '外语', '英语', '翻译', '历史', '哲学'],
-  };
-  function majorOf(majorStr) {
-    const m = String(majorStr || '').toLowerCase();
-    if (/机电|自动化|机器人工程|电气工程|电子信息/.test(m)) return 'mat_mech';
-    for (const key of ['cs', 'econ', 'mat_mech', 'chinese']) if (MAJOR_KW[key].some((k) => m.includes(k))) return key;
+  /* ---- 教育部 2026 本科专业目录（883 专业 → 16 标准专业族）确定性归一引擎 ---- */
+  const DEFAULT_MAJOR_FAMILIES = [
+    { id:'cs', name:'计算机与智能科学类', shortName:'计算机·AI', legacyMajor:'cs', majorGroup:'理工', aliases:['计算机','计科','软工','网安','人工智能','数据科学','软件工程','具身智能'], keywords:['计算机','软件','人工智能','数据科学','网络工程','信息安全','网络空间安全','物联网','数字媒体技术','智能科学','空间信息','密码','区块链','具身智能'] },
+    { id:'ee_auto', name:'电子信息·电气与自动化类', shortName:'电子·电气·自动化', legacyMajor:'mat_mech', majorGroup:'理工', aliases:['电子信息','电气','自动化','通信','微电子','集成电路','光电'], keywords:['电子信息','通信工程','微电子','集成电路','光电','电气工程','自动化','测控','电磁场','电波','柔性电子','智能电网','轨道交通信号','脑机'] },
+    { id:'mech_aero', name:'机械·航空·车辆与机器人工程类', shortName:'机械·车辆·航空机器人', legacyMajor:'mat_mech', majorGroup:'理工', aliases:['机械','机电','车辆','机器人','航空航天','船舶'], keywords:['机械','机电','车辆','汽车','机器人','航空','航天','飞行器','船舶','轮机','工业工程','智能制造','增材制造','低空技术','过程装备'] },
+    { id:'mat_chem', name:'材料·化学与化工制药类', shortName:'材料·化学·化工', legacyMajor:'mat_mech', majorGroup:'理工', aliases:['材料','化学','化工','高分子','应用化学'], keywords:['材料','高分子','冶金','金属','无机非金属','纳米','化学','化工','精细化工','分子科学','化学生物学','涂料','化妆品技术'] },
+    { id:'env_energy', name:'能源动力·环境与碳中和类', shortName:'能动·环境·双碳', legacyMajor:'mat_mech', majorGroup:'理工', aliases:['能动','环境工程','新能源','碳中和','储能','安全工程'], keywords:['能源与动力','新能源','储能','核工程','核技术','碳中和','氢能','环境工程','环境科学','环境生态','给水','环保','资源循环','安全工程','应急技术'] },
+    { id:'civil_geo', name:'土木·建筑·城规·水利与测绘地矿类', shortName:'土建·城规·测绘地矿', legacyMajor:'mat_mech', majorGroup:'理工', aliases:['土木','建筑学','城规','城乡规划','给排水','工程造价','测绘','地质','古生物学'], keywords:['土木','建筑学','城乡规划','风景园林','给排水','建环','智能建造','工程管理','工程造价','水利','水务','港口','测绘','遥感','地理信息','地理科学','地质','古生物','采矿','石油工程','海洋科学','大气科学','天文','地球物理'] },
+    { id:'math_phys', name:'数学·统计·物理与力学类', shortName:'数学·统计·物理力学', legacyMajor:'cs', majorGroup:'理工', aliases:['数学','应用数学','统计学','应用统计','物理学','理论力学','精算学'], keywords:['数学','数理','统计学','应用统计','精算','物理学','应用物理','量子信息','理论与应用力学','工程力学','系统科学'] },
+    { id:'bio_agri', name:'生物科学·农林·动医与食品科学类', shortName:'生科·农林·动医·食品', legacyMajor:'mat_mech', majorGroup:'生命医药', aliases:['生物科学','生物技术','农学','动物医学','动医','林学','园艺','茶学','食品科学'], keywords:['生物科学','生物技术','生物信息','生物工程','生态学','神经科学','农学','园艺','植物保护','茶学','烟草','种子','智慧农业','动物科学','动物医学','兽医','蚕学','蜂学','林学','园林','水产','草业','食品科学','食品质量','粮食','酿酒','葡萄与葡萄酒'] },
+    { id:'med_pharm', name:'临床医学·口腔·公卫·药学与护理类', shortName:'临床·口腔·公卫·药护', legacyMajor:'mat_mech', majorGroup:'生命医药', aliases:['临床医学','临床','口腔医学','口医','预防医学','中医学','药学','临床药学','法医学','法医','护理学'], keywords:['基础医学','临床医学','麻醉','医学影像','眼视光','精神医学','儿科学','口腔医学','预防医学','公共卫生','全球健康','中医学','针灸','中西医','药学','药物','中药','法医学','医学检验','康复','护理学','助产','生物医学工程','智能医学','医疗器械'] },
+    { id:'econ_fin', name:'经济学·金融·财政与数字经济类', shortName:'经济·金融·财税·国贸', legacyMajor:'econ', majorGroup:'经管', aliases:['经济学','金融学','金融工程','财政学','税收学','国际经济与贸易','国贸','数字经济'], keywords:['经济学','国民经济','数字经济','财政学','税收学','金融学','金融工程','保险学','投资学','金融数学','信用管理','经济与金融','金融科技','国际经济与贸易','贸易经济'] },
+    { id:'mgmt_acct', name:'工商管理·财会审计·电商与供应链类', shortName:'工商·财会·电商·供应链', legacyMajor:'econ', majorGroup:'经管', aliases:['工商管理','会计学','财务管理','审计学','市场营销','人力资源管理','信管','电子商务','物流管理','供应链管理'], keywords:['工商管理','市场营销','会计学','财务管理','国际商务','人力资源','审计学','资产评估','文化产业管理','信息管理与信息系统','大数据管理','物流','供应链','采购管理','电子商务','跨境电子商务','旅游管理','酒店管理','会展','农林经济管理'] },
+    { id:'law_pub', name:'法学·知识产权·公安与公共管理类', shortName:'法学·知产·公管·政社', legacyMajor:'econ', majorGroup:'经管', aliases:['法学','知识产权','知产','国际法','政治学','社会学','行政管理','行管','公共事业管理','纪检监察'], keywords:['法学','知识产权','监狱学','信用风险管理与法律','国际经贸规则','司法','纪检监察','政治学','外交学','国际事务','社会学','社会工作','人类学','女性学','家政学','民族学','马克思主义','中国共产党','科学社会主义','公安','侦查','治安','边防','禁毒','公共事业管理','行政管理','劳动与社会保障','土地资源管理','城市管理','海关管理','应急管理','养老服务','慈善管理'] },
+    { id:'chinese_hist', name:'中国语言文学·历史·哲学与文博类', shortName:'中文·历史·哲学·文博', legacyMajor:'chinese', majorGroup:'人文', aliases:['汉语言文学','中文','汉语国际教育','汉教','历史学','考古学','文物与博物馆学','文博','哲学','图书馆学','档案学'], keywords:['汉语言','中国少数民族语言','古典文献','秘书学','国际中文教育','汉语国际教育','历史学','世界史','考古学','文物与博物馆','文物保护','外国历史','哲学','逻辑学','宗教学','伦理学','图书馆学','档案学'] },
+    { id:'fl_trans', name:'外国语言文学·翻译与国际组织类', shortName:'外语·翻译·小语种', legacyMajor:'chinese', majorGroup:'人文', aliases:['英语','商务英语','翻译','日语','法语','德语','俄语','西班牙语','西语','阿拉伯语','阿语'], keywords:['英语','俄语','德语','法语','西班牙语','阿拉伯语','日语','波斯语','朝鲜语','韩语','菲律宾语','梵语','印地语','泰语','乌尔都语','希伯来语','越南语','豪萨语','斯瓦希里语','阿尔巴尼亚语','保加利亚语','波兰语','捷克语','斯洛伐克语','罗马尼亚语','葡萄牙语','瑞典语','塞尔维亚语','土耳其语','希腊语','匈牙利语','意大利语','马来语','缅甸语','柬埔寨语','老挝语','翻译','商务英语','语言学'] },
+    { id:'media_art', name:'新闻传播·艺术设计·戏剧影视与音乐美术类', shortName:'新传·设计·影视·美音', legacyMajor:'chinese', majorGroup:'人文', aliases:['新闻学','传播学','广告学','网络与新媒体','视觉传达设计','视传','环境设计','环艺','产品设计','数字媒体艺术','数媒','动画','音乐表演','播音','编导','美术学'], keywords:['新闻学','广播电视','广告学','传播学','编辑出版','网络与新媒体','数字出版','时尚传播','国际新闻','艺术史论','艺术管理','非物质文化遗产','音乐表演','音乐学','作曲','舞蹈','航空服务艺术','流行音乐','表演','戏剧','电影学','影视','录音艺术','播音','动画','美术学','绘画','雕塑','摄影','书法','中国画','实验艺术','跨媒体','漫画','视觉传达','环境设计','产品设计','服装','公共艺术','工艺美术','数字媒体艺术','艺术与科技','陶瓷','包装设计','珠宝','游戏艺术'] },
+    { id:'edu_psych', name:'教育学·心理学与体育学类', shortName:'教育·心理·体育', legacyMajor:'chinese', majorGroup:'人文', aliases:['教育学','学前教育','小学教育','教育技术学','特殊教育','心理学','应用心理学','体育教育','运动训练'], keywords:['教育学','科学教育','人文教育','教育技术','艺术教育','学前教育','小学教育','特殊教育','华文教育','融合教育','运动训练','体育教育','社会体育','武术','运动人体科学','运动康复','休闲体育','体能训练','冰雪运动','电子竞技运动','心理学','应用心理学'] },
+  ];
+  const MAJOR_FAMILIES = (Array.isArray(D.majorFamilies) && D.majorFamilies.length === 16 ? D.majorFamilies : DEFAULT_MAJOR_FAMILIES);
+  const MAJOR_FAMILY_BY_ID = new Map(MAJOR_FAMILIES.map(f => [f.id, f]));
+  const MOE_MAJORS = Array.isArray(D.moeMajors)
+    ? D.moeMajors.map(row => Array.isArray(row)
+      ? { code: row[0], name: row[1], familyId: row[2], className: row[3] || '', aliases: row[4] || [] }
+      : row)
+    : [];
+  const MOE_BY_CODE = new Map(MOE_MAJORS.map(m => [String(m.code).toLowerCase(), m]));
+  const MOE_BY_EXACT = new Map(MOE_MAJORS.map(m => [String(m.name).toLowerCase(), m]));
+  const normMajorStr = s => String(s || '').trim().toLowerCase()
+    .replace(/[（）()【】\[\]·•\s]/g, '')
+    .replace(/(?:本科|专业|方向|系|学院|大类|实验班|卓越班|拔尖班|基地班)$/g, '');
+  const MOE_BY_NORM = new Map(MOE_MAJORS.map(m => [normMajorStr(m.name), m]));
+  const MOE_ALIAS_MAP = new Map();
+  if (D.majorAliases && typeof D.majorAliases === 'object') {
+    for (const [k, v] of Object.entries(D.majorAliases)) {
+      MOE_ALIAS_MAP.set(k.toLowerCase(), Array.isArray(v) ? { code: v[0], name: v[1], familyId: v[2] } : v);
+    }
+  }
+  for (const f of MAJOR_FAMILIES) {
+    for (const al of (f.aliases || [])) {
+      const k = al.toLowerCase();
+      if (!MOE_ALIAS_MAP.has(k)) MOE_ALIAS_MAP.set(k, { code: null, name: f.name, familyId: f.id });
+    }
+  }
+  const MOE_SORTED_DESC = [...MOE_MAJORS].sort((a, b) => b.name.length - a.name.length);
+  const FAMILY_KW_DESC = MAJOR_FAMILIES
+    .flatMap(f => [...(f.aliases || []), ...(f.keywords || [])].map(kw => ({ kw: kw.toLowerCase(), familyId: f.id })))
+    .sort((a, b) => b.kw.length - a.kw.length);
+
+  function resolveMajorInfo(majorStr) {
+    const raw = String(majorStr || '').trim();
+    if (!raw) return null;
+    const lower = raw.toLowerCase();
+    if (MAJOR_FAMILY_BY_ID.has(lower)) {
+      const f = MAJOR_FAMILY_BY_ID.get(lower);
+      return { familyId: f.id, code: null, name: f.name, matchType: 'family_id' };
+    }
+    if (MOE_BY_CODE.has(lower)) {
+      const m = MOE_BY_CODE.get(lower);
+      return { familyId: m.familyId, code: m.code, name: m.name, matchType: 'moe_code' };
+    }
+    if (MOE_BY_EXACT.has(lower)) {
+      const m = MOE_BY_EXACT.get(lower);
+      return { familyId: m.familyId, code: m.code, name: m.name, matchType: 'exact_name' };
+    }
+    if (MOE_ALIAS_MAP.has(lower)) {
+      const a = MOE_ALIAS_MAP.get(lower);
+      return { familyId: a.familyId, code: a.code || null, name: a.name || raw, matchType: 'alias' };
+    }
+    const norm = normMajorStr(raw);
+    if (!norm) return null;
+    if (MOE_BY_NORM.has(norm)) {
+      const m = MOE_BY_NORM.get(norm);
+      return { familyId: m.familyId, code: m.code, name: m.name, matchType: 'normalized_name' };
+    }
+    if (MOE_ALIAS_MAP.has(norm)) {
+      const a = MOE_ALIAS_MAP.get(norm);
+      return { familyId: a.familyId, code: a.code || null, name: a.name || raw, matchType: 'normalized_alias' };
+    }
+    for (const m of MOE_SORTED_DESC) {
+      if (m.name.length >= 2 && norm.includes(m.name.toLowerCase())) {
+        return { familyId: m.familyId, code: m.code, name: m.name, matchType: 'contains_major_name' };
+      }
+    }
+    for (const { kw, familyId } of FAMILY_KW_DESC) {
+      if (kw.length >= 2 && norm.includes(kw)) {
+        return { familyId, code: null, name: raw, matchType: 'family_keyword' };
+      }
+    }
     return null;
+  }
+  function majorOf(majorStr) {
+    const raw = String(majorStr || '').trim();
+    if (!raw) return null;
+    if (['cs', 'mat_mech', 'econ', 'chinese'].includes(raw)) return raw;
+    const info = resolveMajorInfo(raw);
+    return info ? info.familyId : null;
+  }
+  function searchMajors(query = '', limit = 24) {
+    const q = String(query || '').trim().toLowerCase();
+    const source = MOE_MAJORS.length ? MOE_MAJORS : MAJOR_FAMILIES.map(f => ({ code: f.id, name: f.name, familyId: f.id, className: f.shortName, aliases: f.aliases || [] }));
+    if (!q) return source.slice(0, limit).map(m => ({ ...m, familyName: MAJOR_FAMILY_BY_ID.get(m.familyId)?.shortName || m.familyId }));
+    const scored = [];
+    for (const m of source) {
+      const nameL = m.name.toLowerCase();
+      const codeL = String(m.code || '').toLowerCase();
+      const als = (m.aliases || []).map(a => a.toLowerCase());
+      let s = 0;
+      if (nameL === q || codeL === q) s = 100;
+      else if (als.includes(q)) s = 95;
+      else if (nameL.startsWith(q) || codeL.startsWith(q)) s = 85;
+      else if (als.some(a => a.startsWith(q))) s = 80;
+      else if (nameL.includes(q)) s = 70;
+      else if (String(m.className || '').toLowerCase().includes(q)) s = 55;
+      if (s > 0) scored.push({ ...m, familyName: MAJOR_FAMILY_BY_ID.get(m.familyId)?.shortName || m.familyId, _s: s });
+    }
+    return scored.sort((a, b) => b._s - a._s || a.name.length - b.name.length || String(a.code).localeCompare(String(b.code))).slice(0, limit);
   }
   function resolveCourseId(name, major) {
     const n = String(name || '').replace(/[《》（）()\s]/g, '').trim();
@@ -1653,15 +2170,77 @@
       targetReqIds: (st.jobs && st.jobs.targetReqIds) || [], isStudentCadre: !!p.isStudentCadre };
   }
 
-  /* ---- Phase3 推荐维度：专业对口 / 项目关联 / 薪资归一 / 三档推荐（全部确定性，匹配度≠录取概率） ---- */
-  const MAJOR_GROUP = { cs: '理工', mat_mech: '理工', econ: '经管', chinese: '人文' };
+  /* ---- Phase3 推荐维度：16 专业族对口 / 双轨交叉破局 / 项目关联 / 薪资归一 / 三档推荐（全部确定性，匹配度≠录取概率） ---- */
+  const MAJOR_GROUP = {
+    cs: '理工', ee_auto: '理工', mech_aero: '理工', mat_chem: '理工',
+    env_energy: '理工', civil_geo: '理工', math_phys: '理工',
+    bio_agri: '生命医药', med_pharm: '生命医药',
+    econ_fin: '经管', mgmt_acct: '经管', law_pub: '经管',
+    chinese_hist: '人文', fl_trans: '人文', media_art: '人文', edu_psych: '人文',
+    mat_mech: '理工', econ: '经管', chinese: '人文',
+  };
+  const DIRECT_MAJOR_EQUIV = {
+    cs: ['cs'],
+    ee_auto: ['mat_mech'],
+    mech_aero: ['mat_mech'],
+    mat_chem: ['mat_mech'],
+    env_energy: ['mat_mech'],
+    civil_geo: ['mat_mech'],
+    math_phys: ['cs', 'mat_mech'],
+    bio_agri: [],
+    med_pharm: [],
+    econ_fin: ['econ'],
+    mgmt_acct: ['econ'],
+    law_pub: [],
+    chinese_hist: ['chinese'],
+    fl_trans: ['chinese'],
+    media_art: ['chinese'],
+    edu_psych: ['chinese'],
+    mat_mech: ['mech_aero', 'ee_auto', 'mat_chem', 'env_energy', 'civil_geo'],
+    econ: ['econ_fin', 'mgmt_acct'],
+    chinese: ['chinese_hist', 'fl_trans', 'media_art', 'edu_psych'],
+  };
   function majorAlignmentOf(p, req) {
     const ms = req.majors || [];
     if (!p.major || !ms.length) return { level: '依据不足', score: null };
     if (ms.includes(p.major)) return { level: '对口', score: 1 };
+    const hasCanonicalTarget = ms.some(m => !['cs', 'mat_mech', 'econ', 'chinese'].includes(m));
+    const isLegacyProfile = ['mat_mech', 'econ', 'chinese'].includes(p.major);
+    if ((!hasCanonicalTarget || isLegacyProfile) && (DIRECT_MAJOR_EQUIV[p.major] || []).some(eq => ms.includes(eq))) {
+      return { level: '对口', score: 1 };
+    }
     const g = MAJOR_GROUP[p.major];
     if (g && ms.some((m) => MAJOR_GROUP[m] === g)) return { level: '相关', score: 0.6 };
     return { level: '跨专业', score: 0.25 };
+  }
+  const CROSSOVER_DIRECTION_BY_MAJOR = {
+    law_pub: ['product', 'people', 'finance', 'content'],
+    civil_geo: ['product', 'data', 'supply', 'environment'],
+    env_energy: ['manufacturing', 'materials', 'data', 'supply'],
+    bio_agri: ['healthcare', 'data', 'product', 'commerce'],
+    med_pharm: ['data', 'product', 'content', 'commerce'],
+    chinese_hist: ['product', 'people', 'education', 'legal'],
+    fl_trans: ['product', 'commerce', 'content', 'supply'],
+    media_art: ['product', 'software', 'commerce'],
+    edu_psych: ['product', 'people', 'content', 'data'],
+    math_phys: ['data', 'finance', 'software', 'hardware'],
+    mat_chem: ['manufacturing', 'environment', 'healthcare', 'reliability'],
+    mech_aero: ['embedded', 'automation', 'data', 'product'],
+    ee_auto: ['software', 'data', 'systems', 'product'],
+    econ_fin: ['data', 'product', 'legal'],
+    mgmt_acct: ['data', 'product', 'legal', 'global'],
+    cs: ['product', 'finance', 'embedded'],
+  };
+  function jobTrackRelationOf(p, req) {
+    if (!p?.major || !req) return 'other';
+    const ma = majorAlignmentOf(p, req);
+    if (ma.level === '对口') return 'direct';
+    const fam = jobFamilyOf(req);
+    const crossDirs = CROSSOVER_DIRECTION_BY_MAJOR[p.major] || [];
+    if (ma.level === '相关' || (fam && crossDirs.includes(fam.directionId))) return 'crossover';
+    const title = String(req.title || '').toLowerCase();
+    if (/复合|交叉|ai\+|数字化|合规|用户研究|商业分析|海外|本地化|数据运营|产品经理|管培生/.test(title)) return 'crossover';
+    return 'other';
   }
   const MATCH_WEIGHTS = { skills: 0.40, project: 0.26, internship: 0.10, direction: 0.08, location: 0.06, jobType: 0.04, salary: 0.02, portfolio: 0.04 };
   function scoreMatchFactors(factors, weights) {
@@ -1672,79 +2251,99 @@
   }
   const TAXONOMY_VERSION = '2026.11.3';
   const CAREER_DIRECTIONS = [
-    ['hardware', '硬件与电子电路', 'mat_mech', ['analog_digital', 'pcb', 'mcu', 'fpga_verilog'], [
+    ['hardware', '硬件与电子电路', 'mat_mech', ['analog_digital', 'pcb', 'mcu', 'fpga_verilog', 'rf_signal_dsp', 'semicon_process'], [
       ['circuits', '硬件开发 / 电路设计', ['硬件工程师', '电路设计', '电源工程', 'pcb', '模拟ic设计', '芯片后端', '数字后端', 'ic设计', 'ic验证', 'fpga', '射频工程师', 'dram设计验证', 'dram design verification', '光学工程', '光电子', '中性原子系统', '芯片设计', '芯片验证', '芯片硅后验证', '芯片架构', '芯片的架构', 'dft工程师']]],
+      ['ee_auto', 'math_phys', 'mat_mech'],
     ],
     ['embedded', '嵌入式软硬件', 'mat_mech', ['embedded_c', 'mcu', 'rtos', 'industrial_bus', 'ros_slam'], [
       ['firmware', 'MCU / 固件', ['固件', 'mcu', 'stm32', '单片机', '嵌入式软件']],
       ['drivers', 'BSP / 驱动', ['bsp', '驱动开发', '设备驱动', '电机驱动']],
       ['embedded-linux', 'Embedded Linux / IoT / ROS', ['嵌入式', '物联网', 'iot', 'linux系统', 'ros', 'slam']],
-    ]],
-    ['mechanical', '机械设计与结构', 'mat_mech', ['cad_drawing', 'solidworks', 'mechanics_of_materials', 'finite_element'], [
-      ['mechanical-design', '机械与结构设计', ['机械设计', '结构工程', '结构设计', '仿真工程', 'cae', '传动研发', '热设计', '工业设计']],
-    ]],
-    ['automation', '自动化与控制', 'mat_mech', ['plc', 'control_system', 'industrial_bus', 'ros_slam'], [
-      ['automation-control', 'PLC / 运动控制', ['plc', '自动化', '运动控制', '机器人控制', '电机控制', '电气控制', '电气工程', '规控', 'motor and electronic control', '电气设计']],
-    ]],
+    ], ['ee_auto', 'mech_aero', 'cs', 'mat_mech']],
+    ['mechanical', '机械设计与结构', 'mat_mech', ['cad_drawing', 'solidworks', 'mechanics_of_materials', 'finite_element', 'cae_cfd_sim', 'cnc_cam_mfg'], [
+      ['mechanical-design', '机械与结构设计', ['机械设计', '结构工程', '结构设计', '仿真工程', 'cae', '传动研发', '热设计', '工业设计', '车辆工程', '气动设计', '总体设计', '液压工程师']],
+    ], ['mech_aero', 'mat_mech']],
+    ['automation', '自动化与控制', 'mat_mech', ['plc', 'control_system', 'industrial_bus', 'ros_slam', 'power_grid_relay'], [
+      ['automation-control', 'PLC / 运动控制 / 电力系统', ['plc', '自动化', '运动控制', '机器人控制', '电机控制', '电气控制', '电气工程', '规控', 'motor and electronic control', '电气设计', '继电保护', '变电', '电网调度', '输配电']],
+    ], ['ee_auto', 'mech_aero', 'mat_mech']],
     ['reliability', '测试与可靠性', 'mat_mech', ['quality_control', 'experiment_design', 'analog_digital'], [
       ['hardware-testing', '硬件测试与可靠性', ['硬件测试', '可靠性', '环境试验', 'emc', '电性能测试', 'gtt tvc', '售后技术支持', '技术支持工程师']],
-    ]],
-    ['manufacturing', '制造 / 工艺 / 设备', 'mat_mech', ['process_engineering', 'quality_control', 'spc_six_sigma', 'cad_drawing'], [
+    ], ['ee_auto', 'mech_aero', 'mat_mech']],
+    ['manufacturing', '制造 / 工艺 / 设备', 'mat_mech', ['process_engineering', 'quality_control', 'spc_six_sigma', 'cad_drawing', 'cnc_cam_mfg'], [
       ['process', '工艺与制造工程', ['工艺工程', '制造工程', '设备工程', '工艺开发', 'npi', '质量工程', '生产副经理', '检验员',
         '器件工艺研发', '发动机工艺设计', '精益工程师', '精益储干', 'sqe助理工程师', '机电技术员', '机电管培生', 'plant trainee (数字化/ai方向)', '质检员', '商品质检', '质量管理工程师', '设备员', '生产助理']],
-    ]],
-    ['materials', '电池与材料工程', 'mat_mech', ['battery_materials', 'materials_science', 'experiment_design', 'process_engineering'], [
-      ['battery-development', '电池研发与验证', ['电芯开发', '光伏电池研发', '材料研发', '高分子', '化工研发']],
-    ]],
+    ], ['mech_aero', 'mat_chem', 'mat_mech']],
+    ['materials', '电池、材料与精细化工', 'mat_mech', ['battery_materials', 'materials_science', 'experiment_design', 'process_engineering', 'chem_process_aspen', 'mat_characterization', 'chromatography_ms'], [
+      ['battery-development', '电池与新材料研发', ['电芯开发', '光伏电池研发', '材料研发', '高分子', '化工研发', '金属材料', '复合材料', '半导体材料', '薄膜工艺']],
+      ['materials-chemical', '化学分析与化工合成', ['化学分析', '有机合成', '合成研发', '分析测试', '理化检验', '仪器分析', '催化研发', '涂料研发', '化妆品配方', '日化研发', '化工工艺', '工艺技术员']],
+    ], ['mat_chem', 'env_energy', 'mat_mech']],
     ['software', '软件开发', 'cs', ['java', 'golang', 'javascript', 'sql_rdbms', 'redis', 'git_collab', 'api_design'], [
       ['backend', '服务端与全栈', ['后端', '后台开发', '服务端', '全栈', 'java开发', 'go开发', 'golang', '软件开发', '运营开发', '研发工程师']],
       ['frontend', '前端与客户端', ['前端', '客户端', '安卓', 'android', 'ios开发', '小程序开发']],
-    ]],
-    ['data', '数据与人工智能', 'cs', ['python', 'data_analysis', 'sql_bi', 'statistics', 'ml_basics', 'deep_learning', 'computer_vision', 'ros_slam', 'llm_app_dev', 'ai_agent_workflow'], [
-      ['data-analysis', '数据工程与分析', ['数据分析', '数据开发', '数据工程', '商业分析', '数据科学', '数据梳理', '统计信息岗']],
+    ], ['cs', 'math_phys']],
+    ['data', '数据与人工智能', 'cs', ['python', 'data_analysis', 'sql_bi', 'statistics', 'ml_basics', 'deep_learning', 'computer_vision', 'ros_slam', 'llm_app_dev', 'ai_agent_workflow', 'math_modeling_opt'], [
+      ['data-analysis', '数据工程与分析', ['数据分析', '数据开发', '数据工程', '商业分析', '数据科学', '数据梳理', '统计信息岗', '运筹优化']],
       ['machine-learning', '算法与机器学习', ['算法', '机器学习', '大模型', '深度学习', 'ai工程', 'ai for science', '视觉算法', '3d视觉', '双目视觉', '感知算法', '多模态', '具身智能', '机器人算法', '自动驾驶', '物理ai', '推荐模型建模', '视频世界模型']],
       ['ai-applications', 'AI 应用与评测', ['agent开发', 'agent 开发', 'ai agent', 'ai应用工程师', 'ai评测分析师', 'ai安全', 'ai开发工程师']],
-    ]],
+    ], ['cs', 'math_phys']],
     ['systems', '系统与测试', 'cs', ['os', 'cpp_modern', 'computer_networks', 'linux_deploy', 'cloud_k8s', 'software_testing'], [
       ['software-quality', '软件测试与运维', ['软件测试', '测试开发', '运维', '网络安全', '信息安全', 'security engineer', '云计算', '测试与质量管理', 'gms认证测试', 'sre', '运行维护岗']],
       ['systems-development', '系统开发与基础架构', ['高性能计算', '基础架构', '游戏引擎开发', '流媒体开发', 'c++开发', '系统工程', 'ai infra', 'agent infra', '推理极致性能架构']],
-    ]],
-    ['product', '产品与数字运营', 'econ', ['competitive_analysis', 'market_research', 'business_analysis', 'growth_ops', 'content_ops'], [
+    ], ['cs', 'ee_auto']],
+    ['product', '产品与数字运营', 'econ', ['competitive_analysis', 'market_research', 'business_analysis', 'growth_ops', 'content_ops', 'ux_research'], [
       ['product-operations', '产品与运营', ['产品经理', '产品运营', '用户运营', '市场运营', '内容运营', '产品策划', '商家产品', '电商运营', '跨境电商', '类目运营', '游戏策划', '游戏发行', '行业运营', '运营管理', '客群运营', '客服系统运营', '项目管理', '项目实习生-产品', '平台产品经理', '业务管理运营', '策略运营', '垂类运营', '社群运营', '直播运营', '模型运营', '技术运营', '抖店运营', '广告产品实习', 'product operations', 'kol运营']],
       ['brand-marketing', '品牌、市场与用户研究', ['市场营销', '市场实习生', '市场研究', '用户研究', '品牌公关', '公关', '品牌传播', '品牌策划', '营销管培生', '社媒运营', '商务拓展', '客户成功', '解决方案', '产品商务', '项目实习生-市场', '医药代表', '城市经理', '商务专员', '营销实习生', '营销策划', '产品营销', 'brand marketing', '消费者市场洞察', '品牌宣传', '品牌管理实习']],
-    ]],
-    ['content', '内容与传播', 'chinese', ['copywriting', 'new_media_ops', 'video_editing', 'language_norm'], [
-      ['editorial', '编辑、策划与新媒体', ['编辑', '文案', '内容策划', '新媒体', '创作', '编导实习生', '漫剧发行运营', '内容培训生', '视频设计师', '音频策划', '文化交流', '摄影师', '实习拍剪', '直播中控', '舆情分析师', '舆情管理专员']],
-      ['visual-design', '视觉与交互设计', ['视觉设计', '交互设计', '技术美术', '角色设计', 'ui设计', '创意设计', '品牌设计', '游戏动效设计', '动画', '平面设计', '原画', '3d设计师', '活动产品设计']],
-    ]],
-    ['finance', '财务、投资与风控', 'econ', ['financial_accounting', 'audit_basics', 'financial_modeling', 'valuation', 'industry_research'], [
-      ['finance-accounting', '财务、会计与审计', ['审计岗位', '审计专员', '审计实习生', '财务管理岗', '财务实习生', '费用会计', '税务咨询顾问', '应收实习生', '费用实习生', '财经线', '会计', '财务部', '财务管理']],
-      ['finance-investment', '投研、估值与风险管理', ['投资分析', '投资助理', '投资专员', '投资研究岗', '金融风险管理', '金融合规', '资质合规', '法务', '专利', '风险管理岗', '精算定价', '内控与风险管理', '投资银行类', '投资者关系', '产业研究', '生态研究', '车险', '基金运营', '基金经理', '财富管理', '账户投资', '精算岗', '信用销售交易', '衍生品销售']],
-      ['bank-insurance', '银行柜面与保险业务', ['柜员','保单运营','核保管家','银行柜面','团体保险业务']],
-    ]],
+    ], ['mgmt_acct', 'econ_fin', 'econ']],
+    ['content', '内容、设计与文博传播', 'chinese', ['copywriting', 'new_media_ops', 'video_editing', 'language_norm', 'figma_uiux', 'visual_branding', '3d_modeling_dcc', 'av_production', 'archival_museum', 'ancient_philology'], [
+      ['editorial', '编辑、策展与新媒体', ['编辑', '文案', '内容策划', '新媒体', '创作', '编导实习生', '漫剧发行运营', '内容培训生', '视频设计师', '音频策划', '文化交流', '摄影师', '实习拍剪', '直播中控', '舆情分析师', '舆情管理专员', '记者', '编校', '出版', '策展', '文博', '档案管理', '图书管理员']],
+      ['visual-design', '视觉、UI/UX与数字艺术', ['视觉设计', '交互设计', '技术美术', '角色设计', 'ui设计', '创意设计', '品牌设计', '游戏动效设计', '动画', '平面设计', '原画', '3d设计师', '活动产品设计', '服装设计', '包装设计', '环境艺术设计', '舞美设计']],
+    ], ['chinese_hist', 'media_art', 'chinese']],
+    ['finance', '财务、投资与精算风控', 'econ', ['financial_accounting', 'audit_basics', 'financial_modeling', 'valuation', 'industry_research', 'cpa_accounting', 'tax_planning', 'risk_compliance', 'quant_backtest', 'actuarial_pricing'], [
+      ['finance-accounting', '财务、会计与审计税务', ['审计岗位', '审计专员', '审计实习生', '财务管理岗', '财务实习生', '费用会计', '税务咨询顾问', '税务专员', '应收实习生', '费用实习生', '财经线', '会计', '财务部', '财务管理', '资金管理']],
+      ['finance-investment', '投研、量化估值与风险管理', ['投资分析', '投资助理', '投资专员', '投资研究岗', '金融风险管理', '金融合规', '风险管理岗', '精算定价', '内控与风险管理', '投资银行类', '投资者关系', '产业研究', '生态研究', '车险', '基金运营', '基金经理', '财富管理', '账户投资', '精算岗', '信用销售交易', '衍生品销售', '量化研究', '行研实习生']],
+      ['bank-insurance', '银行柜面与保险业务', ['柜员','保单运营','核保管家','银行柜面','团体保险业务','客户经理（银行）','核保','理赔专员']],
+    ], ['econ_fin', 'mgmt_acct', 'math_phys', 'econ']],
+    ['legal', '法务、合规与公共事务', 'law_pub', ['legal_research', 'contract_review', 'bar_exam', 'ip_compliance', 'public_policy', 'litigation_arbitration', 'risk_compliance'], [
+      ['law-compliance', '法务、知识产权与政务合规', ['法务', '法律顾问', '合规专员', '合规管理', '资质合规', '知识产权', '专利代理', '专利工程', '商标专员', '诉讼专员', '涉外法务', '数据合规', '政策研究', '政务专员', '党务专员', '纪检专员', '社会工作']],
+    ], ['law_pub']],
     ['people', '人力资源与组织支持', 'econ', ['project_mgmt', 'teamwork_comm', 'office_advanced', 'market_research'], [
       ['people-operations', '招聘与人力运营', ['人力资源', '人力运营', '人事行政实习', '招聘专员', '招聘实习生', '校园招聘中台', '人力管培生', 'ai-hr培训生', 'hr信息智能化', 'hrbp', 'hr学习与发展', '组织发展岗', '人员管理岗', '培训管理岗']],
       ['office-administration', '行政与组织文化', ['行政管理', '行政实习生', '活动行政', '企业文化', '秘书', '公共事务']],
-    ]],
-    ['education', '教学与培训', 'chinese', ['teaching_design', 'logic_expression', 'language_norm', 'teamwork_comm'], [
-      ['education-training', '学科教学、教研与培训', ['一对一教师', '校招教师', '主讲教师', '主讲老师', '教研实习生', '学业管理助教', '培训设计与教研', '培训讲师', '讲师运营', '课程顾问', '课教师', '英语教师', '数学教师', '物理教师', '化学教师', '生物教师', '政治教师', '历史教师', '地理教师', '思维教师', '故事会教师', '博文赏析教师', '托福教师', '助教实习生', '雅思直通车导师']],
-    ]],
+    ], ['mgmt_acct', 'law_pub', 'edu_psych', 'econ']],
+    ['education', '教学、教研与心理发展', 'chinese', ['teaching_design', 'teacher_cert', 'logic_expression', 'language_norm', 'psych_assessment', 'counseling_eap', 'teamwork_comm'], [
+      ['education-training', '学科教学、教研与培训', ['一对一教师', '校招教师', '主讲教师', '主讲老师', '教研实习生', '学业管理助教', '培训设计与教研', '培训讲师', '讲师运营', '课程顾问', '课教师', '英语教师', '数学教师', '物理教师', '化学教师', '生物教师', '政治教师', '历史教师', '地理教师', '语文教师', '体育教师', '音乐教师', '美术教师', '思维教师', '故事会教师', '博文赏析教师', '托福教师', '助教实习生', '雅思直通车导师']],
+      ['psych-counseling', '心理咨询、测评与学生发展', ['心理教师', '心理老师', '心理咨询', '心理辅导', '生涯规划师', '人才测评', '特教老师']],
+    ], ['edu_psych', 'chinese_hist', 'fl_trans', 'math_phys', 'chinese']],
+    ['global', '外语翻译、出海与国际业务', 'fl_trans', ['translation_catti', 'cross_border_bd', 'multilingual_loc', 'foreign_lang_proficiency', 'intl_trade_customs', 'english_ielts'], [
+      ['global-language', '多语种翻译与出海本地化', ['翻译', '口译', '笔译', '本地化', '海外运营', '海外推广', '海外市场', '海外客户', '外贸业务', '单证员', '关务', '小语种', '阿拉伯语', '西班牙语', '俄语', '法语', '德语', '日语', '韩语', '葡萄牙语', '意大利语', '越南语', '泰语', '涉外商务']],
+    ], ['fl_trans', 'econ_fin', 'mgmt_acct']],
+    ['civil', '土木建筑、规划与测绘工程', 'civil_geo', ['bim_revit', 'cost_bidding', 'gis_spatial', 'urban_planning', 'structural_calc', 'gnss_surveying', 'cad_drawing'], [
+      ['civil-architecture', '建筑、规划、造价与测绘市政', ['土木工程', '建筑设计', '方案设计', '城乡规划', '城市规划', '国土空间', '给排水', '工程造价', '预算员', '成本工程师', '建筑结构', 'bim工程师', '暖通工程', '岩土工程', '工程测量', '测绘工程', '遥感工程师', 'gis开发', '地理信息', '地质工程', '景观设计', '园林设计', '水利工程', '施工管理', '工程管理', '监理工程师']],
+    ], ['civil_geo']],
+    ['environment', '能源动力、环保与双碳EHS', 'env_energy', ['eia_carbon', 'thermal_storage', 'water_waste_treat', 'pv_wind_grid', 'ehs_safety', 'experiment_design'], [
+      ['environmental-energy', '环境工程、储能双碳与EHS', ['环境工程', '环评工程师', '环境监测', '水处理', '污水处理', '固废处理', '碳核算', '碳资产', 'esg顾问', 'esg实习', '储能系统', '热管理工程', '热能工程', '风电工程', '光伏工程', '核电工程', 'ehs工程师', '安全工程师']],
+    ], ['env_energy', 'mat_chem', 'civil_geo']],
     ['commerce', '销售与门店经营', 'econ', ['store_operations','marketing'], [
       ['store-retail', '门店经营与零售服务', ['储备店长','储备店经理','店长','门店实习生','店员','导购','零售管理','merchandise operations']],
       ['sales-services', '销售与客户拓展', ['客户经理','渠道经理','销售顾问','销售代表','销售工程师','销售跟单','销售管培生','销售培训生','销售大区管理','销售郎培生','销售实习生','销售助理','机构销售岗','大客户服务管理','电话销售','软件销售','医药推广','医药信息沟通','招商实习生']],
-    ]],
-    ['supply', '采购与物流', 'econ', ['supplier_sourcing','logistics_planning'], [
-      ['procurement-logistics', '采购、物流与供应链计划', ['采购开发工程师','采购商务','外协采购','采购运营','供应链计划','物流规划','采购专员','物流专员','supply chain intern']],
-    ]],
-    ['healthcare', '医疗与医药', 'health', ['clinical_care','clinical_research'], [
-      ['care-delivery', '临床诊疗与护理', ['住院医师','执业医师','护士','护理师','口腔健康管理']],
-      ['pharma-clinical', '医药研发与临床研究', ['临床研究方向','临床药理','制剂研究','制剂分析','临床科研主管','临床监查员','药品注册','医学科研']],
-    ]],
-    ['agriculture', '农业与畜牧', 'agriculture', ['animal_health'], [
-      ['animal-production', '畜牧生产与动物健康', ['生猪养殖','兽医','饲养技术员','畜牧技术员']],
-    ]],
-  ].map(([id, name, domain, skillIds, families]) => ({ id, name, domain, skillIds,
+    ], ['mgmt_acct', 'econ_fin', 'econ']],
+    ['supply', '采购与物流', 'econ', ['supplier_sourcing','logistics_planning','supply_erp','intl_trade_customs'], [
+      ['procurement-logistics', '采购、物流与供应链计划', ['采购开发工程师','采购商务','外协采购','采购运营','供应链计划','物流规划','采购专员','物流专员','supply chain intern','关务专员','仓储管理']],
+    ], ['mgmt_acct', 'econ_fin', 'econ']],
+    ['healthcare', '医疗、药学与公共卫生', 'med_pharm', ['clinical_care','clinical_research','gcp_clinical','pharmacovigilance','medical_writing','epi_biostat','medical_imaging_diag'], [
+      ['care-delivery', '临床诊疗、医学检验与护理康复', ['住院医师','执业医师','临床医师','口腔医师','中医师','护士','护理师','口腔健康管理','医学检验','影像技师','康复治疗师','验光师','公共卫生医师','预防医学']],
+      ['pharma-clinical', '医药研发、临床监查与注册PV', ['临床研究方向','临床药理','制剂研究','制剂分析','临床科研主管','临床监查员','临床协调员','药品注册','医疗器械注册','药物警戒','医学信息沟通','医学撰写','医学编辑','医学科研','药师','执业药师','药物分析']],
+    ], ['med_pharm', 'bio_agri']],
+    ['agriculture', '现代农林、生物与食品科学', 'bio_agri', ['animal_health','vet_clinical','molecular_bio','bioinformatics','plant_breeding','bioprocess_ferment','food_qc_haccp'], [
+      ['animal-production', '动物医学、畜牧与水产健康', ['生猪养殖','兽医','宠物医师','动物医院','饲养技术员','畜牧技术员','水产技术员','动保技术']],
+      ['agri-biotech', '生物技术、现代农艺与食品研发', ['生物研发','分子生物','细胞培养','发酵工程','蛋白纯化','生信分析','生物信息','食品研发','风味研发','食品检验','品控研发','育种研发','农艺师','植保专员','茶艺研发']],
+    ], ['bio_agri', 'med_pharm']],
+  ].map(([id, name, domain, skillIds, families, domains]) => ({ id, name, domain, domains: domains || [domain], skillIds,
     families: families.map(([familyId, familyName, roles]) => ({ id: familyId, directionId: id, name: familyName, roles })) }));
+  function directionMatchesMajor(direction, majorId) {
+    if (!majorId || !direction) return false;
+    return direction.domain === majorId || (direction.domains || []).includes(majorId);
+  }
   const JOB_FAMILIES = CAREER_DIRECTIONS.flatMap(direction => direction.families);
   const FAMILY_BY_ID = new Map(JOB_FAMILIES.map(family => [family.id, family]));
   // Ambiguous titles need an independent duty in the job description.
@@ -1758,8 +2357,11 @@
     [/采购|npm team/i, /采购寻源|供应商开发|purchasing activities|maintain purchasing view/i, 'procurement-logistics'],
     [/组训岗/, /组织发展.{0,30}增员|训练辅导/, 'people-operations'],
     [/理赔策略/, /物流行业解决方案/, 'procurement-logistics'],
-    [/注册专员/, /原料药|药品注册|制剂研发/, 'pharma-clinical'],
-    [/\bcra\b/i, /临床试验|临床研究|临床监查/, 'pharma-clinical'],
+    [/注册专员/, /原料药|药品注册|制剂研发|医疗器械注册/, 'pharma-clinical'],
+    [/\bcra\b|\bcrc\b/i, /临床试验|临床研究|临床监查|受试者/, 'pharma-clinical'],
+    [/法务|合规|专利/, /合同审查|法律检索|诉讼|专利撰写|知识产权/, 'law-compliance'],
+    [/造价|预算|bim/i, /工程量清单|广联达|revit|施工图预算/i, 'civil-architecture'],
+    [/环评|环保|水处理|ehs/i, /环境影响评价|污水处理|安全生产|碳排放/i, 'environmental-energy'],
     [/运营实习生.*crm/i, /负责CRM系统的日常配置与维护/i, 'software-quality'],
     [/运营专员|业务运营实习生/, /运营报表|运营计划|运营策略/, 'product-operations'],
     [/分析师助理|助理研究员/, /财务报告|投研|估值模型|证券研究报告|投资、交易类辅助/, 'finance-investment'],
@@ -1817,7 +2419,7 @@
         else if (hitSkills === 1) intentBoost = 0.7;
       }
       const interest = prefs.primaryDirectionId === id ? 1 : prefs.secondaryDirectionIds?.includes(id) ? 0.8 : intentBoost;
-      const majorPrior = p.major && (p.major === direction.domain ? 1 : MAJOR_GROUP[p.major] === MAJOR_GROUP[direction.domain] ? 0.55 : 0.2);
+      const majorPrior = p.major && (directionMatchesMajor(direction, p.major) ? 1 : MAJOR_GROUP[p.major] === MAJOR_GROUP[direction.domain] ? 0.55 : 0.2);
       const cityFit = related.length && prefs.cities?.length ? related.filter(req => req.locations?.some(city => prefs.cities.includes(city))).length / related.length : null;
       const typeFit = related.length && prefs.jobTypes?.length ? related.filter(req => prefs.jobTypes.includes(jobTypeOf(req))).length / related.length : null;
       const factors = [[majorWeight, majorPrior], [0.22, signals.exposure.size ? familiarity(signals.exposure, skillIds) : null],
@@ -1834,23 +2436,27 @@
   const ATLAS_MAJORS = {
     commerce: /市场营销|零售|连锁经营|工商管理|国际商务|电子商务/,
     supply: /物流|供应链|采购|交通运输|工业工程|国际经济与贸易/,
-    healthcare: /临床医学|护理|药学|药物|制药|口腔医学|医学检验/,
-    agriculture: /农学|畜牧|动物医学|动物科学|兽医|养殖/,
-    hardware: /电子(?!商务)|通信|集成电路|物理|电气/,
-    embedded: /电子(?!商务)|通信|自动化|机电|物联网|机器人工程|计算机/,
-    mechanical: /机械|机电|车辆工程|工业设计|力学/,
-    automation: /自动化|控制|机器人工程|电气|机电/,
+    healthcare: /临床医学|护理|药学|药物|制药|口腔医学|医学检验|预防医学|中医学|法医学|康复|基础医学|生物医学/,
+    agriculture: /农学|畜牧|动物医学|动物科学|兽医|养殖|园艺|植物保护|茶学|林学|水产|食品科学|生物科学|生物技术/,
+    hardware: /电子(?!商务)|通信|集成电路|物理|电气|光电|微电子/,
+    embedded: /电子(?!商务)|通信|自动化|机电|物联网|机器人工程|计算机|具身智能/,
+    mechanical: /机械|机电|车辆工程|工业设计|力学|航空|航天|飞行器|船舶/,
+    automation: /自动化|控制|机器人工程|电气|机电|智能电网/,
     reliability: /质量|测控|可靠性|电子(?!商务)|仪器/,
     manufacturing: /制造|机械|工业工程|材料|机电/,
-    materials: /材料|化学|化工|新能源/,
+    materials: /材料|化学|化工|新能源|高分子|冶金/,
     software: /计算机|软件|网络工程|信息安全|物联网/,
-    data: /统计|数学|数据|人工智能|计算机|计量/,
+    data: /统计|数学|数据|人工智能|计算机|计量|精算|具身智能/,
     systems: /计算机|软件|网络工程|网络空间安全|计算机网络|信息安全/,
-    product: /营销|电子商务|工商管理|市场|传播|信息管理/,
-    content: /中文|汉语|文学|新闻|传播|广告|新媒体|视觉传达|艺术设计|设计学|平面设计|交互设计|产品设计|动画|美术|数字媒体/,
-    finance: /金融|经济|会计|审计|财务|精算|统计/,
-    people: /人力资源|行政管理|公共管理|劳动与社会保障/,
-    education: /教育|师范|汉语|数学/,
+    product: /营销|电子商务|工商管理|市场|传播|信息管理|心理学|数字经济/,
+    content: /中文|汉语|文学|历史|哲学|考古|文物|博物馆|新闻|传播|广告|新媒体|视觉传达|艺术设计|设计学|平面设计|交互设计|产品设计|环境设计|动画|美术|数字媒体|音乐|播音|编导/,
+    finance: /金融|经济|会计|审计|财务|精算|统计|财政|税收|数字经济/,
+    legal: /法学|知识产权|国际法|政治学|行政管理|公共事业管理|社会学|公安|纪检监察/,
+    people: /人力资源|行政管理|公共管理|劳动与社会保障|应用心理学|社会工作/,
+    education: /教育|师范|汉语|数学|英语|心理学|体育教育/,
+    global: /英语|翻译|商务英语|日语|法语|德语|俄语|西班牙语|阿拉伯语|韩语|朝鲜语|葡萄牙语|外语|国际经济与贸易|国际事务/,
+    civil: /土木|建筑学|城乡规划|风景园林|给排水|工程造价|工程管理|水利|测绘|遥感|地理信息|地质|古生物/,
+    environment: /能源与动力|环境工程|环境科学|新能源|储能|碳中和|核工程|安全工程|生态学/,
   };
   // These directions share tools or skills with other roles. Only independent
   // evidence of the work should introduce a new node for another discipline.
@@ -2783,7 +3389,7 @@
     const directionField = {
       key: 'direction', label: '方向与专业', status: dirStatus,
       jobValue: family ? (dir ? dir.name + ' · ' : '') + family.name : req.category || '综合方向',
-      profileValue: (p.majorRaw || (p.major ? { cs: '计算机类', mat_mech: '材料机械类', econ: '经管类', chinese: '人文类' }[p.major] : '专业待填')) + '（' + ma.level + '）',
+      profileValue: (p.majorRaw || (p.major ? (MAJOR_FAMILY_BY_ID.get(p.major)?.shortName || { cs: '计算机类', mat_mech: '材料机械类', econ: '经管类', chinese: '人文类' }[p.major] || p.major) : '专业待填')) + '（' + ma.level + '）',
     };
 
     // 4. 工作城市与远程
@@ -2921,7 +3527,22 @@
     overseas: '海外高校',
   };
   const MAJOR_ZH = {
-    cs: '计算机/软件类',
+    cs: '计算机/AI类',
+    ee_auto: '电子/电气/自动化类',
+    mech_aero: '机械/车辆/机器人工程类',
+    mat_chem: '材料/化学/化工类',
+    env_energy: '能动/环境/双碳类',
+    civil_geo: '土建/城规/测绘地矿类',
+    math_phys: '数学/统计/物理类',
+    bio_agri: '生科/农林/动医/食品类',
+    med_pharm: '临床/口腔/药学/公卫类',
+    econ_fin: '经济/金融/财税类',
+    mgmt_acct: '工商/财会/供应链类',
+    law_pub: '法学/知产/公管类',
+    chinese_hist: '中文/历史/哲学/文博类',
+    fl_trans: '外语/翻译/国际组织类',
+    media_art: '新传/设计/影视/美音类',
+    edu_psych: '教育/心理/体育类',
     mat_mech: '机械/自动化/硬件类',
     econ: '经管/商科类',
     chinese: '人文/新媒体类',
@@ -3024,7 +3645,7 @@
       const why = [];
 
       // 1. Path & Direction Match M_path ∈ [0, 1] (weight 25)
-      const majorDirs = p.major ? CAREER_DIRECTIONS.filter(d => (d.domain || d.major) === p.major).map(d => d.id) : [];
+      const majorDirs = p.major ? CAREER_DIRECTIONS.filter(d => directionMatchesMajor(d, p.major)).map(d => d.id) : [];
       let mPath = 0.65;
       if (paths.length > 0) {
         const hitPaths = (item.paths || []).filter(k => paths.includes(k));
@@ -3254,22 +3875,59 @@
   const ABROAD_MATCH_VERSION = 'abroad-match-1.0';
   const CASE_SIM_VERSION = 'case-sim-1.0';
   const COURSE_PREREQ_TAGS = {
-    math_calculus: /微积分|高等数学|数学分析|calculus|mathematical analysis/i,
+    math_calculus: /微积分|高等数学|数学分析|工程数学|管理数学|calculus|mathematical analysis/i,
     math_linear_algebra: /线性代数|高等代数|矩阵论|linear algebra/i,
-    math_prob_stat: /概率|统计|计量经济学|probability|statistics|econometrics/i,
+    math_prob_stat: /概率|统计|计量经济学|生物统计|心理与教育统计|probability|statistics|econometrics/i,
     prog_basic: /程序设计|编程|C语言|C\+\+|\b(?:python|java|programming)\b/i,
-    cs_core: /数据结构|算法设计|操作系统|计算机网络|数据库原理|data structures|operating systems|computer networks|database systems/i,
-    ee_control_core: /模拟电路|数字电路|信号与系统|自动控制|控制工程|单片机|嵌入式|control systems|circuits|embedded systems/i,
-    econ_fin_core: /微观经济学|宏观经济学|金融学|公司金融|财务会计|财务管理|会计学|microeconomics|macroeconomics|finance|accounting/i,
-    research_methods: /社会调查|研究方法|学术写作|实验设计|统计建模|市场调查|文献检索|research methods|experimental design/i,
+    cs_core: /数据结构|算法设计|操作系统|计算机网络|数据库原理|计算机组成|分布式微服务|data structures|operating systems|computer networks|database systems/i,
+    ee_control_core: /模拟电路|数字电路|模拟电子|数字电子|电路原理|信号与系统|自动控制|控制工程|单片机|嵌入式|电力电子|机电控制|control systems|circuits|embedded systems/i,
+    econ_fin_core: /微观经济学|宏观经济学|金融学|公司金融|投资学|金融工程|财务会计|中级财务会计|财务管理|会计学|成本管理会计|microeconomics|macroeconomics|finance|accounting/i,
+    research_methods: /社会调查|研究方法|学术写作|实验设计|试验设计|统计建模|市场调查|市场调研|文献检索|实验心理学|实证研究|research methods|experimental design/i,
+    law_core: /法理学|宪法学|民法|刑法|行政法|商法|知识产权法|民事诉讼法|国际经济法|国际公法|constitutional law|civil law|criminal law|international law/i,
+    med_bio_core: /解剖学|生理学|病理学|药理学|生物化学|分子生物学|细胞生物学|微生物学|诊断学|流行病学|卫生统计学|anatomy|physiology|biochemistry|molecular biology|pharmacology/i,
+    arch_design_core: /建筑设计|城乡规划|风景园林|造型基础|设计构成|工程制图|BIM|视觉识别|交互设计|三维数字建模|architectural design|urban planning|interaction design/i,
+    chem_mat_core: /无机化学|有机化学|物理化学|分析化学|仪器分析|材料科学基础|化工原理|高分子化学|环境化学|organic chemistry|physical chemistry|materials science|chemical engineering/i,
+  };
+  const VALID_ABROAD_MAJORS = new Set([
+    'cs', 'ee_auto', 'mech_aero', 'mat_chem', 'env_energy', 'civil_geo', 'math_phys',
+    'bio_agri', 'med_pharm', 'econ_fin', 'mgmt_acct', 'law_pub',
+    'chinese_hist', 'fl_trans', 'media_art', 'edu_psych',
+    'mat_mech', 'econ', 'chinese', 'other',
+  ]);
+  const ABROAD_MAJOR_EQUIV = {
+    cs: ['cs'],
+    ee_auto: ['ee_auto', 'mat_mech'],
+    mech_aero: ['mech_aero', 'mat_mech'],
+    mat_chem: ['mat_chem', 'mat_mech'],
+    env_energy: ['env_energy', 'mat_mech'],
+    civil_geo: ['civil_geo', 'mat_mech'],
+    math_phys: ['math_phys', 'cs'],
+    bio_agri: ['bio_agri', 'mat_mech'],
+    med_pharm: ['med_pharm', 'bio_agri'],
+    econ_fin: ['econ_fin', 'econ'],
+    mgmt_acct: ['mgmt_acct', 'econ'],
+    law_pub: ['law_pub', 'econ'],
+    chinese_hist: ['chinese_hist', 'chinese'],
+    fl_trans: ['fl_trans', 'chinese'],
+    media_art: ['media_art', 'chinese'],
+    edu_psych: ['edu_psych', 'chinese'],
+    mat_mech: ['mat_mech', 'ee_auto', 'mech_aero', 'mat_chem', 'env_energy', 'civil_geo'],
+    econ: ['econ', 'econ_fin', 'mgmt_acct'],
+    chinese: ['chinese', 'chinese_hist', 'fl_trans', 'media_art', 'edu_psych'],
   };
   const knownAbroadNumber = value => typeof value === 'number' && Number.isFinite(value);
   const clampAbroad = value => Math.min(1, Math.max(0, value));
   const positiveAdmission = item => ['offer', 'conditional_offer'].includes(item.outcome);
   function normalizeAbroadMajor(majorStr) {
     if (!majorStr) return null;
-    if (['cs', 'mat_mech', 'econ', 'chinese', 'other'].includes(majorStr)) return majorStr;
+    if (VALID_ABROAD_MAJORS.has(majorStr)) return majorStr;
     return majorOf(majorStr) || 'other';
+  }
+  function abroadMajorMatches(userMajor, allowedList = []) {
+    if (!userMajor || !allowedList?.length) return false;
+    if (allowedList.includes(userMajor)) return true;
+    const equivs = ABROAD_MAJOR_EQUIV[userMajor] || [];
+    return equivs.some(m => allowedList.includes(m));
   }
   function resolveAbroadTier(profile = {}, abroadPrefs = {}) {
     if (abroadPrefs?.schoolTier) return abroadPrefs.schoolTier;
@@ -3306,7 +3964,7 @@
     const listedIds = new Set(courseRecords.map(course => course.id));
     const courses = [...courseRecords, ...(profile.completedCourseIds || []).filter(id => !listedIds.has(id))];
     const audit = auditPrerequisites(courses, program);
-    const isAligned = Boolean(normalizedMajor && (program.allowedMajors || []).includes(normalizedMajor));
+    const isAligned = abroadMajorMatches(normalizedMajor, program.allowedMajors || []);
     const lang = abroadPrefs.language || {};
     const verifiedLanguage = (knownAbroadNumber(program.ieltsOverall) && lang.ieltsOverall >= program.ieltsOverall &&
       (!knownAbroadNumber(program.ieltsSubMin) || lang.ieltsSubMin >= program.ieltsSubMin)) ||
@@ -3381,9 +4039,10 @@
         ? Number(userTier === item.undergradTier) : 0;
       const gpa = knownAbroadNumber(profile.gpa) && knownAbroadNumber(item.gpaPercent)
         ? Math.exp(-Math.abs(profile.gpa - item.gpaPercent) / 4) : 0;
-      const major = userMajor && item.majorFamily !== 'other' ? Number(userMajor === item.majorFamily) : 0;
+      const sameMaj = userMajor && item.majorFamily !== 'other'
+        ? (userMajor === item.majorFamily ? 1 : abroadMajorMatches(userMajor, [item.majorFamily]) ? 0.85 : 0) : 0;
       const soft = item.highlights?.length && hasHardcoreExperience(profile) ? 1 : 0;
-      return { ...item, similarity: Math.round(35 * tier + 30 * gpa + 25 * major + 10 * soft) };
+      return { ...item, similarity: Math.round(35 * tier + 30 * gpa + 25 * sameMaj + 10 * soft) };
     }).filter(item => item.similarity >= minSimilarity)
       .sort((a, b) => b.similarity - a.similarity || a.id.localeCompare(b.id));
     return { offers: ranked.filter(positiveAdmission).slice(0, offerLimit),
@@ -3443,6 +4102,7 @@
         metrics: metrics.length ? metrics.map(metric => metric.label + '：' + metric.value) : ['[待补充实测数据]'] });
     }
     materials.sort((a,b) => b.relatedModules.length - a.relatedModules.length);
+    const compBullets = mapCompetitionsToAbroadCV(profile.evidences || [], program);
     const records = profile.courses || [];
     const listed = new Set(records.map(course => course.id));
     const audit = auditPrerequisites([...records, ...(profile.completedCourseIds || []).filter(id => !listed.has(id))], program);
@@ -3457,9 +4117,10 @@
       ...(materials.length ? [] : ['- [补充可核验经历]']),
       '4. 学习计划：[结合官网课程说明补充]', '', '## Academic CV',
       ...materials.map(item => '- ' + item.title + '（evidenceId: ' + item.evidenceId + '） · ' + item.metrics.join('；')),
+      ...(compBullets.length ? ['', '### Honors & Competitions (English CV Ready)', ...compBullets.map(c => '- ' + c.cvBullet)] : []),
       ...(materials.length ? [] : ['- [补充可核验经历]']),
     ];
-    return { programId: program.id, verifiedCourses, materials, markdown: lines.join('\n') + '\n' };
+    return { programId: program.id, verifiedCourses, materials, compBullets, markdown: lines.join('\n') + '\n' };
   }
 
   function buildAbroadComparison(matches, now = new Date()) {
@@ -3475,32 +4136,138 @@
     }));
   }
 
+  /* ---- 简历解析乱码拦截守卫与防误判技能提取 ---- */
+  function assessExtractedTextQuality(text = '') {
+    const s = String(text || '');
+    const nonSpace = s.replace(/\s+/g, '');
+    if (!nonSpace.length) {
+      return { charCount: 0, garbleRatio: 1, cjkRatio: 0, qualityScore: 0, isGarbled: true, reason: '未提取到可读文字' };
+    }
+    let bad = 0;
+    let cjk = 0;
+    for (let i = 0; i < nonSpace.length; i++) {
+      const code = nonSpace.charCodeAt(i);
+      if (code === 0xFFFD || code === 0x25AF || code === 0x25A1 || code === 0x25A0 ||
+          (code >= 0xE000 && code <= 0xF8FF) || (code < 32 && code !== 9 && code !== 10 && code !== 13)) {
+        bad++;
+      } else if (code >= 0x4E00 && code <= 0x9FFF) {
+        cjk++;
+      }
+    }
+    // Detect CMap cipher-shifted ASCII runs (e.g. "klUVmnopqrsBtTuvwxyz{F}" or punctuation soup "!#$%&'()#)")
+    const cipherRuns = (s.match(/[A-Za-z]{2}[▯□\uFFFD\uE000-\uF8FF][A-Za-z]{2}|[!"#$%&'()*+,-./:;<=>?@[\\\]^_`{|}~]{6,}|(?:kl|mn|op|qr|st|uv|wx|yz){3,}/gi) || []);
+    bad += cipherRuns.reduce((sum, m) => sum + m.length, 0);
+    const garbleRatio = Math.min(1, bad / nonSpace.length);
+    const cjkRatio = cjk / nonSpace.length;
+    const isGarbled = garbleRatio > 0.015 || cipherRuns.length >= 2 || (nonSpace.length >= 30 && cjkRatio < 0.05 && !/\b(?:education|experience|skills|university|project|intern)\b/i.test(s));
+    const qualityScore = Math.max(0, Math.min(100, Math.round((1 - Math.min(1, garbleRatio * 12)) * (cjkRatio >= 0.08 ? 100 : 72))));
+    return {
+      charCount: nonSpace.length,
+      garbleRatio: round3(garbleRatio),
+      cjkRatio: round3(cjkRatio),
+      qualityScore,
+      isGarbled,
+      reason: isGarbled ? '检测到 PDF 内嵌子集字体编码异常（CMap 偏移乱码），已拦截错误技能反推' : '文本提取质量正常',
+    };
+  }
+
+  function extractFilenameHints(fileName = '') {
+    const base = String(fileName || '').replace(/\.(?:pdf|docx|doc|txt|md)$/i, '').trim();
+    if (!base) return { roleHint: '', majorHint: '' };
+    const tokens = base.split(/[_\-—·\s（）()【】\[\]]+/).map(t => t.trim()).filter(Boolean);
+    const ROLE_RE = /(?:算法|后端|前端|全栈|嵌入式|硬件|机械|结构|电气|自动化|测试|运维|数据|产品|运营|市场|品牌|视觉|交互|设计|财务|审计|投研|量化|法务|合规|知识产权|临床|医药|研发|生信|农艺|建筑|规划|造价|环评|储能|翻译|海外|教研|教师|心理|咨询|管培)[^\s_\-]{0,14}?(?:工程师|实习生|研究员|分析师|专员|经理|助理|顾问|设计师|开发|方向|岗)?$/;
+    const STOP_RE = /^(?:个人简历|中文简历|英文简历|简历|校招|秋招|春招|暑期实习|日常实习|应届|本科|硕士|202\d届|\d{4,}|v\d+|final|resume|cv)$/i;
+    let roleHint = '';
+    let majorHint = '';
+    for (const tok of tokens) {
+      if (STOP_RE.test(tok)) continue;
+      if (!roleHint && ROLE_RE.test(tok) && tok.length >= 3 && tok.length <= 26) {
+        roleHint = tok.replace(/(?:中文|英文)?简历$/g, '');
+      }
+      if (!majorHint && tok.length >= 2 && tok.length <= 18) {
+        const mInfo = resolveMajorInfo(tok);
+        if (mInfo && mInfo.matchType !== 'family_keyword') majorHint = mInfo.name;
+      }
+    }
+    return { roleHint, majorHint };
+  }
+
+  const EXPLICIT_ROLE_NOUN_RE = /(?:工程师|开发|算法|研究员|分析师|产品经理|运营|设计师|测试|运维|架构|法务|律师|合规|审计|会计|投研|量化|教师|教研|翻译|造价|规划师|临床|药师|兽医|实习生|\bintern\b|\bengineer\b|\bresearcher\b|\banalyst\b|\bdesigner\b)/i;
+  const AMBIGUOUS_DESIGN_TITLE_RE = /(?:模块设计|系统设计|方案设计|架构设计|实验设计|程序设计|课程设计|毕业设计|逻辑设计|接口设计|数据库设计)/;
+
+  function inferEntryJobFamilyAndSkills(entry = {}, domainPackFn = null) {
+    const title = String(entry.title || '').trim();
+    const role = String(entry.role || '').trim();
+    const desc = String(entry.desc || entry.description || '').trim();
+    const combined = [title, role, desc].filter(Boolean).join('\n');
+    const quality = assessExtractedTextQuality(combined);
+    if (quality.isGarbled) {
+      return { quality, family: null, extractedSkills: [], derivedSkills: [] };
+    }
+    const extracted = extractSkillsFromText(combined).filter(s => !GENERIC_SKILL_IDS.has(s.skillId));
+    const seen = new Set(extracted.map(s => s.skillId));
+    const extractedSkills = [];
+    for (const s of extracted) {
+      if (!extractedSkills.some(x => x.skillId === s.skillId)) {
+        extractedSkills.push({ skillId: s.skillId, name: skillName(s.skillId), source: 'text', defaultChecked: true });
+      }
+    }
+    // Anti-misclassification guard: ONLY infer jobFamily when type is internship or role/title has an explicit job role noun,
+    // and never map generic engineering phrases like "模块设计" to visual-design!
+    const roleProbe = role || (entry.type === '实习实践' || entry.type === '实习' || EXPLICIT_ROLE_NOUN_RE.test(title) ? title : '');
+    let family = null;
+    if (roleProbe && !(AMBIGUOUS_DESIGN_TITLE_RE.test(roleProbe) && !/视觉|交互|UI|平面|原画|美术|动画/i.test(roleProbe))) {
+      family = jobFamilyOf({ title: roleProbe, jdText: '' });
+    }
+    const derivedSkills = [];
+    if (family) {
+      const pack = typeof domainPackFn === 'function' ? domainPackFn(family.id) : buildDomainPack(family.id, allRequirements());
+      const pool = (pack?.skills || []).filter(s => ['required', 'preferred', 'common'].includes(s.category) && !GENERIC_SKILL_IDS.has(s.skillId));
+      const fallbackDirSkills = (CAREER_DIRECTIONS.find(d => d.id === family.directionId)?.skillIds || []).filter(id => !GENERIC_SKILL_IDS.has(id));
+      const candidateIds = pool.length ? pool.map(s => s.skillId) : fallbackDirSkills;
+      for (const sid of candidateIds) {
+        if (seen.has(sid) || !SKILL_BY_ID.has(sid)) continue;
+        seen.add(sid);
+        derivedSkills.push({ skillId: sid, name: skillName(sid), source: 'derived', defaultChecked: false });
+        if (derivedSkills.length >= 3) break;
+      }
+    }
+    return { quality, family, extractedSkills: extractedSkills.slice(0, 8), derivedSkills };
+  }
+
   window.CC = {
     ABROAD_MATCH_VERSION,
     CASE_SIM_VERSION,
     inferSchoolTierFromName,
     normalizeAbroadMajor,
+    abroadMajorMatches,
     abroadRoundStatus,
     buildAbroadComparison,
     buildAbroadOutline,
     buildAbroadMilestones,
     COURSE_PREREQ_TAGS, auditPrerequisites, evaluateAbroadProgram, matchAbroadPrograms, similarAbroadCases,
     DATA: D, SKILL_BY_ID, COURSE_BY_ID, JOB_BY_ID, REQ_BY_ID, PLACEHOLDER, STATUS_LABEL,
-    COMPETITIONS, SOURCES, SOURCE_PROVENANCE, allRequirements,
+    COMPETITIONS, COMPETITION_CATALOG, COMP_BY_ID,
+    searchCompetitions, recommendCompetitionsForPath, recommendCompetitionsForJob,
+    mapCompetitionsToAbroadCV, linkExperienceCompetitions, buildCompetitionMilestones,
+    SOURCES, SOURCE_PROVENANCE, allRequirements,
     sourcesByCategory: () => SOURCES.reduce((acc, s) => { const k = s.category || '其他'; (acc[k] = acc[k] || []).push(s); return acc; }, {}),
     normalizeSkill, extractSkillsFromText, dedupeSkillsById, skillStatusMap, reverseStatusOf, checkHardGate, evaluateEligibility, coverageOf,
     forwardMatch, compareMatches, rankWithMatchWeights, computeGaps, simulateGapImpact, analyzeTargets, topoSortCourses, buildUpgradePlan, matchCourseByText,
     roadmapTasksOf, reviewRoadmapEvidence,
-    majorAlignmentOf, recommendTierOf, jobApplicationPlan, TIER_META, MAJOR_GROUP, salaryParse, salaryMonthlyOf, salaryTextOf, hasVerifiedEvidence,
+    majorAlignmentOf, jobTrackRelationOf, recommendTierOf, jobApplicationPlan, TIER_META, MAJOR_GROUP, MAJOR_ZH,
+    MAJOR_FAMILIES, MAJOR_FAMILY_BY_ID, MOE_MAJORS, resolveMajorInfo, searchMajors,
+    salaryParse, salaryMonthlyOf, salaryTextOf, hasVerifiedEvidence,
     fieldMatchOf, GENERIC_SKILL_IDS, FIELD_STATUS_META,
     buildGroundedBullets, parseJdCore, extractJobTitle, extractGates, extractDeliverables, jobRequirementsOf, jobFactsOf, JD_FACT_LABELS,
     jobTermsOf, JOB_TERM_LABELS,
     makeImportedJob, setImportedJobs, parseJobLeads,
-    jobTypeOf, sourceSnapshotOf, jobFreshness, postingIdentity, distinctPostings, jobFamilyOf, careerDirections, careerAtlas, rankDataWork, CAREER_DIRECTIONS, LEARNING_RESOURCES, buildEmploymentReview, buildDomainPack,
+    jobTypeOf, sourceSnapshotOf, jobFreshness, postingIdentity, distinctPostings, jobFamilyOf, careerDirections, careerAtlas, rankDataWork, CAREER_DIRECTIONS, JOB_FAMILIES, FAMILY_BY_ID, LEARNING_RESOURCES, buildEmploymentReview, buildDomainPack,
     employmentEvidenceMappings, employmentPilotResponse, PILOT_ANSWERS, projectEmploymentMatchProfile,
     jobPracticePlan, inspectPracticePaths, PRACTICE_MODES, PRACTICE_FOCUS,
     EVIDENCE_TYPE_WEIGHT, canonicalEvidenceType, evidenceKindOf, hasHardcoreExperience,
     SELF_STUDY_CATALOG, selfStudyFor, buildColdStartCourseworkGuide, extractHardGateObject,
+    assessExtractedTextQuality, extractFilenameHints, inferEntryJobFamilyAndSkills,
     EMPLOYMENT_SCHEMA_VERSION, MATCH_VERSION, TAXONOMY_VERSION, MATCH_WEIGHTS, DEGREE_LABEL, ELIGIBILITY_LABEL, LINK_LABEL, STATUS_LABELS,
     INTEL_RANK_VERSION, peerBaselineOfProfile, rankExperienceIntel, buildWeeklyDigest, experiencesForPath, experiencesForJob,
     coursesOfMajor, skillName, courseName, rankPercent, pathPriority,

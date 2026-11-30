@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { extname, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { evidenceReviewProjection, reviewEvidenceWithOllama } from './_employment-evidence-review.mjs';
 import { createEmploymentCatalogHandler } from './_employment-catalog-api.mjs';
@@ -9,9 +9,22 @@ import { createEmploymentLiveApiHandler } from './_employment-live-api.mjs';
 import { createLocalIdentityHandler, defaultIdentityDbPath } from './_employment-identity-api.mjs';
 import { createExperienceIntelHandler } from './_experience-api.mjs';
 import { createAbroadApiHandler } from './_abroad-api.mjs';
+import { createResumeParserHandler, getPdfJsStaticRoot } from './_resume-parser-api.mjs';
+import { createWebSearchHandler, runUnifiedWebSearch } from './_web-search-api.mjs';
 
 const page = new URL('./index.html', import.meta.url);
 const reviewPath = '/api/employment/evidence-review';
+const pdfJsRoot = getPdfJsStaticRoot();
+
+const VENDOR_MIME = {
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.bcmap': 'application/octet-stream',
+  '.pfb': 'application/octet-stream',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.json': 'application/json; charset=utf-8',
+};
 
 function requestHostOf(request) {
   const raw = request.headers['x-forwarded-host'] || request.headers.host || '';
@@ -32,7 +45,6 @@ function isLocalBrowserAllowed(request) {
       const parsed = new URL(request.headers.origin);
       const originHost = parsed.host.toLowerCase();
       if (originHost === host) return true;
-      // Allow local dev proxies on matching localhost/127.0.0.1 hostnames
       if (isLocalhostName(parsed.hostname) && isLocalhostName(host.replace(/:\d+$/, '')) && parsed.port === (host.split(':')[1] || '')) {
         return true;
       }
@@ -77,6 +89,7 @@ export function createCourseCompassServer({
   llmFetcher,
   llmEndpoint,
   liveFetcher,
+  webSearchFn = runUnifiedWebSearch,
   jobsDbPath,
   calendarDbPath,
   jdTextDbPath,
@@ -106,14 +119,18 @@ export function createCourseCompassServer({
   };
 
   const catalog = createEmploymentCatalogHandler({ file: catalogFile, growthModel, growth });
-  const liveApi = createEmploymentLiveApiHandler({ catalogFile, jobsDbPath, calendarDbPath, jdTextDbPath, fetcher: liveFetcher });
+  const liveApi = createEmploymentLiveApiHandler({ catalogFile, jobsDbPath, calendarDbPath, jdTextDbPath, webSearchFn, fetcher: liveFetcher });
   const experienceApi = createExperienceIntelHandler({ catalogFile, experiencesDbPath, crawlRunner });
-  const abroadApi = createAbroadApiHandler({ catalogFile, abroadDbPath, llmFetcher, abroadManifest, abroadCrawlRunner });
+  const abroadApi = createAbroadApiHandler({ catalogFile, abroadDbPath, llmFetcher, webSearchFn, abroadManifest, abroadCrawlRunner });
+  const resumeApi = createResumeParserHandler({ catalogFile, llmFetcher });
+  const webSearchApi = createWebSearchHandler({ fetchImpl: liveFetcher });
   const llmHandler = llm || createEmploymentLlmHandler({
     endpoint: llmEndpoint,
     defaultModel: model || growthModel || null,
     fetcher: llmFetcher,
+    webSearchFn,
   });
+
   const server = createServer(async (request, response) => {
     const send = (status, body, type = 'application/json; charset=utf-8', headers = {}) => {
       response.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers });
@@ -126,6 +143,23 @@ export function createCourseCompassServer({
     }
     if (await identity(request, pathname, send)) return;
     const readLocalJson = localJsonReader(request);
+
+    if (pathname === '/api/profile/parse-resume') {
+      if (!isLocalBrowserAllowed(request)) {
+        request.resume();
+        return send(403, { error: 'CROSS_ORIGIN_FORBIDDEN' });
+      }
+      if (await resumeApi(request, pathname, send, readLocalJson)) return;
+    }
+
+    if (pathname === '/api/search/web') {
+      if (!isLocalBrowserAllowed(request)) {
+        request.resume();
+        return send(403, { error: 'CROSS_ORIGIN_FORBIDDEN' });
+      }
+      if (await webSearchApi(request, pathname, send, readLocalJson)) return;
+    }
+
     if (pathname.startsWith('/api/abroad/')) {
       if (!isLocalBrowserAllowed(request)) {
         request.resume();
@@ -147,7 +181,7 @@ export function createCourseCompassServer({
       }
       if (await liveApi(request, pathname, send, readLocalJson)) return;
     }
-    if (pathname.startsWith('/api/employment/llm/')) {
+    if (pathname.startsWith('/api/employment/llm/') || pathname === '/api/copilot/chat') {
       if (!isLocalBrowserAllowed(request)) {
         request.resume();
         return send(403, { error: 'CROSS_ORIGIN_FORBIDDEN' });
@@ -179,10 +213,12 @@ export function createCourseCompassServer({
           const criteriaText = projected.criteria.map((c, i) => `${i}. ${c}`).join('\n');
           const { text } = await callCloudChat({
             providers: cloudProviders,
+            tier: 'fast',
             systemPrompt: '你是严谨的作品验收复核助手。仅根据用户片段逐条核对验收标准，严禁编造。只输出 JSON：{"findings":[{"index":0,"assessment":"supports|unclear|contradicts","quote":"片段原句或空字符串"}]}',
             userPrompt: `验收标准：\n${criteriaText}\n\n提交片段：\n${projected.excerpt}`,
             maxTokens: 500,
             timeoutMs: 18000,
+            preserveRawOutput: true,
           });
           const matchJson = String(text || '').match(/\{[\s\S]*\}/);
           const parsed = matchJson ? JSON.parse(matchJson[0]) : null;
@@ -202,6 +238,22 @@ export function createCourseCompassServer({
       }
       return;
     }
+
+    if (pdfJsRoot && pathname.startsWith('/vendor/pdfjs/') && ['GET', 'HEAD'].includes(request.method)) {
+      const rel = decodeURIComponent(pathname.slice('/vendor/pdfjs/'.length));
+      if (!rel.includes('..') && /^(?:build|legacy\/build|cmaps|standard_fonts)\/[A-Za-z0-9._/-]+$/.test(rel)) {
+        const target = resolve(pdfJsRoot, rel);
+        if (target.startsWith(resolve(pdfJsRoot) + sep)) {
+          try {
+            const buf = await readFile(target);
+            const mime = VENDOR_MIME[extname(target).toLowerCase()] || 'application/octet-stream';
+            return send(200, buf, mime, { 'Cache-Control': 'public, max-age=86400' });
+          } catch {}
+        }
+      }
+      return send(404, { error: 'NOT_FOUND' });
+    }
+
     if (pathname === '/favicon.ico') return send(204, '', 'text/plain');
     if (!['/', '/index.html'].includes(pathname) || !['HEAD', 'GET'].includes(request.method)) return send(404, { error: 'NOT_FOUND' });
     try {
@@ -232,6 +284,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     growthModel: resolvedGrowthModel,
     identityDbPath,
   }).listen(port, host, () => {
-    console.log(`Course Compass at http://${host}:${port}/ | Copilot: ${resolvedModel || (envCloud ? `${envCloud.model} (cloud-api, zero-gpu)` : 'expert-copilot-v2 (zero-gpu)')}`);
+    console.log(`Course Compass v3.0 at http://${host}:${port}/ | Copilot: ${resolvedModel || (envCloud ? `${envCloud.providerId}:${envCloud.model} (cloud-router-v3, zero-gpu)` : 'expert-copilot-v2 (zero-gpu)')}`);
   });
 }

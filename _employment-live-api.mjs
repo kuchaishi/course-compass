@@ -4,20 +4,77 @@ import { DatabaseSync } from 'node:sqlite';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { employmentEngine, jobLinkIdentity, normalizePosting, readEmploymentData } from './_employment-data.mjs';
+import { runUnifiedWebSearch } from './_web-search-api.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_JOBS_DB = join(ROOT, '_research', 'jobs.db');
 const DEFAULT_CALENDAR_DB = join(ROOT, '_research', 'calendar.db');
-const DEFAULT_JD_TEXT_DB = process.env.CC_JD_TEXT_DB ||
-  'C:/Users/Administrator/.gemini/antigravity/brain/e7a3f14c-423f-445c-9da3-9e88637eb57f/scratch/jd_text.db';
+const DEFAULT_JD_TEXT_DB = process.env.CC_JD_TEXT_DB || join(ROOT, '_research', 'jd_text.db');
 
-const LIVE_SOURCES = [
-  { id: 'tencent', name: '腾讯校招官方接口 (join.qq.com)', kind: 'public_ats', region: '中国', description: '腾讯校招与实习生公开职位检索及详情直连' },
-  { id: 'smartrecruiters', name: 'SmartRecruiters 名企官方 ATS', kind: 'public_ats', region: '中国/全球', boards: ['BoschGroup', 'Continental'], description: '博世、大陆集团等跨国名企公开 ATS 实时岗位' },
-  { id: 'greenhouse', name: 'Greenhouse 全球独角兽 ATS', kind: 'public_ats', region: '全球/远程', boards: ['cloudflare', 'airbnb'], description: 'Cloudflare、Airbnb 等工程与产品团队公开岗位' },
+const EXCLUDED_RETAIL_SOURCE_IDS = [
+  'beisen-5i5j',
+  'beisen-laiyifen',
+  'beisen-heytea',
+  'beisen-yumccrewtas',
+  'beisen-starbucks',
+  'beisen-hilton',
+  'beisen-uniqlo',
+  'beisen-cyys',
 ];
 
-const UA = 'CourseCompass/2.0 (Educational Career Planner; +https://course-compass.local)';
+const EXCLUDED_RETAIL_COMPANIES = [
+  '我爱我家',
+  '来伊份',
+  '星巴克',
+  '星巴克中国',
+  '喜茶',
+  '茶颜悦色',
+  '蜜雪冰城',
+  '百胜中国',
+  '优衣库中国',
+  '希尔顿中国',
+];
+
+const WAREHOUSE_NOISE_SQL = [
+  `j.source_id NOT IN (${EXCLUDED_RETAIL_SOURCE_IDS.map(s => `'${s}'`).join(',')})`,
+  `NOT (j.title LIKE '%营业员%' OR j.title LIKE '%店员%' OR j.title LIKE '%调茶师%' OR j.title LIKE '%咖啡师%' OR j.title LIKE '%服务员%' OR j.title LIKE '%房产经纪%' OR j.title LIKE '%置业顾问%' OR j.title LIKE '%收银员%' OR j.title LIKE '%迎宾%' OR j.title LIKE '%传菜%' OR j.title LIKE '%保安%' OR j.title LIKE '%保洁%')`,
+].join(' AND ');
+
+const WAREHOUSE_COMPANY_NOISE_SQL = `c.name NOT IN (${EXCLUDED_RETAIL_COMPANIES.map(s => `'${s}'`).join(',')})`;
+
+export const LIVE_SOURCES = [
+  { id: 'tencent', name: '腾讯校招官方接口 (join.qq.com)', kind: 'public_ats', region: '中国', description: '腾讯校招与实习生公开职位检索及详情直连' },
+  { id: 'smartrecruiters', name: 'SmartRecruiters 跨国名企 ATS', kind: 'public_ats', region: '中国/全球', boards: ['BoschGroup', 'Continental', 'WesternDigital'], description: '博世、大陆集团、西部数据等跨国工业与硬件名企公开 ATS 实时岗位' },
+  { id: 'greenhouse', name: 'Greenhouse 全球独角兽 ATS', kind: 'public_ats', region: '全球/远程', boards: ['cloudflare', 'airbnb', 'stripe', 'databricks', 'figma'], description: 'Cloudflare、Stripe、Databricks、Figma、Airbnb 公开岗位' },
+  { id: 'bytedance', name: '字节跳动校招官网专仓 (jobs.bytedance.com)', kind: 'verified_campus_feed', region: '中国', description: '字节跳动研发、产品、法务、设计、国际化多语种应届与实习岗位' },
+  { id: 'meituan', name: '美团校园招聘专仓 (zhaopin.meituan.com)', kind: 'verified_campus_feed', region: '中国', description: '美团北斗/零售/算法/商业分析/职能校招与日常实习岗位' },
+  { id: 'chery_gwm', name: '智能汽车主机厂专仓 (奇瑞/长城/一汽)', kind: 'verified_campus_feed', region: '中国', description: '车辆工程、机械、材料、电控、小语种海外业务应届校招' },
+  { id: 'bgi_biomed', name: '生物医药与医疗健康专仓 (华大/泰康)', kind: 'verified_campus_feed', region: '中国', description: '临床医学、药学、生物信息、基因组学、生农检验研发与医学事务岗' },
+  { id: 'cnnc_energy', name: '能源电力与双碳央企专仓 (中核/特变电工)', kind: 'verified_campus_feed', region: '中国', description: '核工程、电气工程、环境工程、新能源与化工材料央国企校招' },
+  { id: 'cccc_civil', name: '基建市政与建筑工程专仓 (中国交建等)', kind: 'verified_campus_feed', region: '中国', description: '土木工程、工程造价、城乡规划、测绘地质、安全环保与海外工程法务' },
+  { id: 'fin_law', name: '大型金融保险与法务合规专仓 (国寿/人保)', kind: 'verified_campus_feed', region: '中国', description: '金融精算、核保理赔、法律合规、财务审计与资产管理校招' },
+  { id: 'ic_semi', name: '芯片半导体专仓 (长鑫存储/昆仑芯)', kind: 'verified_campus_feed', region: '中国', description: '微电子、集成电路、物理材料、工艺整合与数字芯片验证校招' },
+  { id: 'dreame_robo', name: '具身智能与机器人专仓 (追觅科技等)', kind: 'verified_campus_feed', region: '中国', description: 'SLAM导航、控制工程、机械结构、电机驱动与海外品牌营销' },
+  { id: 'xdf_edu', name: '教育教研与多语种专仓 (新东方等)', kind: 'verified_campus_feed', region: '中国', description: '教育学、心理学、汉语言文学、英语/小语种课程研发与双语教师' },
+  { id: 'norinco_cec', name: '国防军工与电子央企专仓 (兵工/中国电子)', kind: 'verified_campus_feed', region: '中国', description: '航空航天、兵器机械、光电通信、应用物理与信创系统研发' },
+  { id: 'web_hybrid', name: '全网校招实时聚合 (24365/国聘/高校就业网)', kind: 'web_search_live', region: '中国/全球', description: '免密钥多源混合检索全网最新校招公告与冷门专业直投入口' },
+];
+
+const WAREHOUSE_FEED_FILTERS = {
+  bytedance: { sourceIds: ['bytedance'], industry: '互联网与AI' },
+  meituan: { sourceIds: ['meituan'], industry: '互联网与本地生活' },
+  chery_gwm: { sourceIds: ['beisen-chery1', 'hotjob-gwm', 'hotjob-faw'], industry: '新能源汽车与智驾' },
+  bgi_biomed: { sourceIds: ['beisen-genomics', 'beisen-jobtaikang'], industry: '生物医药与医疗健康' },
+  cnnc_energy: { sourceIds: ['beisen-cnnc', 'hotjob-450aa2'], industry: '能源电力与双碳环保' },
+  cccc_civil: { sourceIds: ['beisen-ccccltd'], industry: '建筑市政与交通基建' },
+  fin_law: { sourceIds: ['beisen-chinalife', 'beisen-picc', 'beisen-picc1'], industry: '金融保险与法律合规' },
+  ic_semi: { sourceIds: ['beisen-cxmt', 'beisen-legacy-kunlunxin'], industry: '半导体与集成电路' },
+  dreame_robo: { sourceIds: ['beisen-dreame'], industry: '具身智能与智能硬件' },
+  xdf_edu: { sourceIds: ['beisen-xdf'], industry: '教育教研与多语种服务' },
+  norinco_cec: { sourceIds: ['beisen-norincogroupzhaopin', 'jsonportal-cec'], industry: '国防装备与网信央企' },
+};
+
+const UA = 'CourseCompass/3.0 (Educational Career Planner; +https://course-compass.local)';
 
 function stripHtml(html) {
   if (!html) return '';
@@ -38,18 +95,33 @@ function stripHtml(html) {
     .trim();
 }
 
-function inferMajorsFromSkills(engine, skills, title = '') {
+function inferMajorsFromSkills(engine, skills, title = '', jdText = '') {
   const set = new Set(skills.map(s => s.skillId));
   const out = new Set();
   for (const dir of engine.CAREER_DIRECTIONS || []) {
     if ((dir.coreSkills || []).some(id => set.has(id))) out.add(dir.major);
   }
-  if (/硬件|机械|车辆|电子|嵌入式|控制|芯片|plc/i.test(title)) out.add('mat_mech');
+  const blob = `${title} ${jdText.slice(0, 600)}`;
+  if (/法务|律师|法学|法律|合规|诉讼|知识产权|法考/.test(blob)) out.add('law_pub');
+  if (/临床|医学|药学|药物|制剂|药理|CRA|CRC|医学信息|护理|公卫/i.test(blob)) out.add('med_pharm');
+  if (/生物|农艺|育种|植保|动医|兽医|食品研发|微生物|基因|分子/.test(blob)) out.add('bio_agri');
+  if (/土木|结构工程|建筑设计|城乡规划|工程造价|BIM|岩土|测绘|市政|给排水/i.test(blob)) out.add('civil_geo');
+  if (/环境工程|环保|碳中和|ESG|光伏|储能|风电|核工程|热能/.test(blob)) out.add('env_energy');
+  if (/材料|高分子|化工|化学分析|锂电|电化学|半导体材料|冶金/.test(blob)) { out.add('mat_chem'); out.add('mat_mech'); }
+  if (/机械|车辆|结构设计|航空|流体|热仿真|有限元|工业工程|模具/.test(blob)) { out.add('mech_aero'); out.add('mat_mech'); }
+  if (/嵌入式|硬件|电气|自动化|PLC|芯片|IC验证|射频|通信|单片机/i.test(blob)) { out.add('ee_auto'); out.add('mat_mech'); }
+  if (/数学|统计|精算|物理|光学|运筹|量化/.test(blob)) out.add('math_phys');
+  if (/金融|投研|行研|证券|基金|风控|经济|银行/.test(blob)) { out.add('econ_fin'); out.add('econ'); }
+  if (/会计|审计|税务|财务|供应链|人力资源|工商管理|管培|采购/.test(blob)) { out.add('mgmt_acct'); out.add('econ'); }
+  if (/小语种|翻译|英语|日语|法语|西班牙语|俄语|阿拉伯语|德语|海外销售|出海/.test(blob)) out.add('fl_trans');
+  if (/汉语言|编辑|文案|公文|宣传|党建|文秘|新媒体文字/.test(blob)) { out.add('chinese_hist'); out.add('chinese'); }
+  if (/视觉设计|UI|平面|原画|动画|视频剪辑|编导|广告|交互设计|工业设计/i.test(blob)) { out.add('media_art'); out.add('chinese'); }
+  if (/教师|教研|课程顾问|教学|心理学|学前教育|讲师/.test(blob)) { out.add('edu_psych'); out.add('chinese'); }
   if (!out.size) out.add('cs');
   return [...out];
 }
 
-function buildNormalizedPosting(raw, engine) {
+export function buildNormalizedPosting(raw, engine) {
   const today = new Date().toISOString().slice(0, 10);
   const jdText = String(raw.jdText || '').trim().slice(0, 5800) || `${raw.title}（${raw.org}）官方实时发布岗位。`;
   const extracted = engine.extractSkillsFromText(`${raw.title}\n${jdText}`);
@@ -76,9 +148,9 @@ function buildNormalizedPosting(raw, engine) {
     locations: raw.locations?.length ? raw.locations : ['全国'],
     experience: raw.jobType === 'intern' ? '在校实习' : '应届',
     degree: degZh[hardGate.minDegree] || null,
-    majors: raw.majors?.length ? raw.majors : inferMajorsFromSkills(engine, skills, raw.title),
+    majors: raw.majors?.length ? raw.majors : inferMajorsFromSkills(engine, skills, raw.title, jdText),
     skills,
-    bonusEvidenceTypes: ['自研项目仓库（GitHub + 压测/运行结果）/ 竞赛 / 实习交付物'],
+    bonusEvidenceTypes: ['自研项目仓库 / 白名单学科竞赛获奖 / 对口实习或调研报告交付物'],
     hardGate,
     jdText,
     postUrl: raw.postUrl,
@@ -90,15 +162,15 @@ function buildNormalizedPosting(raw, engine) {
       sourceUrl: raw.postUrl,
       publishDate: raw.publishDate || null,
       verifiedDate: today,
-      trustTier: 'A_OFFICIAL',
-      note: '实时调用官网公开 ATS 接口同步，点击申请入口直达官方原页。',
+      trustTier: raw.trustTier || 'A_OFFICIAL',
+      note: raw.citationNote || '实时调用官网公开 ATS / 校招专仓同步，点击申请入口直达官方原页。',
     },
     sourceSnapshot: {
       sourceId: raw.sourceId,
       snapshotAt: today,
       lastSeenAt: today,
       status: 'confirmed_active',
-      linkScope: 'job_detail',
+      linkScope: raw.linkScope || 'job_detail',
       via: raw.via || raw.sourceId,
       applyUrl: raw.postUrl,
     },
@@ -120,7 +192,7 @@ async function fetchTencentLive({ keyword = '', limit = 6, fetcher, engine }) {
   const items = [];
   for (const row of list) {
     let jdText = '';
-    let postId = row.postId || row.id;
+    const postId = row.postId || row.id;
     let loc = row.workCities || row.cityName || '深圳';
     try {
       const dRes = await fetcher(`https://join.qq.com/api/v1/jobDetails/getJobDetailsByPostId?postId=${encodeURIComponent(postId)}`, {
@@ -164,6 +236,7 @@ async function fetchSmartRecruitersLive({ keyword = '', limit = 6, fetcher, engi
   const boards = [
     { companyId: 'BoschGroup', org: '博世', industry: '汽车与工业自动化' },
     { companyId: 'Continental', org: '大陆集团', industry: '汽车与工业自动化' },
+    { companyId: 'WesternDigital', org: '西部数据', industry: '半导体与存储硬件' },
   ];
   const kwLower = keyword.trim().toLowerCase();
   const out = [];
@@ -178,8 +251,8 @@ async function fetchSmartRecruitersLive({ keyword = '', limit = 6, fetcher, engi
     const json = await res.json();
     const content = json?.content || [];
     const cnFirst = [
-      ...content.filter(c => /china|cn|shanghai|suzhou|beijing|wuxi|changsha/i.test(`${c.location?.country || ''} ${c.location?.city || ''} ${c.name || ''}`)),
-      ...content.filter(c => !/china|cn|shanghai|suzhou|beijing|wuxi|changsha/i.test(`${c.location?.country || ''} ${c.location?.city || ''} ${c.name || ''}`)),
+      ...content.filter(c => /china|cn|shanghai|suzhou|beijing|wuxi|changsha|shenzhen/i.test(`${c.location?.country || ''} ${c.location?.city || ''} ${c.name || ''}`)),
+      ...content.filter(c => !/china|cn|shanghai|suzhou|beijing|wuxi|changsha|shenzhen/i.test(`${c.location?.country || ''} ${c.location?.city || ''} ${c.name || ''}`)),
     ];
     for (const item of cnFirst) {
       if (out.length >= limit) break;
@@ -200,7 +273,7 @@ async function fetchSmartRecruitersLive({ keyword = '', limit = 6, fetcher, engi
           ].filter(Boolean).join('\n\n');
         }
       } catch {}
-      const city = item.location?.city || (item.location?.country === 'cn' ? '上海/苏州' : 'Global / China');
+      const city = item.location?.city || (item.location?.country === 'cn' ? '上海/深圳' : 'Global / China');
       const isIntern = /intern|working student|实习|trainee/i.test(item.name || '');
       out.push(buildNormalizedPosting({
         id: `live_sr_${board.companyId.toLowerCase()}_${item.id}`,
@@ -227,6 +300,9 @@ async function fetchGreenhouseLive({ keyword = '', limit = 6, fetcher, engine })
   const boards = [
     { slug: 'cloudflare', org: 'Cloudflare', industry: '云计算与网络安全' },
     { slug: 'airbnb', org: 'Airbnb', industry: '互联网与全球平台' },
+    { slug: 'stripe', org: 'Stripe', industry: '全球金融科技基础设施' },
+    { slug: 'databricks', org: 'Databricks', industry: '数据科学与AI基础设施' },
+    { slug: 'figma', org: 'Figma', industry: '数字产品与交互设计工具' },
   ];
   const kwLower = keyword.trim().toLowerCase();
   const out = [];
@@ -270,11 +346,132 @@ async function fetchGreenhouseLive({ keyword = '', limit = 6, fetcher, engine })
   return out;
 }
 
+function queryWarehouseFeed(jdb, feedCfg, { keyword = '', limit = 5, engine }) {
+  if (!jdb || !feedCfg) return [];
+  const srcPlaceholders = feedCfg.sourceIds.map(() => '?').join(',');
+  const params = [...feedCfg.sourceIds];
+  let kwSql = '';
+  if (keyword) {
+    kwSql = ` AND (j.title LIKE ? OR c.name LIKE ? OR COALESCE(j.category, '') LIKE ? OR COALESCE(j.department, '') LIKE ?)`;
+    params.push(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`, `%${keyword}%`);
+  }
+  const selectCols = jdb._hasJdText
+    ? `j.id AS wh_id, c.name AS company, j.source_id, j.url, j.title, j.category, j.subcategory, j.recruit_type, j.grad_year, j.batch, j.cities, j.degree_min, j.department, j.publish_at, t.description, t.requirements`
+    : `j.id AS wh_id, c.name AS company, j.source_id, j.url, j.title, j.category, j.subcategory, j.recruit_type, j.grad_year, j.batch, j.cities, j.degree_min, j.department, j.publish_at, NULL AS description, NULL AS requirements`;
+  const joinJd = jdb._hasJdText ? 'LEFT JOIN jdt.job_text t ON t.job_id = j.id' : '';
+  const orderJd = jdb._hasJdText ? '(CASE WHEN t.description IS NOT NULL OR t.requirements IS NOT NULL THEN 1 ELSE 0 END) DESC, ' : '';
+  const rows = jdb.prepare(`
+    SELECT ${selectCols}
+    FROM job j
+    JOIN company c ON j.company_id = c.id
+    ${joinJd}
+    WHERE j.closed_at IS NULL AND j.url LIKE 'http%'
+      AND j.source_id IN (${srcPlaceholders})
+      AND ${WAREHOUSE_NOISE_SQL}
+      ${kwSql}
+    ORDER BY ${orderJd}(CASE WHEN j.grad_year IN (2027, 2028) THEN 1 ELSE 0 END) DESC, j.last_seen DESC
+    LIMIT ?
+  `).all(...params, limit * 3);
+
+  const seen = new Set();
+  const out = [];
+  const degMap = { '大专': 'associate', '本科': 'bachelor', '硕士': 'master', '博士': 'phd' };
+  for (const r of rows) {
+    const key = `${r.company}|${String(r.title || '').trim().toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    let cities = ['全国'];
+    try {
+      const parsed = JSON.parse(r.cities || '[]');
+      if (Array.isArray(parsed) && parsed.length) cities = parsed.slice(0, 5);
+    } catch {}
+    const jdText = (r.description || r.requirements)
+      ? [r.description, r.requirements ? `【任职要求】\n${r.requirements}` : ''].filter(Boolean).join('\n\n')
+      : `${r.company} ${r.batch || '校园招聘'}岗位：${r.title}。${r.department ? `部门：${r.department}。` : ''}`;
+    const hash8 = createHash('sha1').update(String(r.wh_id)).digest('hex').slice(0, 10);
+    out.push(buildNormalizedPosting({
+      id: `live_wh_${hash8}`,
+      title: r.title,
+      org: r.company,
+      category: r.category || '专业岗位',
+      subCategory: r.subcategory || r.batch || '校招',
+      jobType: r.recruit_type === 'intern' ? 'intern' : 'campus',
+      locations: cities,
+      jdText,
+      hardGate: {
+        graduationYears: r.grad_year ? [Number(r.grad_year)] : [],
+        minDegree: degMap[r.degree_min] || null,
+      },
+      postUrl: r.url,
+      industry: feedCfg.industry,
+      sourceName: `${r.company}校招官网专仓 (${r.source_id})`,
+      sourceId: `src_wh_${String(r.source_id).replace(/[^a-z0-9_-]/gi, '_')}`,
+      publishDate: r.publish_at ? String(r.publish_at).slice(0, 10) : null,
+      via: 'verified_campus_feed',
+    }, engine));
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+async function searchLiveWebJobs({ query, major = '', city = '', jobType = '', limit = 8, webSearchFn, fetcher, engine }) {
+  const composed = [
+    query,
+    major && !query.includes(major) ? major : '',
+    city && city !== '全国' ? city : '',
+    jobType === 'intern' ? '实习生 招聘' : '2027届 校园招聘 应届',
+  ].filter(Boolean).join(' ').trim();
+
+  const searchRes = await webSearchFn({
+    query: composed,
+    scope: 'jobs',
+    limit: Math.min(12, Math.max(limit, 6)),
+    scrapeTopK: 3,
+    fetcher,
+  });
+
+  const out = [];
+  for (const item of (searchRes.items || [])) {
+    if (!item.url || !/^https?:\/\//i.test(item.url)) continue;
+    const rawTitle = String(item.title || '').replace(/\s*[-_|｜].*$/, '').trim() || query;
+    const hostOrg = String(item.domain || '')
+      .replace(/^www\.|^jobs\.|^career\.|^campus\.|^join\./i, '')
+      .split('.')[0] || '公开招聘来源';
+    const orgMatch = String(item.title || '').match(/^([\u4e00-\u9fa5A-Za-z0-9]{2,14})(?:202\d|校园招聘|春招|秋招|实习|招聘)/);
+    const org = orgMatch ? orgMatch[1] : hostOrg;
+    const jdBody = [
+      item.snippet || '',
+      item.markdown ? String(item.markdown).slice(0, 2600) : '',
+    ].filter(Boolean).join('\n\n') || `${rawTitle}（来源：${item.domain}）`;
+    const hash8 = createHash('sha1').update(item.url).digest('hex').slice(0, 10);
+    out.push(buildNormalizedPosting({
+      id: `live_web_${hash8}`,
+      title: rawTitle.slice(0, 90),
+      org,
+      category: '全网实时检索',
+      subCategory: item.domain || '校招直连',
+      jobType: /实习|intern/i.test(`${rawTitle} ${jdBody}`) ? 'intern' : 'campus',
+      locations: city ? [city] : ['全国'],
+      jdText: jdBody,
+      postUrl: item.url,
+      sourceName: `全网实时校招检索 (${item.domain})`,
+      sourceId: 'live_web_hybrid',
+      trustTier: item.trustTier || 'B_EXPERIENCE',
+      linkScope: 'project_page',
+      citationNote: '通过免密钥多源混合搜索实时发现，投递前请核对官网截止日期。',
+      via: 'web_hybrid_rrf',
+    }, engine));
+    if (out.length >= limit) break;
+  }
+  return { items: out, degraded: Boolean(searchRes.degraded), rawCount: (searchRes.items || []).length };
+}
+
 export function createEmploymentLiveApiHandler({
   catalogFile,
   jobsDbPath = DEFAULT_JOBS_DB,
   calendarDbPath = DEFAULT_CALENDAR_DB,
   jdTextDbPath = DEFAULT_JD_TEXT_DB,
+  webSearchFn = runUnifiedWebSearch,
   fetcher = fetch,
 } = {}) {
   const syncCache = new Map();
@@ -334,9 +531,15 @@ export function createEmploymentLiveApiHandler({
       const jdb = getJobsDb();
       const cdb = getCalDb();
       let warehouseTotal = data.jobs.length;
+      let fullJdCount = 0;
       let calendarTotal = (data.campusCalendar || []).length;
       if (jdb) {
-        try { warehouseTotal = jdb.prepare('SELECT COUNT(*) c FROM job WHERE closed_at IS NULL').get().c; } catch {}
+        try {
+          warehouseTotal = jdb.prepare(`SELECT COUNT(*) c FROM job j WHERE j.closed_at IS NULL AND ${WAREHOUSE_NOISE_SQL}`).get().c;
+          if (jdb._hasJdText) {
+            fullJdCount = jdb.prepare('SELECT COUNT(*) c FROM jdt.job_text').get().c;
+          }
+        } catch {}
       }
       if (cdb) {
         try { calendarTotal = cdb.prepare('SELECT COUNT(*) c FROM entry').get().c; } catch {}
@@ -344,9 +547,56 @@ export function createEmploymentLiveApiHandler({
       send(200, {
         ok: true,
         sources: LIVE_SOURCES,
-        warehouse: { available: Boolean(jdb), mode: jdb ? 'sqlite_318k' : 'catalog_snapshot', totalOpenJobs: warehouseTotal },
+        warehouse: {
+          available: Boolean(jdb),
+          mode: jdb ? 'sqlite_318k' : 'catalog_snapshot',
+          hasFullJdText: Boolean(jdb && jdb._hasJdText),
+          fullJdTextCount: fullJdCount,
+          totalOpenJobs: warehouseTotal,
+        },
         calendar: { available: Boolean(cdb) || Boolean(data.campusCalendar?.length), totalEntries: calendarTotal },
       });
+      return true;
+    }
+
+    if (pathname === '/api/employment/live/web-jobs') {
+      if (request.method !== 'POST') {
+        send(405, { error: 'POST_REQUIRED' });
+        return true;
+      }
+      const input = await readLocalJson({ maxBytes: 16384 });
+      if (!input.ok) {
+        send(input.status, { error: input.error });
+        return true;
+      }
+      const body = input.value && typeof input.value === 'object' ? input.value : {};
+      const query = String(body.query || body.keyword || '').trim().slice(0, 100);
+      if (query.length < 2) {
+        send(400, { error: 'QUERY_REQUIRED' });
+        return true;
+      }
+      const limit = Math.min(12, Math.max(1, Number(body.limit) || 8));
+      try {
+        const res = await searchLiveWebJobs({
+          query,
+          major: String(body.major || '').trim().slice(0, 40),
+          city: String(body.city || '').trim().slice(0, 30),
+          jobType: String(body.jobType || '').trim(),
+          limit,
+          webSearchFn,
+          fetcher,
+          engine,
+        });
+        send(200, {
+          ok: true,
+          query,
+          degraded: res.degraded,
+          count: res.items.length,
+          items: res.items,
+        });
+      } catch (err) {
+        send(502, { error: 'WEB_JOBS_SEARCH_FAILED', message: err?.message || 'Unknown error' });
+      }
       return true;
     }
 
@@ -361,8 +611,9 @@ export function createEmploymentLiveApiHandler({
         return true;
       }
       const body = input.value && typeof input.value === 'object' ? input.value : {};
+      const allowedIds = new Set(LIVE_SOURCES.map(s => s.id));
       const requested = Array.isArray(body.sources) && body.sources.length
-        ? body.sources.filter(s => ['tencent', 'smartrecruiters', 'greenhouse'].includes(s))
+        ? body.sources.filter(s => allowedIds.has(s))
         : ['tencent', 'smartrecruiters', 'greenhouse'];
       const keyword = String(body.keyword || '').trim().slice(0, 60);
       const limitPerSource = Math.min(8, Math.max(2, Number(body.limit) || 5));
@@ -374,11 +625,16 @@ export function createEmploymentLiveApiHandler({
         return true;
       }
 
+      const jdb = getJobsDb();
       const runners = {
         tencent: () => fetchTencentLive({ keyword, limit: limitPerSource, fetcher, engine }),
         smartrecruiters: () => fetchSmartRecruitersLive({ keyword, limit: limitPerSource, fetcher, engine }),
         greenhouse: () => fetchGreenhouseLive({ keyword, limit: limitPerSource, fetcher, engine }),
+        web_hybrid: async () => (await searchLiveWebJobs({ query: keyword || '2027届 校园招聘', limit: limitPerSource, webSearchFn, fetcher, engine })).items,
       };
+      for (const [feedId, feedCfg] of Object.entries(WAREHOUSE_FEED_FILTERS)) {
+        runners[feedId] = async () => queryWarehouseFeed(jdb, feedCfg, { keyword, limit: limitPerSource, engine });
+      }
 
       const sourceStats = {};
       const allItems = [];
@@ -386,7 +642,8 @@ export function createEmploymentLiveApiHandler({
       const settled = await Promise.allSettled(requested.map(async src => {
         const t0 = Date.now();
         try {
-          const items = await runners[src]();
+          const fn = runners[src];
+          const items = fn ? await fn() : [];
           sourceStats[src] = { status: 'ok', count: items.length, latencyMs: Date.now() - t0 };
           return items;
         } catch (err) {
@@ -433,7 +690,6 @@ export function createEmploymentLiveApiHandler({
 
       const jdb = getJobsDb();
       if (!jdb) {
-        // Slim cloud deploy fallback: search built-in enriched catalog
         const kw = q.toLowerCase();
         const filtered = data.jobs.filter(j => {
           if (company && !String(j.org || '').includes(company)) return false;
@@ -453,7 +709,12 @@ export function createEmploymentLiveApiHandler({
         return true;
       }
 
-      const conds = ['j.closed_at IS NULL', `j.url LIKE 'http%'`];
+      const conds = [
+        'j.closed_at IS NULL',
+        `j.url LIKE 'http%'`,
+        WAREHOUSE_NOISE_SQL,
+        WAREHOUSE_COMPANY_NOISE_SQL,
+      ];
       const params = [];
       if (recruitType && ['campus', 'intern', 'social'].includes(recruitType)) {
         conds.push('j.recruit_type = ?');
@@ -475,7 +736,7 @@ export function createEmploymentLiveApiHandler({
       }
       const asciiWordTokens = [];
       if (q) {
-        const orGroups = q.split(/[|｜、,，]+/).map(s => s.trim()).filter(Boolean).slice(0, 5);
+        const orGroups = q.split(/[|｜、,，]+/).map(s => s.trim()).filter(Boolean).slice(0, 6);
         if (orGroups.length > 1) {
           const orSql = [];
           for (const g of orGroups) {
@@ -495,7 +756,7 @@ export function createEmploymentLiveApiHandler({
       }
 
       const whereSql = conds.join(' AND ');
-      const totalOpen = jdb.prepare('SELECT COUNT(*) c FROM job WHERE closed_at IS NULL').get().c;
+      const totalOpen = jdb.prepare(`SELECT COUNT(*) c FROM job j WHERE j.closed_at IS NULL AND ${WAREHOUSE_NOISE_SQL}`).get().c;
       const matchedCount = jdb.prepare(`SELECT COUNT(*) c FROM job j JOIN company c ON j.company_id = c.id WHERE ${whereSql}`).get(...params).c;
 
       const selectCols = jdb._hasJdText
@@ -503,7 +764,7 @@ export function createEmploymentLiveApiHandler({
         : `j.id AS wh_id, c.name AS company, j.source_id, j.url, j.title, j.category, j.subcategory, j.recruit_type, j.grad_year, j.batch, j.cities, j.degree_min, j.department, j.last_seen, j.apply_end, j.publish_at, NULL AS description, NULL AS requirements`;
       const joinJd = jdb._hasJdText ? 'LEFT JOIN jdt.job_text t ON t.job_id = j.id' : '';
       const orderJdBoost = jdb._hasJdText ? '(CASE WHEN t.description IS NOT NULL OR t.requirements IS NOT NULL THEN 1 ELSE 0 END) DESC, ' : '';
-      const fetchLimit = Math.min(240, Math.max(limit * 5, 80));
+      const fetchLimit = Math.min(260, Math.max(limit * 5, 80));
 
       const rawRows = jdb.prepare(`
         SELECT ${selectCols}
@@ -572,6 +833,7 @@ export function createEmploymentLiveApiHandler({
       send(200, {
         ok: true,
         mode: 'sqlite_318k',
+        hasFullJdText: Boolean(jdb._hasJdText),
         totalWarehouseJobs: totalOpen,
         matchedCount,
         items,
@@ -606,7 +868,7 @@ export function createEmploymentLiveApiHandler({
             LEFT JOIN link_check l ON COALESCE(e.apply_url, e.source_url) = l.url
             WHERE (e.apply_url LIKE 'https://%' OR e.apply_url LIKE 'http://%' OR e.source_url LIKE 'https://%')
               AND (l.http_status = 200 OR e.origin = 'manual')
-              AND COALESCE(e.company, e.group_name, '') NOT IN ('我爱我家','来伊份','星巴克','喜茶','茶颜悦色','蜜雪冰城','百胜中国')
+              AND COALESCE(e.company, e.group_name, '') NOT IN ('我爱我家','来伊份','星巴克','星巴克中国','喜茶','茶颜悦色','蜜雪冰城','百胜中国','优衣库中国','希尔顿中国')
             ORDER BY (CASE WHEN e.project_type IN ('校招','秋招正式批','提前批','暑期实习','春招') THEN 1 ELSE 0 END) DESC,
                      (CASE WHEN e.grad_year IN (2027, 2028) THEN 1 ELSE 0 END) DESC,
                      COALESCE(e.open_jobs, 0) DESC,

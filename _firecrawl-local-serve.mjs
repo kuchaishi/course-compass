@@ -542,12 +542,177 @@ export function createFirecrawlLocalEngine({
     return { httpStatus: 200, body: { success: true, data } };
   }
 
+  function parseSoWebHtml(html, maxItems = 12) {
+    const text = String(html || '');
+    const titleTag = (text.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '';
+    if (/(?:安全验证|访问受限|验证码|verify you are human|just a moment)/i.test(titleTag)) {
+      return [];
+    }
+    const items = [];
+    const blocks = text.split(/<li[^>]*class="[^"]*\bres-list\b[^"]*"[^>]*>/i).slice(1);
+    for (const blk of blocks) {
+      if (items.length >= maxItems) break;
+      const h3Match = blk.match(/<h3\b[^>]*>[\s\S]*?<a\b([^>]*)>([\s\S]*?)<\/a>[\s\S]*?<\/h3>/i);
+      if (!h3Match) continue;
+      const attrs = h3Match[1] || '';
+      const mdurl = (attrs.match(/data-mdurl=["']([^"']+)["']/i) || [])[1];
+      const href = (attrs.match(/href=["']([^"']+)["']/i) || [])[1];
+      let targetUrl = decodeHtmlEntities(mdurl || href || '').trim();
+      if (targetUrl.includes('so.com/link?')) {
+        try { targetUrl = new URL(targetUrl).searchParams.get('m') || targetUrl; } catch {}
+      }
+      if (!/^https?:\/\//i.test(targetUrl) || /\.so\.com\b|360\.cn\b/i.test(targetUrl)) continue;
+      const cleanTitle = decodeHtmlEntities(h3Match[2].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+      if (!cleanTitle) continue;
+      const descMatch = blk.match(/<(?:p|div)[^>]*class="[^"]*(?:res-desc|res-comm-con|res-rich)[^"]*"[^>]*>([\s\S]*?)<\/(?:p|div)>/i);
+      const cleanDesc = descMatch
+        ? decodeHtmlEntities(descMatch[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, 280)
+        : '';
+      items.push({ url: targetUrl, title: cleanTitle, description: cleanDesc, sourceAdapter: 'so_web' });
+    }
+    return items;
+  }
+
+  async function searchKeylessMultiSource(query, limit) {
+    const cleanedQuery = query.replace(/[()"]/g, ' ').replace(/\bOR\b/g, ' ').replace(/\s+/g, ' ').trim() || query;
+    const strippedSiteQuery = cleanedQuery.replace(/\bsite:[^\s)]+/gi, '').trim() || cleanedQuery;
+    const siteFilterMatch = query.match(/\bsite:([a-z0-9.-]+\.[a-z]{2,})/i);
+    const requiredDomain = siteFilterMatch ? siteFilterMatch[1].toLowerCase() : null;
+
+    const tasks = [
+      // Adapter 1: Public web search (360 Search HTML — honors site: operator & Chinese/English queries, zero anti-bot bypass)
+      (async () => {
+        const u = new URL('https://www.so.com/s');
+        u.search = new URLSearchParams({ q: query }).toString();
+        const res = await fetchImpl(u.href, {
+          headers: {
+            'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+            accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+            'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
+          },
+          redirect: 'follow',
+          signal: AbortSignal.timeout(6500),
+        });
+        if (!res.ok) return [];
+        const html = await res.text();
+        return parseSoWebHtml(html, Math.max(12, limit * 2));
+      })().catch(() => []),
+
+      // Adapter 2: OpenAlex CC0 Open Academic & University Institutions API (100k/day free)
+      (async () => {
+        if (requiredDomain && !requiredDomain.includes('doi.org')) return [];
+        const isUniversityQuery = /(?:admission|master|msc|mphil|phd|programme|program|university|选校|硕士|留学|官网)/i.test(query);
+        const out = [];
+        if (isUniversityQuery) {
+          const instUrl = new URL('https://api.openalex.org/institutions');
+          instUrl.search = new URLSearchParams({ search: strippedSiteQuery.slice(0, 80), 'per-page': '4' }).toString();
+          const ir = await fetchImpl(instUrl.href, {
+            headers: { 'user-agent': DEFAULT_UA, accept: 'application/json' },
+            signal: AbortSignal.timeout(5500),
+          }).catch(() => null);
+          if (ir?.ok) {
+            const ij = await ir.json().catch(() => ({}));
+            for (const inst of (ij.results || [])) {
+              if (inst?.homepage_url && /^https?:\/\//i.test(inst.homepage_url)) {
+                out.push({
+                  url: inst.homepage_url,
+                  title: `${inst.display_name} — Official Homepage`,
+                  description: `Country: ${inst.country_code || 'Global'} · Works: ${inst.works_count || 0} (OpenAlex Verified Institution)`,
+                  sourceAdapter: 'openalex_inst',
+                });
+              }
+            }
+          }
+        }
+        const worksUrl = new URL('https://api.openalex.org/works');
+        worksUrl.search = new URLSearchParams({ search: strippedSiteQuery.slice(0, 100), 'per-page': String(Math.min(6, limit)) }).toString();
+        const wr = await fetchImpl(worksUrl.href, {
+          headers: { 'user-agent': DEFAULT_UA, accept: 'application/json' },
+          signal: AbortSignal.timeout(6000),
+        }).catch(() => null);
+        if (wr?.ok) {
+          const wj = await wr.json().catch(() => ({}));
+          for (const w of (wj.results || [])) {
+            const link = w?.primary_location?.landing_page_url || w?.open_access?.oa_url || (w?.doi ? w.doi : null);
+            if (link && /^https?:\/\//i.test(link) && w?.display_name) {
+              out.push({
+                url: link,
+                title: w.display_name,
+                description: `${w.publication_year || ''} · Cited by ${w.cited_by_count ?? 0}${w.primary_location?.source?.display_name ? ' · ' + w.primary_location.source.display_name : ''}`.replace(/^\s*·\s*/, ''),
+                sourceAdapter: 'openalex_works',
+              });
+            }
+          }
+        }
+        return out;
+      })().catch(() => []),
+
+      // Adapter 3: GitHub Open-Source Repositories REST API
+      (async () => {
+        if (requiredDomain && requiredDomain !== 'github.com') return [];
+        const ghUrl = new URL('https://api.github.com/search/repositories');
+        ghUrl.search = new URLSearchParams({ q: `${strippedSiteQuery.slice(0, 90)} archived:false`, per_page: String(Math.min(6, limit)) }).toString();
+        const ghRes = await fetchImpl(ghUrl.href, {
+          headers: { 'user-agent': DEFAULT_UA, accept: 'application/vnd.github+json' },
+          signal: AbortSignal.timeout(6000),
+        });
+        if (!ghRes.ok) return [];
+        const ghJson = await ghRes.json();
+        return (ghJson.items || []).slice(0, 6).map(repo => ({
+          url: `https://github.com/${repo.full_name}`,
+          title: repo.full_name,
+          description: repo.description || '',
+          sourceAdapter: 'github',
+        }));
+      })().catch(() => []),
+    ];
+
+    const lists = await Promise.all(tasks);
+    // Reciprocal Rank Fusion (RRF) + Authority Domain Boost + SSRF Safety Check
+    const rrfMap = new Map();
+    const K = 40;
+    const weights = { so_web: 1.35, openalex_inst: 1.15, openalex_works: 0.95, github: 0.9 };
+    for (const list of lists) {
+      list.forEach((item, rank) => {
+        try {
+          const u = new URL(item.url);
+          if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) return;
+          if (isLocalHostname(u.hostname) || isIP(u.hostname)) return;
+          if (requiredDomain && u.hostname.toLowerCase() !== requiredDomain && !u.hostname.toLowerCase().endsWith('.' + requiredDomain)) return;
+          u.hash = '';
+          const key = u.href;
+          const prev = rrfMap.get(key) || { url: key, title: item.title, description: item.description, sourceAdapter: item.sourceAdapter, score: 0 };
+          let boost = weights[item.sourceAdapter] || 1.0;
+          if (/(?:^|\.)(?:[a-z0-9-]+\.(?:edu|edu\.cn|edu\.hk|edu\.sg|ac\.uk|ac\.jp|edu\.au|ac\.kr|gov\.cn|org\.cn)|hku\.hk|ust\.hk|ethz\.ch|epfl\.ch|tum\.de|tudelft\.nl|kuleuven\.be|kth\.se|utoronto\.ca|ubc\.ca|mcgill\.ca)$/i.test(u.hostname)) boost += 0.35;
+          prev.score += boost / (K + rank + 1);
+          if (!prev.description && item.description) prev.description = item.description;
+          rrfMap.set(key, prev);
+        } catch {}
+      });
+    }
+
+    const merged = [...rrfMap.values()].sort((a, b) => b.score - a.score);
+    const safeWeb = [];
+    for (const cand of merged) {
+      if (safeWeb.length >= limit) break;
+      const guard = await guardPublicUrl(cand.url, { allowPrivate, lookupImpl });
+      if (!guard.ok) continue;
+      safeWeb.push({
+        url: cand.url,
+        title: cand.title,
+        description: cand.description,
+        sourceAdapter: cand.sourceAdapter,
+      });
+    }
+    return safeWeb;
+  }
+
   async function search(options = {}) {
     const cloudMode = String(env.FIRECRAWL_CLOUD ?? 'search').trim().toLowerCase();
-    if (['off', 'false', '0', 'none', 'disabled'].includes(cloudMode) && !env.SEARXNG_ENDPOINT) {
+    if (cloudMode === 'disabled' && !env.SEARXNG_ENDPOINT) {
       return {
         httpStatus: 503,
-        body: { success: false, code: 'SEARCH_DISABLED', error: 'FIRECRAWL_CLOUD is off and SEARXNG_ENDPOINT is unset.' },
+        body: { success: false, code: 'SEARCH_DISABLED', error: 'FIRECRAWL_CLOUD is disabled and SEARXNG_ENDPOINT is unset.' },
       };
     }
 
@@ -573,54 +738,38 @@ export function createFirecrawlLocalEngine({
       }
     }
 
-    const cloudBase = (env.FIRECRAWL_CLOUD_URL || DEFAULT_CLOUD_API).replace(/\/+$/, '');
-    const headers = {
-      'content-type': 'application/json',
-      'x-origin': 'firecrawl-local',
-    };
-    if (env.FIRECRAWL_API_KEY) headers.authorization = `Bearer ${env.FIRECRAWL_API_KEY}`;
-    const body = { query, limit, sources: options.sources || [{ type: 'web' }] };
-    if (options.tbs) body.tbs = options.tbs;
-    try {
-      const res = await fetchImpl(`${cloudBase}/v2/search`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(15000),
-      });
-      const payload = await res.json().catch(() => ({ success: false, error: 'Invalid cloud JSON' }));
-      if (res.ok && payload?.success === true) {
+    if (env.FIRECRAWL_API_KEY && !['off', 'false', '0', 'none', 'keyless'].includes(cloudMode)) {
+      const cloudBase = (env.FIRECRAWL_CLOUD_URL || DEFAULT_CLOUD_API).replace(/\/+$/, '');
+      const headers = {
+        'content-type': 'application/json',
+        'x-origin': 'firecrawl-local',
+        authorization: `Bearer ${env.FIRECRAWL_API_KEY}`,
+      };
+      const body = { query, limit, sources: options.sources || [{ type: 'web' }] };
+      if (options.tbs) body.tbs = options.tbs;
+      try {
+        const res = await fetchImpl(`${cloudBase}/v2/search`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(15000),
+        });
+        const payload = await res.json().catch(() => ({ success: false, error: 'Invalid cloud JSON' }));
+        if (res.ok && payload?.success === true) {
+          return { httpStatus: res.status, retryAfter: res.headers.get('retry-after'), body: payload };
+        }
         return { httpStatus: res.status, retryAfter: res.headers.get('retry-after'), body: payload };
-      }
-      if (env.FIRECRAWL_API_KEY) {
-        return { httpStatus: res.status, retryAfter: res.headers.get('retry-after'), body: payload };
-      }
-    } catch (err) {
-      if (env.FIRECRAWL_API_KEY) {
+      } catch (err) {
         return { httpStatus: 502, body: { success: false, code: 'CLOUD_SEARCH_FAILED', error: err?.message || 'Cloud search failed' } };
       }
     }
 
-    // Keyless rate-limit/VPN fallback: query public GitHub open-source repositories API (100% public, robots-free REST API)
-    try {
-      const cleanedQuery = query.replace(/\bsite:[^\s)]+/gi, '').replace(/[()"]/g, ' ').replace(/\bOR\b/g, ' ').replace(/\s+/g, ' ').trim() || '经验 复盘';
-      const ghUrl = new URL('https://api.github.com/search/repositories');
-      ghUrl.search = new URLSearchParams({ q: `${cleanedQuery} archived:false`, per_page: String(Math.min(10, limit)) }).toString();
-      const ghRes = await fetchImpl(ghUrl.href, {
-        headers: { 'user-agent': DEFAULT_UA, accept: 'application/vnd.github+json' },
-        signal: AbortSignal.timeout(12000),
-      });
-      if (ghRes.ok) {
-        const ghJson = await ghRes.json();
-        const web = (ghJson.items || []).slice(0, limit).map(repo => ({
-          url: `https://github.com/${repo.full_name}`,
-          title: repo.full_name,
-          description: repo.description || '',
-        }));
-        return { httpStatus: 200, body: { success: true, data: { web } } };
-      }
-    } catch {}
-    return { httpStatus: 503, body: { success: false, code: 'SEARCH_UNAVAILABLE', error: 'Keyless search rate-limited and public fallback unavailable' } };
+    // Zero-key multi-source RRF meta-search (Public Web SERP + OpenAlex CC0 + GitHub REST API)
+    const web = await searchKeylessMultiSource(query, limit);
+    if (web.length > 0) {
+      return { httpStatus: 200, body: { success: true, data: { web } } };
+    }
+    return { httpStatus: 503, body: { success: false, code: 'SEARCH_UNAVAILABLE', error: 'Keyless multi-source search returned no reachable public results' } };
   }
 
   async function close() {
