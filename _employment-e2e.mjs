@@ -483,13 +483,14 @@ try {
   assert.equal((await savedState()).jobs.filters.company,'all');
   await page.locator('.cc-employment-nav [data-mode="home"]').click();
   const familyId='backend',directionId='software';
-  const homePrefs=page.locator('details.cc-preferences');
-  if(!await homePrefs.evaluate(node=>node.open)) await homePrefs.locator('summary').click();
-  await page.locator(`[data-action="cc-dir-role"][data-pref="primary"][data-id="${directionId}"]`).click();
-  const atlasDir=page.locator('details.cc-atlas-directory');
-  if(!await atlasDir.evaluate(node=>node.open)) await atlasDir.locator('summary').click();
-  await atlasDir.locator(`[data-action="cc-open-direction"][data-id="${directionId}"]`).click();
+  const directionPreferences=page.locator('.cc-preferences');
+  if(!await directionPreferences.evaluate(node=>node.open)) await directionPreferences.locator('summary').click();
+  await directionPreferences.locator(`[data-action="cc-dir-role"][data-pref="primary"][data-id="${directionId}"]`).click();
   assert.equal((await savedState()).jobs.preferences.primaryDirectionId,directionId);
+  await page.locator('.cc-preferences > summary').click();
+  const directionDirectory=page.locator('.cc-atlas-directory');
+  await directionDirectory.locator('summary').click();
+  await directionDirectory.locator(`[data-action="cc-open-direction"][data-id="${directionId}"]`).click();
   assert.equal((await savedState()).jobs.viewMode,'direction');
   assert.equal(new URL(page.url()).hash,'#jobs/direction/software');
   assert.ok(await page.getByRole('heading',{name:'软件开发',exact:true}).isVisible());
@@ -962,7 +963,7 @@ try {
     assert.equal(await vaultPage.locator('.cc-quick-tools').count(), 0, 'Duplicate quick tools bar must be removed');
     assert.equal(await vaultPage.getByText('求职就绪度概览', { exact: false }).count(), 0, 'Fake KPI strip must be removed');
     assert.equal(await vaultPage.getByLabel('31.8万校招仓定向直通车').count(), 0, 'Duplicate warehouse strip must be removed from home');
-    const jobsDirName = (await vaultPage.locator('.cc-atlas-star strong').first().textContent()).trim();
+    const jobsDirName = (await vaultPage.locator('.career-diagnostic-direction strong').first().textContent()).trim();
     assert.equal(diagDirName, jobsDirName, 'Diagnosis direction must match Employment direction card');
     await vaultPage.locator('.cc-employment-nav [data-mode="list"]').click();
     await vaultPage.locator('.cc-job-card [data-action="cc-save-job"]').first().click();
@@ -1090,6 +1091,7 @@ try {
     });
     const nav = module => abroadPage.locator('.nav-item[data-module="' + module + '"]').click();
     await nav('abroad');
+    await abroadPage.locator('.cc-abroad-tabs [data-tab="programs"]').click();
     await abroadPage.locator('[data-action="abroad-detail"][data-id="e2e_program"]').click();
     await abroadPage.locator('[data-abroad-offers] li').waitFor();
     await abroadPage.locator('[data-abroad-cautions] li').waitFor();
@@ -1109,6 +1111,7 @@ try {
     assert.ok(await abroadPage.getByText('留学·选校同源评估', { exact:true }).isVisible());
     await abroadPage.reload();
     await nav('abroad');
+    await abroadPage.locator('.cc-abroad-tabs [data-tab="shortlist"]').click();
     assert.equal(await abroadPage.locator('[data-abroad-stage="e2e_program"]').inputValue(), 'submitted');
   } finally {
     await abroadPage.close();
