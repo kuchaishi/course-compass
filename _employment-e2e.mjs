@@ -1015,7 +1015,7 @@ try {
     await vaultPage.locator('[data-action="profile-save"]').click();
     await vaultPage.locator('.nav-item[data-module="jobs"]').click();
     assert.ok(await vaultPage.locator('.cc-profile-bar').getByText('已继承课设/实验 1 项', { exact: false }).first().isVisible());
-    assert.ok(await vaultPage.getByLabel('岗位大类星图').isVisible());
+    assert.ok(await vaultPage.locator('.career-chart').first().isVisible());
     assert.ok(await vaultPage.locator('.cc-atlas-star strong').filter({ hasText: '软件开发' }).first().isVisible());
 
     // Verify Experience Intel M0-M4 full UX loop: Home 4-slot digest -> Diagnosis peer cards -> Adopt to Conflict workload -> Import interview questions -> Zero-knowledge feedback
