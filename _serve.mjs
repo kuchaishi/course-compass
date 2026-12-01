@@ -9,7 +9,9 @@ import { createEmploymentLiveApiHandler } from './_employment-live-api.mjs';
 import { createLocalIdentityHandler, defaultIdentityDbPath } from './_employment-identity-api.mjs';
 import { createExperienceIntelHandler } from './_experience-api.mjs';
 import { createAbroadApiHandler } from './_abroad-api.mjs';
+import { createPostgradApiHandler } from './_postgrad-api.mjs';
 import { createResumeParserHandler, getPdfJsStaticRoot } from './_resume-parser-api.mjs';
+import { createCurriculumParserHandler } from './_curriculum-parser-api.mjs';
 import { createWebSearchHandler, runUnifiedWebSearch } from './_web-search-api.mjs';
 
 const page = new URL('./index.html', import.meta.url);
@@ -97,6 +99,8 @@ export function createCourseCompassServer({
   abroadDbPath,
   abroadManifest,
   abroadCrawlRunner,
+  postgradDbPath,
+  postgradCrawlRunner,
   crawlRunner,
   identityDbPath = ':memory:',
 } = {}) {
@@ -122,7 +126,9 @@ export function createCourseCompassServer({
   const liveApi = createEmploymentLiveApiHandler({ catalogFile, jobsDbPath, calendarDbPath, jdTextDbPath, webSearchFn, fetcher: liveFetcher });
   const experienceApi = createExperienceIntelHandler({ catalogFile, experiencesDbPath, crawlRunner });
   const abroadApi = createAbroadApiHandler({ catalogFile, abroadDbPath, llmFetcher, webSearchFn, abroadManifest, abroadCrawlRunner });
+  const postgradApi = createPostgradApiHandler({ catalogFile, postgradDbPath, llmFetcher, webSearchFn, postgradCrawlRunner });
   const resumeApi = createResumeParserHandler({ catalogFile, llmFetcher });
+  const curriculumApi = createCurriculumParserHandler();
   const webSearchApi = createWebSearchHandler({ fetchImpl: liveFetcher });
   const llmHandler = llm || createEmploymentLlmHandler({
     endpoint: llmEndpoint,
@@ -152,6 +158,14 @@ export function createCourseCompassServer({
       if (await resumeApi(request, pathname, send, readLocalJson)) return;
     }
 
+    if (pathname === '/api/profile/parse-curriculum') {
+      if (!isLocalBrowserAllowed(request)) {
+        request.resume();
+        return send(403, { error: 'CROSS_ORIGIN_FORBIDDEN' });
+      }
+      if (await curriculumApi(request, pathname, send, readLocalJson)) return;
+    }
+
     if (pathname === '/api/search/web') {
       if (!isLocalBrowserAllowed(request)) {
         request.resume();
@@ -166,6 +180,13 @@ export function createCourseCompassServer({
         return send(403, { error: 'CROSS_ORIGIN_FORBIDDEN' });
       }
       if (await abroadApi(request, pathname, send, readLocalJson, response)) return;
+    }
+    if (pathname.startsWith('/api/postgrad/')) {
+      if (!isLocalBrowserAllowed(request)) {
+        request.resume();
+        return send(403, { error: 'CROSS_ORIGIN_FORBIDDEN' });
+      }
+      if (await postgradApi(request, pathname, send, readLocalJson, response)) return;
     }
     if (pathname.startsWith('/api/intel/')) {
       if (!isLocalBrowserAllowed(request)) {

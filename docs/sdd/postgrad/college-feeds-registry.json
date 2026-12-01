@@ -1,0 +1,779 @@
+{
+  "schemaVersion": "1.0",
+  "updatedAt": "2026-11-30",
+  "politenessPolicy": {
+    "minDomainIntervalMs": 4000,
+    "respectRobotsTxt": true,
+    "peakMonths": [3, 4, 5, 6, 7, 8, 9, 10]
+  },
+  "feeds": [
+    {
+      "id": "feed_thu_cs",
+      "universityId": "u_thu",
+      "collegeName": "计算机科学与技术系",
+      "majorFamily": "cs",
+      "feedUrl": "https://www.cs.tsinghua.edu.cn/zsxx/ssszs.htm",
+      "keywords": ["推免", "预推免", "夏令营", "招生专业目录", "408", "复试", "拟录取公示"]
+    },
+    {
+      "id": "feed_pku_eecs_cs",
+      "universityId": "u_pku",
+      "collegeName": "计算机学院",
+      "majorFamily": "cs",
+      "feedUrl": "https://cs.pku.edu.cn/zsxx/yjszs.htm",
+      "keywords": ["夏令营", "推免", "预推免", "直博", "复试细则", "拟录取"]
+    },
+    {
+      "id": "feed_zju_cs",
+      "universityId": "u_zju",
+      "collegeName": "计算机科学与技术学院",
+      "majorFamily": "cs",
+      "feedUrl": "http://www.cs.zju.edu.cn/cschn/27209/list.htm",
+      "keywords": ["夏令营", "预推免", "免试研究生", "机试", "408", "拟录取名单"]
+    },
+    {
+      "id": "feed_sjtu_se",
+      "universityId": "u_sjtu",
+      "collegeName": "电子信息与电气工程学院计算机系/软件学院",
+      "majorFamily": "cs",
+      "feedUrl": "https://cs.sjtu.edu.cn/GraduateAdmission.html",
+      "keywords": ["夏令营", "预推免", "直博", "统考名额", "复试办法", "拟录取公示"]
+    },
+    {
+      "id": "feed_ucas_ict",
+      "universityId": "u_ucas",
+      "collegeName": "中国科学院计算技术研究所",
+      "majorFamily": "cs",
+      "feedUrl": "https://www.ict.ac.cn/jyjx/zsxx/",
+      "keywords": ["夏令营", "推免", "直博", "硕士招生", "复试规程", "拟录取公示"]
+    },
+    {
+      "id": "feed_bupt_scs",
+      "universityId": "u_bupt",
+      "collegeName": "计算机学院（国家示范性软件学院）",
+      "majorFamily": "cs",
+      "feedUrl": "https://scs.bupt.edu.cn/zsjy/yjszs.htm",
+      "keywords": ["预推免", "推免", "CCF-CSP", "408", "复试名单", "拟录取公示"]
+    },
+    {
+      "id": "feed_thu_ee",
+      "universityId": "u_thu",
+      "collegeName": "电子工程系",
+      "majorFamily": "ee_auto",
+      "feedUrl": "https://www.ee.tsinghua.edu.cn/zsjx/yjszs.htm",
+      "keywords": ["推免", "直博", "工程硕博士", "集成电路", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_uestc_sice",
+      "universityId": "u_uestc",
+      "collegeName": "信息与通信工程学院",
+      "majorFamily": "ee_auto",
+      "feedUrl": "https://www.sice.uestc.edu.cn/zsjy/yjszs.htm",
+      "keywords": ["夏令营", "预推免", "通信工程", "831", "复试分数线", "拟录取名单"]
+    },
+    {
+      "id": "feed_xidian_ste",
+      "universityId": "u_xidian",
+      "collegeName": "通信工程学院",
+      "majorFamily": "ee_auto",
+      "feedUrl": "https://ste.xidian.edu.cn/rcpy/yjsjy.htm",
+      "keywords": ["夏令营", "预推免", "推免接收", "统考复试", "拟录取公示", "调剂"]
+    },
+    {
+      "id": "feed_ucas_ia",
+      "universityId": "u_ucas",
+      "collegeName": "中国科学院自动化研究所",
+      "majorFamily": "ee_auto",
+      "feedUrl": "https://www.ia.cas.cn/yjsjy/zs/sszs/",
+      "keywords": ["夏令营", "推免", "直博", "人工智能", "控制科学与工程", "拟录取"]
+    },
+    {
+      "id": "feed_seu_radio",
+      "universityId": "u_seu",
+      "collegeName": "信息科学与工程学院",
+      "majorFamily": "ee_auto",
+      "feedUrl": "https://radio.seu.edu.cn/yjszs/list.htm",
+      "keywords": ["夏令营", "预推免", "电磁场", "通信", "复试细则", "拟录取公示"]
+    },
+    {
+      "id": "feed_ncepu_ee",
+      "universityId": "u_ncepu",
+      "collegeName": "电气与电子工程学院",
+      "majorFamily": "ee_auto",
+      "feedUrl": "https://cee.ncepu.edu.cn/yjsjy/zsxx/index.htm",
+      "keywords": ["推免", "预推免", "电力系统", "电气工程", "复试名单", "拟录取"]
+    },
+    {
+      "id": "feed_sjtu_me",
+      "universityId": "u_sjtu",
+      "collegeName": "机械与动力工程学院",
+      "majorFamily": "mech_aero",
+      "feedUrl": "https://me.sjtu.edu.cn/postgraduate_admission.html",
+      "keywords": ["夏令营", "预推免", "机械工程", "机器人", "复试", "拟录取公示"]
+    },
+    {
+      "id": "feed_buaa_ase",
+      "universityId": "u_buaa",
+      "collegeName": "航空科学与工程学院",
+      "majorFamily": "mech_aero",
+      "feedUrl": "https://ase.buaa.edu.cn/zsjy/yjszs.htm",
+      "keywords": ["夏令营", "预推免", "航空宇航", "飞行器设计", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_hit_me",
+      "universityId": "u_hit",
+      "collegeName": "机电工程学院",
+      "majorFamily": "mech_aero",
+      "feedUrl": "https://sme.hit.edu.cn/yjszs/list.htm",
+      "keywords": ["推免", "预推免", "机器人", "机械电子", "复试线", "拟录取名单"]
+    },
+    {
+      "id": "feed_hust_mse",
+      "universityId": "u_hust",
+      "collegeName": "机械科学与工程学院",
+      "majorFamily": "mech_aero",
+      "feedUrl": "https://mse.hust.edu.cn/yjsjy/zsxx.htm",
+      "keywords": ["夏令营", "预推免", "智能制造", "工程硕博", "复试", "拟录取公示"]
+    },
+    {
+      "id": "feed_bit_smc",
+      "universityId": "u_bit",
+      "collegeName": "机械与车辆学院",
+      "majorFamily": "mech_aero",
+      "feedUrl": "https://me.bit.edu.cn/zsjy/yjszs/index.htm",
+      "keywords": ["夏令营", "预推免", "车辆工程", "智能无人", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_nwpu_astronautics",
+      "universityId": "u_nwpu",
+      "collegeName": "航天学院",
+      "majorFamily": "mech_aero",
+      "feedUrl": "https://hangtian.nwpu.edu.cn/rcpy/yjszs.htm",
+      "keywords": ["夏令营", "预推免", "国防补偿", "探测制导", "复试", "拟录取公示"]
+    },
+    {
+      "id": "feed_pku_math",
+      "universityId": "u_pku",
+      "collegeName": "数学科学学院",
+      "majorFamily": "math_phys",
+      "feedUrl": "https://www.math.pku.edu.cn/jyjx/yjsjy/zsxx/index.htm",
+      "keywords": ["夏令营", "推免", "直博", "应用统计", "基础数学", "拟录取公示"]
+    },
+    {
+      "id": "feed_ustc_phys",
+      "universityId": "u_ustc",
+      "collegeName": "物理学院",
+      "majorFamily": "math_phys",
+      "feedUrl": "https://physics.ustc.edu.cn/yjszs/list.htm",
+      "keywords": ["夏令营", "预推免", "量子物理", "凝聚态", "复试", "拟录取名单"]
+    },
+    {
+      "id": "feed_fudan_math",
+      "universityId": "u_fudan",
+      "collegeName": "数学科学学院",
+      "majorFamily": "math_phys",
+      "feedUrl": "https://math.fudan.edu.cn/yjszs/list.htm",
+      "keywords": ["夏令营", "预推免", "金融数学", "数据科学", "复试细则", "拟录取"]
+    },
+    {
+      "id": "feed_ruc_stat",
+      "universityId": "u_ruc",
+      "collegeName": "统计学院",
+      "majorFamily": "math_phys",
+      "feedUrl": "http://stat.ruc.edu.cn/rcpy/yjs/zsxx/index.htm",
+      "keywords": ["夏令营", "预推免", "432统计学", "应用统计", "复试名单", "拟录取"]
+    },
+    {
+      "id": "feed_ucas_amss",
+      "universityId": "u_ucas",
+      "collegeName": "中国科学院数学与系统科学研究院",
+      "majorFamily": "math_phys",
+      "feedUrl": "http://www.amss.cas.cn/jypx/zsxx/",
+      "keywords": ["夏令营", "推免", "直博", "系统科学", "运筹学", "拟录取公示"]
+    },
+    {
+      "id": "feed_nankai_math",
+      "universityId": "u_nankai",
+      "collegeName": "数学科学学院",
+      "majorFamily": "math_phys",
+      "feedUrl": "https://math.nankai.edu.cn/yjszs/list.htm",
+      "keywords": ["夏令营", "预推免", "数学分析", "高等代数", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_tju_chemeng",
+      "universityId": "u_tju",
+      "collegeName": "化工学院",
+      "majorFamily": "mat_chem",
+      "feedUrl": "http://chemeng.tju.edu.cn/cn/jyjx/yjsjy",
+      "keywords": ["夏令营", "预推免", "化学工程", "制药工程", "复试", "拟录取公示"]
+    },
+    {
+      "id": "feed_nju_chem",
+      "universityId": "u_nju",
+      "collegeName": "化学化工学院",
+      "majorFamily": "mat_chem",
+      "feedUrl": "https://chem.nju.edu.cn/rcpy/yjszs/index.html",
+      "keywords": ["夏令营", "开放日", "预推免", "有机化学", "材料化学", "拟录取"]
+    },
+    {
+      "id": "feed_scut_mat",
+      "universityId": "u_scut",
+      "collegeName": "材料科学与工程学院",
+      "majorFamily": "mat_chem",
+      "feedUrl": "https://www2.scut.edu.cn/materials/yjszs/list.htm",
+      "keywords": ["夏令营", "预推免", "高分子", "新能源材料", "复试细则", "拟录取"]
+    },
+    {
+      "id": "feed_ecust_chem",
+      "universityId": "u_ecust",
+      "collegeName": "化工学院",
+      "majorFamily": "mat_chem",
+      "feedUrl": "https://ce.ecust.edu.cn/yjszs/list.htm",
+      "keywords": ["夏令营", "预推免", "化学工程与技术", "化工原理", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_ucas_iccas",
+      "universityId": "u_ucas",
+      "collegeName": "中国科学院化学研究所",
+      "majorFamily": "mat_chem",
+      "feedUrl": "http://www.ic.cas.cn/jypx/zsxx/",
+      "keywords": ["夏令营", "推免", "直博", "物理化学", "高分子", "拟录取公示"]
+    },
+    {
+      "id": "feed_buct_cmse",
+      "universityId": "u_buct",
+      "collegeName": "材料科学与工程学院",
+      "majorFamily": "mat_chem",
+      "feedUrl": "https://cmse.buct.edu.cn/yjsjy/zsxx/index.htm",
+      "keywords": ["推免", "预推免", "材料与化工", "复试名单", "拟录取公示", "调剂"]
+    },
+    {
+      "id": "feed_tongji_civil",
+      "universityId": "u_tongji",
+      "collegeName": "土木工程学院",
+      "majorFamily": "civil_geo",
+      "feedUrl": "https://civileng.tongji.edu.cn/yjsjy/zsxx.htm",
+      "keywords": ["暑期学校", "预推免", "土木水利", "智能建造", "复试", "拟录取公示"]
+    },
+    {
+      "id": "feed_thu_arch",
+      "universityId": "u_thu",
+      "collegeName": "建筑学院",
+      "majorFamily": "civil_geo",
+      "feedUrl": "https://www.arch.tsinghua.edu.cn/jyjx/yjsjy.htm",
+      "keywords": ["推免", "预推免", "建筑学", "城乡规划", "快题", "拟录取公示"]
+    },
+    {
+      "id": "feed_whu_sgg",
+      "universityId": "u_whu",
+      "collegeName": "测绘学院",
+      "majorFamily": "civil_geo",
+      "feedUrl": "http://sgg.whu.edu.cn/yjsjy/zsxx.htm",
+      "keywords": ["夏令营", "预推免", "测绘科学与技术", "导航遥感", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_hhu_water",
+      "universityId": "u_hhu",
+      "collegeName": "水利水电学院",
+      "majorFamily": "civil_geo",
+      "feedUrl": "https://sdxy.hhu.edu.cn/yjszs/list.htm",
+      "keywords": ["夏令营", "预推免", "水利工程", "水力学", "复试名单", "拟录取公示"]
+    },
+    {
+      "id": "feed_swjtu_civil",
+      "universityId": "u_swjtu",
+      "collegeName": "土木工程学院",
+      "majorFamily": "civil_geo",
+      "feedUrl": "https://civil.swjtu.edu.cn/yjsjy/zsxx.htm",
+      "keywords": ["预推免", "推免", "桥梁与隧道", "铁道工程", "复试", "拟录取公示"]
+    },
+    {
+      "id": "feed_seu_arch",
+      "universityId": "u_seu",
+      "collegeName": "建筑学院",
+      "majorFamily": "civil_geo",
+      "feedUrl": "https://arch.seu.edu.cn/yjszs/list.htm",
+      "keywords": ["夏令营", "预推免", "风景园林", "城市规划", "复试", "拟录取公示"]
+    },
+    {
+      "id": "feed_thu_env",
+      "universityId": "u_thu",
+      "collegeName": "环境学院",
+      "majorFamily": "env_energy",
+      "feedUrl": "https://www.env.tsinghua.edu.cn/rcpy/yjsjy.htm",
+      "keywords": ["夏令营", "推免", "碳中和", "环境工程", "复试", "拟录取公示"]
+    },
+    {
+      "id": "feed_xjtu_epe",
+      "universityId": "u_xjtu",
+      "collegeName": "能源与动力工程学院",
+      "majorFamily": "env_energy",
+      "feedUrl": "http://epe.xjtu.edu.cn/rcpy/yjsjy.htm",
+      "keywords": ["夏令营", "预推免", "动力工程及工程热物理", "储能", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_zju_energy",
+      "universityId": "u_zju",
+      "collegeName": "能源工程学院",
+      "majorFamily": "env_energy",
+      "feedUrl": "http://www.doe.zju.edu.cn/yjszs/list.htm",
+      "keywords": ["夏令营", "预推免", "清洁能源", "工程硕博", "复试", "拟录取公示"]
+    },
+    {
+      "id": "feed_hit_env",
+      "universityId": "u_hit",
+      "collegeName": "环境学院",
+      "majorFamily": "env_energy",
+      "feedUrl": "http://env.hit.edu.cn/yjszs/list.htm",
+      "keywords": ["推免", "预推免", "市政工程", "水污染控制", "复试", "拟录取名单"]
+    },
+    {
+      "id": "feed_tongji_sese",
+      "universityId": "u_tongji",
+      "collegeName": "环境科学与工程学院",
+      "majorFamily": "env_energy",
+      "feedUrl": "https://sese.tongji.edu.cn/yjsjy/zsxx.htm",
+      "keywords": ["暑期学校", "预推免", "资源与环境", "环境科学", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_shiep_energy",
+      "universityId": "u_shiep",
+      "collegeName": "能源与机械工程学院",
+      "majorFamily": "env_energy",
+      "feedUrl": "https://yjsc.shiep.edu.cn/zsxx/list.htm",
+      "keywords": ["招生简章", "清洁能源技术", "储能", "一志愿复试", "调剂", "拟录取"]
+    },
+    {
+      "id": "feed_cau_cab",
+      "universityId": "u_cau",
+      "collegeName": "农学院",
+      "majorFamily": "bio_agri",
+      "feedUrl": "http://cab.cau.edu.cn/col/col27147/index.html",
+      "keywords": ["夏令营", "预推免", "作物遗传育种", "生物育种", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_pku_cls",
+      "universityId": "u_pku",
+      "collegeName": "生命科学学院",
+      "majorFamily": "bio_agri",
+      "feedUrl": "https://www.bio.pku.edu.cn/jyjx/yjsjy/zsxx/index.htm",
+      "keywords": ["夏令营", "推免", "直博", "生命科学联合中心", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_njau_vet",
+      "universityId": "u_njau",
+      "collegeName": "动物医学院",
+      "majorFamily": "bio_agri",
+      "feedUrl": "https://vet.njau.edu.cn/rcpy/yjsjy.htm",
+      "keywords": ["夏令营", "预推免", "兽医专硕", "基础兽医学", "复试名单", "拟录取"]
+    },
+    {
+      "id": "feed_hzau_bio",
+      "universityId": "u_hzau",
+      "collegeName": "生命科学技术学院",
+      "majorFamily": "bio_agri",
+      "feedUrl": "http://lst.hzau.edu.cn/yjsjy/zsxx.htm",
+      "keywords": ["夏令营", "预推免", "生物信息学", "分子生物学", "复试", "拟录取公示"]
+    },
+    {
+      "id": "feed_jiangnan_food",
+      "universityId": "u_jiangnan",
+      "collegeName": "食品学院",
+      "majorFamily": "bio_agri",
+      "feedUrl": "https://foodsci.jiangnan.edu.cn/yjsjy/zsxx.htm",
+      "keywords": ["夏令营", "预推免", "食品科学与工程", "生物与医药", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_ucas_ioz",
+      "universityId": "u_ucas",
+      "collegeName": "中国科学院动物研究所",
+      "majorFamily": "bio_agri",
+      "feedUrl": "http://www.ioz.cas.cn/jypx/zsxx/",
+      "keywords": ["夏令营", "推免", "直博", "干细胞", "生态学", "拟录取公示"]
+    },
+    {
+      "id": "feed_pumc_grad",
+      "universityId": "u_pumc",
+      "collegeName": "北京协和医学院研究生院",
+      "majorFamily": "med_pharm",
+      "feedUrl": "https://graduate.pumc.edu.cn/zsw/zsdt/index.htm",
+      "keywords": ["夏令营", "推免", "直博", "临床医学", "1051", "复试及拟录取"]
+    },
+    {
+      "id": "feed_pku_hsc",
+      "universityId": "u_pku",
+      "collegeName": "医学部研究生院",
+      "majorFamily": "med_pharm",
+      "feedUrl": "https://yjsy.bjmu.edu.cn/zslq/zsdt/index.htm",
+      "keywords": ["夏令营", "预推免", "临床医学专硕", "药学", "公共卫生", "拟录取公示"]
+    },
+    {
+      "id": "feed_fudan_shmc",
+      "universityId": "u_fudan",
+      "collegeName": "上海医学院",
+      "majorFamily": "med_pharm",
+      "feedUrl": "https://shmc.fudan.edu.cn/yjszs/list.htm",
+      "keywords": ["夏令营", "预推免", "基础医学", "内科学", "外科学", "拟录取名单"]
+    },
+    {
+      "id": "feed_scu_wcums",
+      "universityId": "u_scu",
+      "collegeName": "华西临床医学院/华西口腔医学院",
+      "majorFamily": "med_pharm",
+      "feedUrl": "https://wcums.scu.edu.cn/yjsjy.htm",
+      "keywords": ["夏令营", "预推免", "临床医学", "口腔医学", "306", "拟录取公示"]
+    },
+    {
+      "id": "feed_sysu_zssom",
+      "universityId": "u_sysu",
+      "collegeName": "中山医学院",
+      "majorFamily": "med_pharm",
+      "feedUrl": "https://zssom.sysu.edu.cn/zh-hans/graduate/admissions",
+      "keywords": ["夏令营", "免试研究生", "生物医药", "基础医学", "复试结果", "拟录取"]
+    },
+    {
+      "id": "feed_njmu_pharm",
+      "universityId": "u_njmu",
+      "collegeName": "药学院/第一临床医学院",
+      "majorFamily": "med_pharm",
+      "feedUrl": "https://yjszs.njmu.edu.cn/20031/list.htm",
+      "keywords": ["推免", "预推免", "1055药学", "1051临床", "复试分数线", "拟录取公示"]
+    },
+    {
+      "id": "feed_pku_gsm_fin",
+      "universityId": "u_pku",
+      "collegeName": "经济学院/汇丰商学院",
+      "majorFamily": "econ_fin",
+      "feedUrl": "https://econ.pku.edu.cn/zsjy/yjszs/index.htm",
+      "keywords": ["夏令营", "推免", "0251金融", "税务", "保险", "拟录取公示"]
+    },
+    {
+      "id": "feed_ruc_sf",
+      "universityId": "u_ruc",
+      "collegeName": "财政金融学院",
+      "majorFamily": "econ_fin",
+      "feedUrl": "http://sf.ruc.edu.cn/rcpy/ssxm/zsxx/index.htm",
+      "keywords": ["夏令营", "预推免", "金融专硕", "396经济类联考", "431金融学综合", "拟录取"]
+    },
+    {
+      "id": "feed_fudan_econ",
+      "universityId": "u_fudan",
+      "collegeName": "经济学院",
+      "majorFamily": "econ_fin",
+      "feedUrl": "https://econ.fudan.edu.cn/zsxx/list.htm",
+      "keywords": ["夏令营", "预推免", "金融硕士", "国际商务", "856经济学", "拟录取公示"]
+    },
+    {
+      "id": "feed_cufe_fin",
+      "universityId": "u_cufe",
+      "collegeName": "金融学院",
+      "majorFamily": "econ_fin",
+      "feedUrl": "https://fin.cufe.edu.cn/rcpy/yjsjy.htm",
+      "keywords": ["夏令营", "预推免", "025100", "金融科技", "复试名单", "拟录取公示"]
+    },
+    {
+      "id": "feed_sufe_fin",
+      "universityId": "u_sufe",
+      "collegeName": "金融学院",
+      "majorFamily": "econ_fin",
+      "feedUrl": "https://sof.sufe.edu.cn/yjszs/list.htm",
+      "keywords": ["夏令营", "预推免", "金融分析师", "数三", "431", "拟录取名单"]
+    },
+    {
+      "id": "feed_swufe_fin",
+      "universityId": "u_swufe",
+      "collegeName": "中国金融研究院/金融学院",
+      "majorFamily": "econ_fin",
+      "feedUrl": "https://yz.swufe.edu.cn/sszs/tzgg.htm",
+      "keywords": ["夏令营", "预推免", "金融学", "金融专硕", "复试线", "拟录取公示"]
+    },
+    {
+      "id": "feed_thu_sem",
+      "universityId": "u_thu",
+      "collegeName": "经济管理学院",
+      "majorFamily": "mgmt_acct",
+      "feedUrl": "https://www.sem.tsinghua.edu.cn/Programs/mas.htm",
+      "keywords": ["夏令营", "推免", "管理科学与工程", "会计硕士", "直博", "拟录取"]
+    },
+    {
+      "id": "feed_ruc_rmbs",
+      "universityId": "u_ruc",
+      "collegeName": "商学院",
+      "majorFamily": "mgmt_acct",
+      "feedUrl": "https://www.rmbs.ruc.edu.cn/rcpy/ss/zsxx/index.htm",
+      "keywords": ["夏令营", "预推免", "125300会计", "企业管理", "199管综", "拟录取公示"]
+    },
+    {
+      "id": "feed_xmu_sm",
+      "universityId": "u_xmu",
+      "collegeName": "管理学院",
+      "majorFamily": "mgmt_acct",
+      "feedUrl": "https://sm.xmu.edu.cn/rcpy/yjsjy/zsxx.htm",
+      "keywords": ["夏令营", "预推免", "会计学", "MPAcc", "审计硕士", "拟录取名单"]
+    },
+    {
+      "id": "feed_sufe_acct",
+      "universityId": "u_sufe",
+      "collegeName": "会计学院",
+      "majorFamily": "mgmt_acct",
+      "feedUrl": "https://soa.sufe.edu.cn/yjszs/list.htm",
+      "keywords": ["夏令营", "预推免", "会计与财务", "125300", "复试成绩", "拟录取公示"]
+    },
+    {
+      "id": "feed_whu_sim",
+      "universityId": "u_whu",
+      "collegeName": "信息管理学院",
+      "majorFamily": "mgmt_acct",
+      "feedUrl": "http://sim.whu.edu.cn/rcpy/yjsjy/zsxx.htm",
+      "keywords": ["夏令营", "预推免", "图书情报", "125500", "数据管理", "拟录取公示"]
+    },
+    {
+      "id": "feed_zuel_acct",
+      "universityId": "u_zuel",
+      "collegeName": "会计学院",
+      "majorFamily": "mgmt_acct",
+      "feedUrl": "https://kjxy.zuel.edu.cn/yjsjy/zsxx/list.htm",
+      "keywords": ["夏令营", "预推免", "会计专硕", "审计专硕", "复试线", "拟录取公示"]
+    },
+    {
+      "id": "feed_ruc_law",
+      "universityId": "u_ruc",
+      "collegeName": "法学院",
+      "majorFamily": "law_pub",
+      "feedUrl": "http://www.law.ruc.edu.cn/home/academics/list.html",
+      "keywords": ["夏令营", "预推免", "035101", "035102", "法学硕士", "拟录取公示"]
+    },
+    {
+      "id": "feed_pku_law",
+      "universityId": "u_pku",
+      "collegeName": "法学院",
+      "majorFamily": "law_pub",
+      "feedUrl": "https://www.law.pku.edu.cn/zsjy/zsxx/sszs/index.htm",
+      "keywords": ["夏令营", "推免", "法律（非法学）", "法律（法学）", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_cupl_grad",
+      "universityId": "u_cupl",
+      "collegeName": "法律硕士学院/法学院",
+      "majorFamily": "law_pub",
+      "feedUrl": "http://yjsy.cupl.edu.cn/zsgl/sszs.htm",
+      "keywords": ["夏令营", "预推免", "法学综合", "法硕", "复试办法", "拟录取公示"]
+    },
+    {
+      "id": "feed_whu_law",
+      "universityId": "u_whu",
+      "collegeName": "法学院",
+      "majorFamily": "law_pub",
+      "feedUrl": "https://fxy.whu.edu.cn/rcpy/yjsjy/zsxx.htm",
+      "keywords": ["夏令营", "预推免", "国际法", "法律硕士", "复试名单", "拟录取公示"]
+    },
+    {
+      "id": "feed_swupl_grad",
+      "universityId": "u_swupl",
+      "collegeName": "研究生院/民商法学院",
+      "majorFamily": "law_pub",
+      "feedUrl": "https://yjsy.swupl.edu.cn/zsgl/sszs/index.htm",
+      "keywords": ["夏令营", "推免", "法律（非法学）", "民商法", "一志愿复试", "拟录取"]
+    },
+    {
+      "id": "feed_ecupl_grad",
+      "universityId": "u_ecupl",
+      "collegeName": "研究生院/法律学院",
+      "majorFamily": "law_pub",
+      "feedUrl": "https://yjsy.ecupl.edu.cn/sszs/list.htm",
+      "keywords": ["夏令营", "预推免", "知识产权", "涉外法治", "复试分数线", "拟录取公示"]
+    },
+    {
+      "id": "feed_pku_chinese",
+      "universityId": "u_pku",
+      "collegeName": "中国语言文学系",
+      "majorFamily": "chinese_hist",
+      "feedUrl": "https://chinese.pku.edu.cn/jyjx/yjsjy/zsxx/index.htm",
+      "keywords": ["夏令营", "推免", "中国古代文学", "汉语言文字学", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_bnu_chinese",
+      "universityId": "u_bnu",
+      "collegeName": "文学院",
+      "majorFamily": "chinese_hist",
+      "feedUrl": "https://wxy.bnu.edu.cn/rcpy/yjsjy/zsxx/index.htm",
+      "keywords": ["夏令营", "预推免", "国际中文教育", "现当代文学", "国优计划", "拟录取"]
+    },
+    {
+      "id": "feed_fudan_hist",
+      "universityId": "u_fudan",
+      "collegeName": "历史学系/哲学学院",
+      "majorFamily": "chinese_hist",
+      "feedUrl": "https://history.fudan.edu.cn/yjszs/list.htm",
+      "keywords": ["夏令营", "预推免", "313历史学基础", "文物与博物馆", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_nju_lit",
+      "universityId": "u_nju",
+      "collegeName": "文学院",
+      "majorFamily": "chinese_hist",
+      "feedUrl": "https://chin.nju.edu.cn/yjszs/list.htm",
+      "keywords": ["开放日", "预推免", "中国语言文学", "戏剧与影视", "复试", "拟录取公示"]
+    },
+    {
+      "id": "feed_sdu_hist",
+      "universityId": "u_sdu",
+      "collegeName": "历史学院/考古学院",
+      "majorFamily": "chinese_hist",
+      "feedUrl": "https://www.history.sdu.edu.cn/rcpy/yjsjy.htm",
+      "keywords": ["夏令营", "预推免", "考古学", "0651文物", "复试名单", "拟录取公示"]
+    },
+    {
+      "id": "feed_snnu_lit",
+      "universityId": "u_snnu",
+      "collegeName": "文学院",
+      "majorFamily": "chinese_hist",
+      "feedUrl": "https://lit.snnu.edu.cn/rcpy/yjsjy.htm",
+      "keywords": ["夏令营", "预推免", "学科教学（语文）", "古典文献", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_bfsu_gsti",
+      "universityId": "u_bfsu",
+      "collegeName": "高级翻译学院/英语学院",
+      "majorFamily": "fl_trans",
+      "feedUrl": "https://graduate.bfsu.edu.cn/sszs.htm",
+      "keywords": ["夏令营", "预推免", "0551翻译", "英语口译", "区域国别", "拟录取公示"]
+    },
+    {
+      "id": "feed_shisu_giit",
+      "universityId": "u_shisu",
+      "collegeName": "高级翻译学院",
+      "majorFamily": "fl_trans",
+      "feedUrl": "https://yz.shisu.edu.cn/sszs/list.htm",
+      "keywords": ["夏令营", "预推免", "MTI翻译硕士", "外国语言文学", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_pku_sfl",
+      "universityId": "u_pku",
+      "collegeName": "外国语学院",
+      "majorFamily": "fl_trans",
+      "feedUrl": "https://sfl.pku.edu.cn/jyjx/yjsjy/zsxx/index.htm",
+      "keywords": ["夏令营", "推免", "英语笔译", "语言学及应用语言学", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_nju_sfs",
+      "universityId": "u_nju",
+      "collegeName": "外国语学院",
+      "majorFamily": "fl_trans",
+      "feedUrl": "https://sfs.nju.edu.cn/yjszs/list.htm",
+      "keywords": ["开放日", "预推免", "英语语言文学", "翻译专硕", "复试", "拟录取公示"]
+    },
+    {
+      "id": "feed_sysu_fls",
+      "universityId": "u_sysu",
+      "collegeName": "外国语学院",
+      "majorFamily": "fl_trans",
+      "feedUrl": "https://fls.sysu.edu.cn/zh-hans/graduate/admissions",
+      "keywords": ["夏令营", "免试研究生", "英语笔译", "日语语言文学", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_xmu_cflc",
+      "universityId": "u_xmu",
+      "collegeName": "外文学院",
+      "majorFamily": "fl_trans",
+      "feedUrl": "https://cflc.xmu.edu.cn/rcpy/yjsjy.htm",
+      "keywords": ["夏令营", "预推免", "英语口译", "英语笔译", "复试名单", "拟录取公示"]
+    },
+    {
+      "id": "feed_cuc_journalism",
+      "universityId": "u_cuc",
+      "collegeName": "电视学院/新闻学院/动画与数字艺术学院",
+      "majorFamily": "media_art",
+      "feedUrl": "https://yz.cuc.edu.cn/sszs/list.htm",
+      "keywords": ["夏令营", "推免", "0552新闻与传播", "数字媒体艺术", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_ruc_jcr",
+      "universityId": "u_ruc",
+      "collegeName": "新闻学院",
+      "majorFamily": "media_art",
+      "feedUrl": "http://jcr.ruc.edu.cn/rcpy/yjs/zsxx/index.htm",
+      "keywords": ["夏令营", "预推免", "新闻传播学", "国际新闻传播", "440", "拟录取公示"]
+    },
+    {
+      "id": "feed_fudan_jour",
+      "universityId": "u_fudan",
+      "collegeName": "新闻学院",
+      "majorFamily": "media_art",
+      "feedUrl": "https://xwxy.fudan.edu.cn/zsxx/list.htm",
+      "keywords": ["夏令营", "预推免", "055200新闻与传播", "传播学", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_thu_ad",
+      "universityId": "u_thu",
+      "collegeName": "美术学院/新闻与传播学院",
+      "majorFamily": "media_art",
+      "feedUrl": "https://www.ad.tsinghua.edu.cn/jyjx/yjsjy.htm",
+      "keywords": ["推免", "预推免", "1357设计", "信息艺术设计", "复试", "拟录取公示"]
+    },
+    {
+      "id": "feed_caa_grad",
+      "universityId": "u_caa",
+      "collegeName": "中国美术学院招生办公室",
+      "majorFamily": "media_art",
+      "feedUrl": "https://zb.caa.edu.cn/sszs/list.htm",
+      "keywords": ["推免", "硕士招生简章", "视觉传达", "美术与书法", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_whu_jour",
+      "universityId": "u_whu",
+      "collegeName": "新闻与传播学院",
+      "majorFamily": "media_art",
+      "feedUrl": "https://media.whu.edu.cn/rcpy/yjsjy/zsxx.htm",
+      "keywords": ["夏令营", "预推免", "数字媒介", "新闻与传播", "复试名单", "拟录取"]
+    },
+    {
+      "id": "feed_bnu_fe",
+      "universityId": "u_bnu",
+      "collegeName": "教育学部/心理学部",
+      "majorFamily": "edu_psych",
+      "feedUrl": "https://fe.bnu.edu.cn/rcpy/zslq/index.htm",
+      "keywords": ["夏令营", "预推免", "311教育学", "347应用心理", "国优计划", "拟录取"]
+    },
+    {
+      "id": "feed_ecnu_ed",
+      "universityId": "u_ecnu",
+      "collegeName": "教育学部/心理与认知科学学院",
+      "majorFamily": "edu_psych",
+      "feedUrl": "https://ed.ecnu.edu.cn/yjszs/list.htm",
+      "keywords": ["夏令营", "预推免", "教育技术学", "应用心理专硕", "国优计划", "拟录取"]
+    },
+    {
+      "id": "feed_pku_psy",
+      "universityId": "u_pku",
+      "collegeName": "心理与认知科学学院",
+      "majorFamily": "edu_psych",
+      "feedUrl": "https://www.psy.pku.edu.cn/jyjx/yjsjy/zsxx/index.htm",
+      "keywords": ["夏令营", "推免", "直博", "0454应用心理", "认知神经", "拟录取公示"]
+    },
+    {
+      "id": "feed_zju_psy",
+      "universityId": "u_zju",
+      "collegeName": "心理与行为科学系/教育学院",
+      "majorFamily": "edu_psych",
+      "feedUrl": "http://www.psych.zju.edu.cn/yjszs/list.htm",
+      "keywords": ["夏令营", "预推免", "用户体验", "工程心理学", "347", "拟录取名单"]
+    },
+    {
+      "id": "feed_ccnu_edu",
+      "universityId": "u_ccnu",
+      "collegeName": "教育学院/人工智能教育学部",
+      "majorFamily": "edu_psych",
+      "feedUrl": "https://edu.ccnu.edu.cn/rcpy/yjsjy.htm",
+      "keywords": ["夏令营", "预推免", "333教育综合", "现代教育技术", "复试", "拟录取"]
+    },
+    {
+      "id": "feed_snnu_psy",
+      "universityId": "u_snnu",
+      "collegeName": "心理学院/教育学部",
+      "majorFamily": "edu_psych",
+      "feedUrl": "https://psy.snnu.edu.cn/rcpy/yjsjy.htm",
+      "keywords": ["夏令营", "预推免", "312心理学专业基础", "应用心理", "复试", "拟录取"]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import { createFirecrawlLocalEngine } from './_firecrawl-local-serve.mjs';
 
-const OFFICIAL_DOMAIN_RE = /(?:^|\.)(?:[a-z0-9-]+\.(?:edu|edu\.cn|edu\.hk|edu\.sg|ac\.uk|ac\.jp|edu\.au|ac\.kr|gov\.cn|org\.cn)|hku\.hk|ust\.hk|ethz\.ch|epfl\.ch|tum\.de|rwth-aachen\.de|kit\.edu|tudelft\.nl|uva\.nl|wur\.nl|kuleuven\.be|kth\.se|dtu\.dk|aalto\.fi|utoronto\.ca|ubc\.ca|uwaterloo\.ca|mcgill\.ca|polimi\.it)$/i;
+const OFFICIAL_DOMAIN_RE = /(?:^|\.)(?:[a-z0-9-]+\.(?:edu|edu\.cn|ac\.cn|edu\.hk|edu\.sg|ac\.uk|ac\.jp|edu\.au|ac\.kr|gov\.cn|org\.cn)|chsi\.com\.cn|cas\.cn|ucas\.ac\.cn|cass\.cn|hku\.hk|ust\.hk|ethz\.ch|epfl\.ch|tum\.de|rwth-aachen\.de|kit\.edu|tudelft\.nl|uva\.nl|wur\.nl|kuleuven\.be|kth\.se|dtu\.dk|aalto\.fi|utoronto\.ca|ubc\.ca|uwaterloo\.ca|mcgill\.ca|polimi\.it)$/i;
 const OFFICIAL_CAREER_HOST_RE = /(?:join\.qq\.com|jobs\.bytedance\.com|talent\.alibaba\.com|career\.huawei\.com|zhaopin\.meituan\.com|campus\.jd\.com|campus\.163\.com|campus\.kuaishou\.cn|mokahr\.com|zhiye\.com|hotjob\.cn|jobs\.feishu\.cn|smartrecruiters\.com|greenhouse\.io|ncss\.cn|iguopin\.com|chsi\.com\.cn|sgcc\.com\.cn)$/i;
 
 export function classifyDomainTrustTier(rawUrl) {
@@ -28,9 +28,21 @@ export function rewriteSearchQuery(rawQuery, scope = 'general') {
     }
     return q;
   }
-  if (scope === 'abroad') {
+  if (scope === 'abroad' || scope === 'abroad_official') {
     if (!/(?:admission|requirements?|programme|program|master|msc|llm|mphil|phd|申请|招生|硕士)/i.test(q)) {
       return `${q} Master official admission requirements`;
+    }
+    return q;
+  }
+  if (scope === 'baoyan') {
+    if (!/(?:推免|保研|夏令营|预推免|直博|国优计划|工程硕博)/i.test(q)) {
+      return `${q} 接收推免生 预推免 夏令营 通知 edu.cn`;
+    }
+    return q;
+  }
+  if (scope === 'kaoyan') {
+    if (!/(?:考研|统考|招生目录|专业目录|复试|拟录取|报录比|调剂)/i.test(q)) {
+      return `${q} 硕士研究生 招生专业目录 复试拟录取公示 edu.cn`;
     }
     return q;
   }
@@ -111,8 +123,8 @@ export async function runUnifiedWebSearch({
     };
   });
 
-  // Sort A_OFFICIAL first for abroad & jobs scopes
-  if (scope === 'abroad' || scope === 'jobs') {
+  // Sort A_OFFICIAL first for abroad, jobs, and postgrad scopes
+  if (['abroad', 'abroad_official', 'jobs', 'baoyan', 'kaoyan'].includes(scope)) {
     decorated.sort((a, b) => Number(b.trustTier === 'A_OFFICIAL') - Number(a.trustTier === 'A_OFFICIAL'));
   }
 

@@ -49,12 +49,19 @@ jobs:
           node _crawl-abroad.mjs --manifest "$manifest"
           node _export-abroad.mjs
 
+      - name: Refresh domestic postgrad (保研/考研) catalog snapshot
+        run: |
+          node _crawl-postgrad.mjs --seed-only
+          node _export-postgrad.mjs
+
       - name: Refresh inline experience snapshot and verify all SDD quality gates
         run: |
           node _enrich-catalog.mjs --experiences-only
           node _build-inline.mjs
           pnpm check:experience
           pnpm check:abroad
+          node _postgrad-contract-test.mjs
+          node _postgrad-distiller-test.mjs
           node _smoke.mjs
           node _employment-contract-test.mjs
           node _employment-eval.mjs --self-test
@@ -63,6 +70,7 @@ jobs:
       - name: Install Chromium and run full headless E2E gate
         run: |
           pnpm exec playwright install --with-deps chromium
+          pnpm exec node _postgrad-e2e.mjs
           pnpm exec node _employment-e2e.mjs
 
       - name: Commit updated weekly snapshot if changed

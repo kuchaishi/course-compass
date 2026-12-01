@@ -1,0 +1,428 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "postgrad.schema.json",
+  "$defs": {
+    "NonEmpty": {
+      "type": "string",
+      "pattern": "\\S",
+      "maxLength": 2000
+    },
+    "HttpUrl": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://"
+    },
+    "DayOrInstant": {
+      "anyOf": [
+        { "type": "string", "format": "date" },
+        { "type": "string", "format": "date-time" }
+      ]
+    },
+    "OptionalDate": {
+      "anyOf": [
+        { "type": "string", "format": "date" },
+        { "type": "null" }
+      ]
+    },
+    "MajorFamily": {
+      "enum": [
+        "cs",
+        "ee_auto",
+        "mech_aero",
+        "math_phys",
+        "mat_chem",
+        "civil_geo",
+        "env_energy",
+        "bio_agri",
+        "med_pharm",
+        "econ_fin",
+        "mgmt_acct",
+        "law_pub",
+        "chinese_hist",
+        "fl_trans",
+        "media_art",
+        "edu_psych"
+      ]
+    },
+    "SchoolTier": {
+      "enum": [
+        "c9",
+        "985",
+        "211",
+        "double_first_class",
+        "research_inst",
+        "provincial_key",
+        "regular_undergrad"
+      ]
+    },
+    "CaseTier": {
+      "enum": [
+        "c9",
+        "985",
+        "211",
+        "double_first_class",
+        "provincial_key",
+        "regular_undergrad",
+        "unknown"
+      ]
+    },
+    "PgUniversity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "nameZh",
+        "shortName",
+        "province",
+        "city",
+        "tier",
+        "hasTuimianQual",
+        "estTuimianRateLow",
+        "estTuimianRateHigh",
+        "hasGuoyouPlan",
+        "hasEngSpecialPlan",
+        "nationalLineZone",
+        "gradingStyleHint",
+        "officialGsDomain"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/NonEmpty" },
+        "nameZh": { "$ref": "#/$defs/NonEmpty" },
+        "shortName": { "$ref": "#/$defs/NonEmpty" },
+        "province": { "$ref": "#/$defs/NonEmpty" },
+        "city": { "$ref": "#/$defs/NonEmpty" },
+        "tier": { "$ref": "#/$defs/SchoolTier" },
+        "hasTuimianQual": { "type": "boolean" },
+        "estTuimianRateLow": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "estTuimianRateHigh": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "hasGuoyouPlan": { "type": "boolean" },
+        "hasEngSpecialPlan": { "type": "boolean" },
+        "nationalLineZone": { "enum": ["zone_a", "zone_b"] },
+        "gradingStyleHint": { "enum": ["strict_dry", "moderate", "generous_wet"] },
+        "officialGsDomain": {
+          "type": "string",
+          "pattern": "^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,}$"
+        }
+      }
+    },
+    "PgProgram": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "schemaVersion",
+        "universityId",
+        "collegeName",
+        "majorCode",
+        "majorName",
+        "degreeType",
+        "majorFamily",
+        "crossMajorAllowed",
+        "durationYears",
+        "tuitionRmbPerYear",
+        "dormPolicy",
+        "estRentRmbPerYear",
+        "stipendRmbPerYear",
+        "officialCollegeUrl",
+        "verifiedAt"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/NonEmpty" },
+        "schemaVersion": { "const": "1.0" },
+        "universityId": { "$ref": "#/$defs/NonEmpty" },
+        "collegeName": { "$ref": "#/$defs/NonEmpty" },
+        "majorCode": { "type": "string", "pattern": "^[0-9A-Z]{4,8}$" },
+        "majorName": { "$ref": "#/$defs/NonEmpty" },
+        "degreeType": {
+          "enum": ["academic_master", "prof_master", "direct_phd", "guoyou_master", "eng_special"]
+        },
+        "majorFamily": { "$ref": "#/$defs/MajorFamily" },
+        "crossMajorAllowed": {
+          "enum": ["any_major", "same_discipline_group", "strict_related_only", "illegal_for_law_grad", "clinical_five_year_only"]
+        },
+        "durationYears": { "type": "number", "minimum": 2, "maximum": 6 },
+        "tuitionRmbPerYear": { "type": "integer", "minimum": 0, "maximum": 300000 },
+        "dormPolicy": {
+          "enum": ["guaranteed", "campus_lottery", "none_self_rent", "subsidy_provided", "unknown"]
+        },
+        "estRentRmbPerYear": { "type": "integer", "minimum": 0, "maximum": 120000 },
+        "stipendRmbPerYear": { "type": "integer", "minimum": 0, "maximum": 120000 },
+        "officialCollegeUrl": { "$ref": "#/$defs/HttpUrl" },
+        "verifiedAt": { "$ref": "#/$defs/DayOrInstant" }
+      }
+    },
+    "PgBaoyanBatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "programId",
+        "intakeYear",
+        "stage",
+        "seasonMode",
+        "youyingValidity",
+        "tierRankBar",
+        "minCet6Score",
+        "codingTestPolicy",
+        "assessmentFormat",
+        "openDate",
+        "deadlineDate",
+        "campStartDate",
+        "campEndDate",
+        "officialNoticeUrl",
+        "policyQuote",
+        "corroborationCount",
+        "verifiedAt"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/NonEmpty" },
+        "programId": { "$ref": "#/$defs/NonEmpty" },
+        "intakeYear": { "type": "integer", "minimum": 2025, "maximum": 2032 },
+        "stage": { "enum": ["summer_camp", "pre_tuimian", "sept_tuimian", "special_plan"] },
+        "seasonMode": {
+          "enum": ["active_selection", "cancelled_shifted_to_pre", "lecture_no_offer", "jiutui_friendly"]
+        },
+        "youyingValidity": {
+          "enum": ["iron_offer", "ranked_waitlist", "bonus_or_pass_screen", "lecture_only", "unknown"]
+        },
+        "tierRankBar": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["blockedTiers"],
+          "properties": {
+            "c9": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+            "985": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+            "211": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+            "double_first_class": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+            "provincial_key": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+            "regular_undergrad": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+            "blockedTiers": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "minCet6Score": { "type": ["integer", "null"], "minimum": 350, "maximum": 710 },
+        "codingTestPolicy": {
+          "enum": ["none", "hard_gate_acm", "ccf_csp_replaceable", "light_coding"]
+        },
+        "assessmentFormat": { "type": "array", "items": { "$ref": "#/$defs/NonEmpty" } },
+        "openDate": { "$ref": "#/$defs/OptionalDate" },
+        "deadlineDate": { "$ref": "#/$defs/OptionalDate" },
+        "campStartDate": { "$ref": "#/$defs/OptionalDate" },
+        "campEndDate": { "$ref": "#/$defs/OptionalDate" },
+        "officialNoticeUrl": { "$ref": "#/$defs/HttpUrl" },
+        "policyQuote": { "$ref": "#/$defs/NonEmpty" },
+        "corroborationCount": { "type": "integer", "minimum": 1 },
+        "verifiedAt": { "$ref": "#/$defs/DayOrInstant" }
+      }
+    },
+    "PgKaoyanAdmission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "programId",
+        "examYear",
+        "subjPoliticsCode",
+        "subjLangCode",
+        "subjMathOrPro1Code",
+        "subjPro2Code",
+        "subjPro2Name",
+        "isNationalUnifiedPro",
+        "subjectChangedRecent",
+        "subjectChangeNote",
+        "prereqCourseTags",
+        "catalogTotalQuota",
+        "actualTuimianAdmitted",
+        "netUnifiedQuota",
+        "nationalScoreLine",
+        "collegeRetestLine",
+        "admittedScoreMin",
+        "admittedScoreMedian",
+        "admittedScoreP75",
+        "admittedScoreMax",
+        "retestCandidateCount",
+        "firstChoiceAdmittedCnt",
+        "retestRatio",
+        "initVsRetestWeight",
+        "firstChoiceProtection",
+        "acceptsTransferUsual",
+        "transferLockHours",
+        "escapePodProgramIds",
+        "officialSourceUrl",
+        "sourceQuote",
+        "verifiedAt"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/NonEmpty" },
+        "programId": { "$ref": "#/$defs/NonEmpty" },
+        "examYear": { "type": "integer", "minimum": 2024, "maximum": 2032 },
+        "subjPoliticsCode": { "$ref": "#/$defs/NonEmpty" },
+        "subjLangCode": { "$ref": "#/$defs/NonEmpty" },
+        "subjMathOrPro1Code": { "$ref": "#/$defs/NonEmpty" },
+        "subjPro2Code": { "$ref": "#/$defs/NonEmpty" },
+        "subjPro2Name": { "$ref": "#/$defs/NonEmpty" },
+        "isNationalUnifiedPro": { "type": "boolean" },
+        "subjectChangedRecent": { "type": "boolean" },
+        "subjectChangeNote": { "type": ["string", "null"] },
+        "prereqCourseTags": { "type": "array", "items": { "$ref": "#/$defs/NonEmpty" } },
+        "catalogTotalQuota": { "type": "integer", "minimum": 0, "maximum": 2000 },
+        "actualTuimianAdmitted": { "type": ["integer", "null"], "minimum": 0, "maximum": 2000 },
+        "netUnifiedQuota": { "type": "integer", "minimum": 0, "maximum": 2000 },
+        "nationalScoreLine": { "type": ["integer", "null"], "minimum": 100, "maximum": 500 },
+        "collegeRetestLine": { "type": ["integer", "null"], "minimum": 100, "maximum": 500 },
+        "admittedScoreMin": { "type": ["integer", "null"], "minimum": 100, "maximum": 500 },
+        "admittedScoreMedian": { "type": ["integer", "null"], "minimum": 100, "maximum": 500 },
+        "admittedScoreP75": { "type": ["integer", "null"], "minimum": 100, "maximum": 500 },
+        "admittedScoreMax": { "type": ["integer", "null"], "minimum": 100, "maximum": 500 },
+        "retestCandidateCount": { "type": ["integer", "null"], "minimum": 0, "maximum": 5000 },
+        "firstChoiceAdmittedCnt": { "type": ["integer", "null"], "minimum": 0, "maximum": 5000 },
+        "retestRatio": { "type": ["number", "null"], "minimum": 1, "maximum": 10 },
+        "initVsRetestWeight": { "$ref": "#/$defs/NonEmpty" },
+        "firstChoiceProtection": {
+          "enum": ["strong", "normal", "weak_prefers_transfer", "unknown"]
+        },
+        "acceptsTransferUsual": { "type": "boolean" },
+        "transferLockHours": { "type": ["integer", "null"], "minimum": 1, "maximum": 36 },
+        "escapePodProgramIds": { "type": "array", "items": { "$ref": "#/$defs/NonEmpty" } },
+        "officialSourceUrl": { "$ref": "#/$defs/HttpUrl" },
+        "sourceQuote": { "$ref": "#/$defs/NonEmpty" },
+        "verifiedAt": { "$ref": "#/$defs/DayOrInstant" }
+      }
+    },
+    "PgCase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "programId",
+        "track",
+        "cycleYear",
+        "outcome",
+        "undergradTier",
+        "undergradTag",
+        "undergradMajor",
+        "majorFamily",
+        "rankPercent",
+        "cet6Score",
+        "kaoyanInitScore",
+        "kaoyanSubScores",
+        "waitlistNote",
+        "highlights",
+        "keyTakeaway",
+        "sourceChannel",
+        "sourceUrl",
+        "simhash64",
+        "verifiedAt"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/NonEmpty" },
+        "applicantGroupId": { "type": ["string", "null"] },
+        "programId": { "$ref": "#/$defs/NonEmpty" },
+        "track": { "enum": ["baoyan", "kaoyan"] },
+        "cycleYear": { "type": "integer", "minimum": 2023, "maximum": 2032 },
+        "outcome": {
+          "enum": [
+            "baoyan_iron_offer",
+            "baoyan_waitlist_admitted",
+            "baoyan_camp_rejected_at_retest",
+            "baoyan_bar_rejected",
+            "baoyan_youying_pigeoned",
+            "kaoyan_first_admitted",
+            "kaoyan_retest_eliminated",
+            "kaoyan_transfer_admitted"
+          ]
+        },
+        "undergradTier": { "$ref": "#/$defs/CaseTier" },
+        "undergradTag": { "$ref": "#/$defs/NonEmpty" },
+        "undergradMajor": { "$ref": "#/$defs/NonEmpty" },
+        "majorFamily": { "$ref": "#/$defs/MajorFamily" },
+        "rankPercent": { "type": ["number", "null"], "exclusiveMinimum": 0, "maximum": 100 },
+        "cet6Score": { "type": ["integer", "null"], "minimum": 300, "maximum": 710 },
+        "kaoyanInitScore": { "type": ["integer", "null"], "minimum": 100, "maximum": 500 },
+        "kaoyanSubScores": { "type": ["string", "null"] },
+        "waitlistNote": { "type": ["string", "null"] },
+        "highlights": { "type": "array", "items": { "$ref": "#/$defs/NonEmpty" } },
+        "keyTakeaway": { "$ref": "#/$defs/NonEmpty" },
+        "sourceChannel": {
+          "enum": ["github_open", "feiyue_manual", "nowcoder", "bilibili_edu", "zhihu_snippet", "xhs_snippet"]
+        },
+        "sourceUrl": { "$ref": "#/$defs/HttpUrl" },
+        "simhash64": { "type": "string", "pattern": "^[a-f0-9]{16}$" },
+        "verifiedAt": { "$ref": "#/$defs/DayOrInstant" }
+      }
+    },
+    "PgLabSignal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "programId",
+        "groupOrDirection",
+        "recent3yWorksCnt",
+        "activityLevel",
+        "researchTopics",
+        "matchedSkillIds",
+        "industryJointNote",
+        "officialFacultyUrl",
+        "verifiedAt"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/NonEmpty" },
+        "programId": { "$ref": "#/$defs/NonEmpty" },
+        "groupOrDirection": { "$ref": "#/$defs/NonEmpty" },
+        "recent3yWorksCnt": { "type": "integer", "minimum": 0 },
+        "activityLevel": { "enum": ["high_active", "steady", "low_recent"] },
+        "researchTopics": { "type": "array", "items": { "$ref": "#/$defs/NonEmpty" } },
+        "matchedSkillIds": { "type": "array", "items": { "$ref": "#/$defs/NonEmpty" } },
+        "industryJointNote": { "type": ["string", "null"] },
+        "officialFacultyUrl": { "$ref": "#/$defs/HttpUrl" },
+        "verifiedAt": { "$ref": "#/$defs/DayOrInstant" }
+      }
+    },
+    "PgSpecialTrack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "nameZh",
+        "typicalRankRelax",
+        "eligibleFamilies",
+        "applicationWindow",
+        "commitmentAndPros",
+        "officialPolicyUrl"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/NonEmpty" },
+        "nameZh": { "$ref": "#/$defs/NonEmpty" },
+        "typicalRankRelax": { "$ref": "#/$defs/NonEmpty" },
+        "eligibleFamilies": { "type": "array", "items": { "$ref": "#/$defs/MajorFamily" } },
+        "applicationWindow": { "$ref": "#/$defs/NonEmpty" },
+        "commitmentAndPros": { "$ref": "#/$defs/NonEmpty" },
+        "officialPolicyUrl": { "$ref": "#/$defs/HttpUrl" }
+      }
+    },
+    "PostgradSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "universities",
+        "programs",
+        "baoyanBatches",
+        "kaoyanAdmissions",
+        "cases",
+        "labSignals",
+        "specialTracks"
+      ],
+      "properties": {
+        "schemaVersion": { "const": "1.0" },
+        "universities": { "type": "array", "items": { "$ref": "#/$defs/PgUniversity" } },
+        "programs": { "type": "array", "items": { "$ref": "#/$defs/PgProgram" } },
+        "baoyanBatches": { "type": "array", "items": { "$ref": "#/$defs/PgBaoyanBatch" } },
+        "kaoyanAdmissions": { "type": "array", "items": { "$ref": "#/$defs/PgKaoyanAdmission" } },
+        "cases": { "type": "array", "items": { "$ref": "#/$defs/PgCase" } },
+        "labSignals": { "type": "array", "items": { "$ref": "#/$defs/PgLabSignal" } },
+        "specialTracks": { "type": "array", "items": { "$ref": "#/$defs/PgSpecialTrack" } }
+      }
+    }
+  }
+}

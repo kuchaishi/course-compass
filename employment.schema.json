@@ -108,6 +108,9 @@
             "cases": { "type": "array", "items": { "$ref": "study-abroad.schema.json#/$defs/AdmissionCase" } }
           }
         },
+        "postgrad": {
+          "$ref": "postgrad.schema.json#/$defs/PostgradSnapshot"
+        },
         "experienceIntel": {
           "type": "object",
           "required": ["schemaVersion", "updatedAt", "items"],
