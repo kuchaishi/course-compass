@@ -4235,7 +4235,2434 @@
     return { quality, family, extractedSkills: extractedSkills.slice(0, 8), derivedSkills };
   }
 
+  /* ============================================================================
+   * 国内升学（保研 & 考研）四大同构确定性引擎簇 (Postgrad Isomorphic Engines v1.0)
+   * - tuimian-gate-1.0 : 本校推免遴选权首检（含2025新增67所备案校）+ 综测滑块推演 + 五大单列专项雷达
+   * - baoyan-match-1.0 : 夏令营/预推免/九推八维精算 + 优营含金量验真（非铁优营禁入保底档）+ 撞期防踏空审计
+   * - kaoyan-match-1.0 & escape-pod-1.0 : 统考剩余真名额剪刀差 + 六维排雷 + 四科拆解 + 同考纲平替逃生舱
+   * - dual-hedge-1.0 & postgrad-case-sim-1.0 : 保研边缘人双线同源沙盘 + 双样本案例相似度引擎
+   * ============================================================================ */
+  const TUIMIAN_GATE_VERSION = 'tuimian-gate-1.0';
+  const BAOYAN_MATCH_VERSION = 'baoyan-match-1.0';
+  const KAOYAN_MATCH_VERSION = 'kaoyan-match-1.0';
+  const ESCAPE_POD_VERSION = 'escape-pod-1.0';
+  const DUAL_HEDGE_VERSION = 'dual-hedge-1.0';
+  const POSTGRAD_CASE_SIM_VERSION = 'postgrad-case-sim-1.0';
+
+  const NEWLY_APPROVED_2025_TUIMIAN_SET = new Set([
+    '北京电子科技学院', '北京物资学院', '北京联合大学', '北京第二外国语学院',
+    '天津职业技术师范大学', '天津美术学院',
+    '河北地质大学', '河北科技大学', '河北北方学院', '华北理工大学',
+    '内蒙古医科大学', '内蒙古民族大学',
+    '辽宁石油化工大学', '沈阳体育学院', '沈阳音乐学院', '大连大学',
+    '北华大学', '长春师范大学', '齐齐哈尔大学', '哈尔滨体育学院',
+    '上海电力大学', '上海应用技术大学', '上海工程技术大学', '海军军医大学',
+    '常州大学', '南京财经大学', '苏州科技大学',
+    '浙江农林大学', '浙江财经大学', '西湖大学', '宁波诺丁汉大学',
+    '皖南医学院', '安徽建筑大学', '闽南师范大学',
+    '东华理工大学', '景德镇陶瓷大学',
+    '齐鲁工业大学', '青岛农业大学', '山东第一医科大学',
+    '郑州轻工业大学', '河南医药大学',
+    '武汉纺织大学', '武汉轻工大学', '江汉大学', '湖南工商大学',
+    '广东药科大学', '广州美术学院', '广东财经大学', '佛山大学', '香港中文大学（深圳）', '香港中文大学(深圳)',
+    '桂林医科大学', '广西民族大学', '海南医科大学',
+    '四川美术学院', '陆军军医大学',
+    '成都信息工程大学', '四川音乐学院', '成都大学',
+    '贵州民族大学', '云南中医药大学', '西藏农牧大学',
+    '陕西中医药大学', '西安邮电大学', '空军军医大学',
+    '兰州财经大学', '北方民族大学', '塔里木大学', '喀什大学',
+  ]);
+
+  const TRADITIONAL_TUIMIAN_COLLEGES_RE = /(?:外交学院|国际关系学院|北京协和医学院|中央音乐学院|中国音乐学院|中央美术学院|中央戏剧学院|北京电影学院|北京舞蹈学院|上海音乐学院|上海戏剧学院|上海海关学院|上海体育大学|北京体育大学|中国美术学院|鲁迅美术学院|湖北美术学院|西安美术学院|星海音乐学院|武汉音乐学院|西安音乐学院|哈尔滨音乐学院|浙江音乐学院|中国戏曲学院|北京印刷学院|北京建筑大学|北京信息科技大学|北方工业大学|首都经济贸易大学|首都医科大学|首都师范大学|天津医科大学|天津中医药大学|天津师范大学|天津财经大学|天津科技大学|天津工业大学|天津理工大学|天津外国语大学|天津商业大学|石家庄铁道大学|燕山大学|河北大学|河北工业大学|河北师范大学|河北农业大学|河北医科大学|河北经贸大学|山西大学|太原理工大学|山西医科大学|山西师范大学|山西财经大学|中北大学|东北财经大学|中国医科大学|大连医科大学|沈阳药科大学|大连海事大学|辽宁大学|沈阳农业大学|沈阳建筑大学|沈阳工业大学|沈阳航空航天大学|大连交通大学|大连外国语大学|东北电力大学|长春理工大学|吉林农业大学|吉林师范大学|长春中医药大学|哈尔滨医科大学|东北林业大学|东北农业大学|黑龙江大学|哈尔滨理工大学|哈尔滨师范大学|东北石油大学|黑龙江中医药大学|上海理工大学|上海海事大学|上海海洋大学|上海中医药大学|上海师范大学|上海对外经贸大学|华东政法大学|上海政法学院|南京医科大学|南京中医药大学|南京邮电大学|南京信息工程大学|南京林业大学|南京工业大学|南京审计大学|江苏大学|扬州大学|南通大学|江苏师范大学|徐州医科大学|浙江工业大学|浙江师范大学|浙江理工大学|杭州电子科技大学|温州医科大学|浙江中医药大学|浙江工商大学|中国计量大学|杭州师范大学|宁波大学|安徽大学|安徽医科大学|安徽师范大学|安徽农业大学|安徽工业大学|安徽理工大学|安徽财经大学|福州大学|福建师范大学|福建农林大学|福建医科大学|福建中医药大学|华侨大学|集美大学|南昌大学|江西师范大学|江西农业大学|江西财经大学|华东交通大学|江西理工大学|山东师范大学|山东农业大学|山东科技大学|青岛大学|青岛科技大学|青岛理工大学|济南大学|山东财经大学|山东中医药大学|曲阜师范大学|烟台大学|聊城大学|郑州大学|河南大学|河南农业大学|河南师范大学|河南理工大学|河南科技大学|河南工业大学|华北水利水电大学|河南中医药大学|新乡医学院|湖北大学|武汉科技大学|三峡大学|长江大学|湖北工业大学|武汉工程大学|湖北中医药大学|中南民族大学|湘潭大学|长沙理工大学|湖南农业大学|中南林业科技大学|湖南师范大学|湖南中医药大学|南华大学|湖南科技大学|吉首大学|华南师范大学|华南农业大学|南方医科大学|广州医科大学|广东工业大学|广东外语外贸大学|广州大学|深圳大学|汕头大学|广州中医药大学|南方科技大学|上海科技大学|中国科学院大学|中国社会科学院大学|广西师范大学|广西医科大学|桂林电子科技大学|桂林理工大学|西南政法大学|重庆医科大学|重庆邮电大学|重庆交通大学|重庆师范大学|重庆工商大学|四川农业大学|成都理工大学|西南石油大学|成都中医药大学|四川师范大学|西南科技大学|西南民族大学|贵州师范大学|贵州医科大学|遵义医科大学|昆明理工大学|云南师范大学|云南农业大学|云南民族大学|昆明医科大学|西北大学|西安理工大学|西安建筑科技大学|陕西科技大学|西安科技大学|西安工业大学|西安外国语大学|西北政法大学|西安石油大学|延安大学|西北师范大学|兰州交通大学|兰州理工大学|甘肃农业大学|青海大学|青海师范大学|青海民族大学|宁夏医科大学|石河子大学|新疆医科大学|新疆农业大学|新疆师范大学|国防科技大学)/;
+
+  const NON_TUIMIAN_HINT_RE = /(?:独立学院|职业技术大学|职业大学|职业学院|专科|专修|分校|仁爱学院|津桥学院|城市学院|漓江学院|天华学院|贤达学院|南国商学院|毅伟|东莞理工|嘉兴大学|南京工程学院|盐城工学院|淮阴工学院|常熟理工|金陵科技|宁波工程学院|浙大城市学院|浙大宁波理工|温州理工|湖州师范|绍兴文理|台州学院|丽水学院|衢州学院|皖西学院|宿州学院|滁州学院|蚌埠学院|池州学院|铜陵学院|黄山学院|莆田学院|龙岩学院|三明学院|武夷学院|宁德师范|厦门理工|福建江夏|山东交通学院|德州学院|滨州学院|临沂大学|泰山学院|济宁学院|菏泽学院|枣庄学院|潍坊学院|黄淮学院|洛阳理工|南阳理工|安阳工学院|新乡学院|许昌学院|商丘师范|周口师范|信阳学院|湖北文理|黄冈师范|湖北理工|湖北科技学院|荆楚理工|武汉商学院|长沙学院|湖南工学|邵阳学院|怀化学院|永州|湘南学院|衡阳师范|肇庆学院|惠州学院|韶关学院|嘉应学院|茂名|广东石油化工|五邑大学|仲恺农业|广东金融学院|广东技术师范|桂林航天|百色学院|河池学院|玉林师范|重庆文理|重庆三峡|重庆科技|长江师范|宜宾学院|泸州|内江师范|乐山师范|绵阳师范|攀枝花学院|西昌学院|宝鸡文理|渭南师范|榆林学院|咸阳师范|商洛学院|安康学院|西安财经大学|西安文理)/;
+
+  function normalizeSchoolText(raw) {
+    return String(raw || '').trim().replace(/\s+/g, '').replace(/\(/g, '（').replace(/\)/g, '）');
+  }
+
+  function resolveDomesticUniversity(schoolName, universities = D.postgrad?.universities || []) {
+    const clean = normalizeSchoolText(schoolName);
+    if (!clean || /演示|未命名|待填|示例/.test(clean)) {
+      return {
+        matched: false,
+        id: null,
+        nameZh: clean,
+        tier: 'unknown',
+        hasTuimianQual: null,
+        isNewlyApproved2025: false,
+        estTuimianRateLow: null,
+        estTuimianRateHigh: null,
+        hasGuoyouPlan: false,
+        hasEngSpecialPlan: false,
+        nationalLineZone: 'zone_a',
+        gradingStyleHint: 'moderate',
+      };
+    }
+
+    // 1. Exact or alias match against catalog universities
+    if (Array.isArray(universities) && universities.length) {
+      const exact = universities.find(u =>
+        normalizeSchoolText(u.nameZh) === clean ||
+        normalizeSchoolText(u.shortName) === clean ||
+        (clean.length >= 4 && normalizeSchoolText(u.nameZh).startsWith(clean))
+      );
+      if (exact) {
+        return {
+          matched: true,
+          ...exact,
+          isNewlyApproved2025: NEWLY_APPROVED_2025_TUIMIAN_SET.has(normalizeSchoolText(exact.nameZh)),
+        };
+      }
+    }
+
+    // 2. Independent colleges (e.g. 某某大学某某学院, excluding regular secondary college suffixes)
+    if (/.+大学.+学院$/.test(clean) && !/中国科学院大学|中国社会科学院大学/.test(clean)) {
+      return {
+        matched: true,
+        id: null,
+        nameZh: clean,
+        tier: 'regular_undergrad',
+        hasTuimianQual: false,
+        isNewlyApproved2025: false,
+        estTuimianRateLow: 0,
+        estTuimianRateHigh: 0,
+        hasGuoyouPlan: false,
+        hasEngSpecialPlan: false,
+        nationalLineZone: 'zone_a',
+        gradingStyleHint: 'moderate',
+      };
+    }
+
+    // 3. Newly approved 2025 67 universities
+    for (const name of NEWLY_APPROVED_2025_TUIMIAN_SET) {
+      if (clean === name || (clean.length >= 4 && name.includes(clean))) {
+        return {
+          matched: true,
+          id: null,
+          nameZh: name,
+          tier: 'provincial_key',
+          hasTuimianQual: true,
+          isNewlyApproved2025: true,
+          estTuimianRateLow: 0.015,
+          estTuimianRateHigh: 0.038,
+          hasGuoyouPlan: false,
+          hasEngSpecialPlan: false,
+          nationalLineZone: /内蒙古|广西|海南|贵州|云南|西藏|甘肃|宁夏|新疆|塔里木|喀什/.test(name) ? 'zone_b' : 'zone_a',
+          gradingStyleHint: 'moderate',
+        };
+      }
+    }
+
+    // 4. Explicit non-tuimian regular colleges
+    if (NON_TUIMIAN_HINT_RE.test(clean)) {
+      return {
+        matched: true,
+        id: null,
+        nameZh: clean,
+        tier: 'regular_undergrad',
+        hasTuimianQual: false,
+        isNewlyApproved2025: false,
+        estTuimianRateLow: 0,
+        estTuimianRateHigh: 0,
+        hasGuoyouPlan: false,
+        hasEngSpecialPlan: false,
+        nationalLineZone: 'zone_a',
+        gradingStyleHint: 'moderate',
+      };
+    }
+
+    // 5. Tier heuristics aligned with inferSchoolTierFromName
+    const abroadTier = inferSchoolTierFromName(clean);
+    if (abroadTier === 'qingbei') {
+      return { matched: true, id: null, nameZh: clean, tier: 'c9', hasTuimianQual: true, isNewlyApproved2025: false, estTuimianRateLow: 0.48, estTuimianRateHigh: 0.60, hasGuoyouPlan: true, hasEngSpecialPlan: true, nationalLineZone: 'zone_a', gradingStyleHint: 'strict_dry' };
+    }
+    if (/复旦|上海交通|浙江大学|中国科学技术|南京大学|哈尔滨工业|西安交通/.test(clean)) {
+      return { matched: true, id: null, nameZh: clean, tier: 'c9', hasTuimianQual: true, isNewlyApproved2025: false, estTuimianRateLow: 0.31, estTuimianRateHigh: 0.43, hasGuoyouPlan: true, hasEngSpecialPlan: true, nationalLineZone: 'zone_a', gradingStyleHint: 'strict_dry' };
+    }
+    if (abroadTier === '985') {
+      return { matched: true, id: null, nameZh: clean, tier: '985', hasTuimianQual: true, isNewlyApproved2025: false, estTuimianRateLow: 0.21, estTuimianRateHigh: 0.32, hasGuoyouPlan: true, hasEngSpecialPlan: true, nationalLineZone: /兰州/.test(clean) ? 'zone_b' : 'zone_a', gradingStyleHint: 'strict_dry' };
+    }
+    if (abroadTier === '211' || abroadTier === 'double_first_class') {
+      return { matched: true, id: null, nameZh: clean, tier: abroadTier === '211' ? '211' : 'double_first_class', hasTuimianQual: true, isNewlyApproved2025: false, estTuimianRateLow: 0.12, estTuimianRateHigh: 0.21, hasGuoyouPlan: false, hasEngSpecialPlan: false, nationalLineZone: /云南|广西|贵州|海南|宁夏|新疆|青海|西藏|内蒙古|石河子|延边/.test(clean) ? 'zone_b' : 'zone_a', gradingStyleHint: 'moderate' };
+    }
+    if (TRADITIONAL_TUIMIAN_COLLEGES_RE.test(clean)) {
+      return { matched: true, id: null, nameZh: clean, tier: 'provincial_key', hasTuimianQual: true, isNewlyApproved2025: false, estTuimianRateLow: 0.04, estTuimianRateHigh: 0.09, hasGuoyouPlan: false, hasEngSpecialPlan: false, nationalLineZone: 'zone_a', gradingStyleHint: 'moderate' };
+    }
+    if (/学院$/.test(clean)) {
+      return { matched: false, id: null, nameZh: clean, tier: 'regular_undergrad', hasTuimianQual: false, isNewlyApproved2025: false, estTuimianRateLow: 0, estTuimianRateHigh: 0, hasGuoyouPlan: false, hasEngSpecialPlan: false, nationalLineZone: 'zone_a', gradingStyleHint: 'moderate' };
+    }
+    return { matched: false, id: null, nameZh: clean, tier: 'provincial_key', hasTuimianQual: null, isNewlyApproved2025: false, estTuimianRateLow: 0.04, estTuimianRateHigh: 0.08, hasGuoyouPlan: false, hasEngSpecialPlan: false, nationalLineZone: 'zone_a', gradingStyleHint: 'moderate' };
+  }
+
+  function extractPostgradRankInfo(profile = {}) {
+    if (profile.rank && typeof profile.rank === 'object' && profile.rank.position > 0 && profile.rank.total > 0) {
+      return {
+        position: profile.rank.position,
+        total: profile.rank.total,
+        ratio: profile.rank.position / profile.rank.total,
+        pct: round2((profile.rank.position / profile.rank.total) * 100),
+      };
+    }
+    if (typeof profile.rank === 'number' && profile.rank > 0 && typeof profile.rankTotal === 'number' && profile.rankTotal >= profile.rank) {
+      return {
+        position: profile.rank,
+        total: profile.rankTotal,
+        ratio: profile.rank / profile.rankTotal,
+        pct: round2((profile.rank / profile.rankTotal) * 100),
+      };
+    }
+    if (typeof profile.rankPercent === 'number' && profile.rankPercent > 0 && profile.rankPercent <= 100) {
+      return {
+        position: null,
+        total: null,
+        ratio: profile.rankPercent / 100,
+        pct: round2(profile.rankPercent),
+      };
+    }
+    return { position: null, total: null, ratio: null, pct: null };
+  }
+
+  function normalizePostgradMajorFamily(majorStr = '') {
+    if (!majorStr) return 'cs';
+    if (MAJOR_FAMILY_BY_ID.has(majorStr)) return majorStr;
+    const info = resolveMajorInfo(majorStr);
+    if (info?.familyId && MAJOR_FAMILY_BY_ID.has(info.familyId)) return info.familyId;
+    const legacy = majorOf(majorStr);
+    const mapLegacy = { cs: 'cs', mat_mech: 'mech_aero', econ: 'econ_fin', chinese: 'chinese_hist' };
+    return mapLegacy[legacy] || legacy || 'cs';
+  }
+
+  function isLawBachelorMajor(majorStr = '') {
+    const s = String(majorStr || '').trim();
+    if (!s) return false;
+    const info = resolveMajorInfo(s);
+    if (info?.code && /^0301/.test(info.code)) return true;
+    return /^(?:法学|知识产权|监狱学|信用风险管理与法律防控|国际经贸规则|司法警察学|社区矫正|纪检监察)$/.test(s);
+  }
+
+  function isClinicalFiveYearMajor(majorStr = '') {
+    const s = String(majorStr || '').trim();
+    if (!s) return false;
+    const info = resolveMajorInfo(s);
+    if (info?.code && /^100[2356]/.test(info.code)) return true;
+    return /临床医学|口腔医学|中医学|中西医临床|麻醉学|医学影像学|眼视光医学|精神医学|儿科学/.test(s);
+  }
+
+  function computePostgradEvidenceBonus(profile = {}, alpha = 0.85) {
+    const list = [
+      ...(Array.isArray(profile.evidences) ? profile.evidences : []),
+      ...(Array.isArray(profile.achievements) ? profile.achievements : []),
+    ];
+    const seen = new Set();
+    let rawPoints = 0;
+    const matchedHighlights = [];
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      const key = String(item.id || item.title || '').trim();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      const text = [item.title, item.type, item.description, item.desc].filter(Boolean).join(' ');
+      if (/国一|国家一等|国奖|金奖|ACM.*(?:金|银|铜)|SCI|CCF-[ABC]|一作论文|挑战杯.*国|互联网\+.*国/.test(text)) {
+        rawPoints += 0.14;
+        matchedHighlights.push(item.title || '国家级竞赛/高水平论文');
+      } else if (/省一|省奖|大创|国家级立项|蓝桥杯|数学建模|电赛|智能车|统计建模|市调|模拟法庭|竞赛|科研/.test(text)) {
+        rawPoints += 0.06;
+        matchedHighlights.push(item.title || '省部级竞赛/科研训练');
+      } else if (hasVerifiedEvidence(item)) {
+        rawPoints += 0.025;
+      }
+    }
+    const clampedAlpha = Math.min(1, Math.max(0.7, Number.isFinite(Number(alpha)) ? Number(alpha) : 0.85));
+    // Effective rank percentile shift thanks to comprehensive bonus weight (1 - alpha)
+    const rankShiftRatio = Math.min(0.06, rawPoints * ((1 - clampedAlpha) / 0.15) * 0.18);
+    return {
+      alpha: round2(clampedAlpha),
+      rawPoints: round3(Math.min(0.4, rawPoints)),
+      rankShiftRatio: round3(rankShiftRatio),
+      matchedHighlights: matchedHighlights.slice(0, 4),
+    };
+  }
+
+  function evaluateTuimianGate(profile = {}, opts = {}, postgradData = D.postgrad || {}) {
+    const schoolInfo = resolveDomesticUniversity(profile.school || profile.schoolLabel || '', postgradData.universities || []);
+    const rankInfo = extractPostgradRankInfo(profile);
+    const fam = normalizePostgradMajorFamily(profile.major || '');
+    const bonus = computePostgradEvidenceBonus(profile, opts.compWeightAlpha ?? 0.85);
+    const specialTracksAll = postgradData.specialTracks || [];
+
+    if (schoolInfo.hasTuimianQual === false) {
+      return {
+        version: TUIMIAN_GATE_VERSION,
+        status: 'NO_SCHOOL_QUALIFICATION',
+        hasTuimianQual: false,
+        isNewlyApproved2025: false,
+        schoolInfo,
+        rankInfo,
+        refRate: 0,
+        cutoffRank: 0,
+        rankGap: null,
+        effectiveRankRatio: rankInfo.ratio,
+        bonus,
+        matchedSpecialTracks: [],
+        headline: '本校暂未列入教育部本科推免生遴选资格高校名录',
+        detail: `经核对教育部公开推免高校名单，「${schoolInfo.nameZh || '当前院校'}」暂不设校内推免名额（外校夏令营与预推免最终均须以取得本校推免资格为前提）。无需耗费精力海投夏令营，建议直接切换至【考研统考真名额选校】或【高性价比留学】赛道！`,
+      };
+    }
+
+    const customRate = typeof opts.customSchoolTuimianRate === 'number' && opts.customSchoolTuimianRate > 0 && opts.customSchoolTuimianRate < 0.9
+      ? opts.customSchoolTuimianRate
+      : null;
+    const baseLow = schoolInfo.estTuimianRateLow ?? 0.05;
+    const baseHigh = schoolInfo.estTuimianRateHigh ?? 0.10;
+    const stemBoost = ['math_phys', 'cs', 'ee_auto', 'bio_agri', 'mat_chem'].includes(fam) ? 0.01 : 0;
+    const refRate = round3(customRate ?? Math.min(0.75, (baseLow + baseHigh) / 2 + stemBoost));
+    const effectiveRatio = rankInfo.ratio != null ? Math.max(0.001, rankInfo.ratio - bonus.rankShiftRatio) : null;
+    const cutoffRank = rankInfo.total ? Math.max(1, Math.round(rankInfo.total * refRate)) : null;
+    const effectiveRankPos = rankInfo.total && effectiveRatio != null ? Math.max(1, Math.round(rankInfo.total * effectiveRatio)) : rankInfo.position;
+    const rankGap = cutoffRank != null && effectiveRankPos != null ? effectiveRankPos - cutoffRank : null;
+
+    let status = 'UNKNOWN_RANK';
+    if (effectiveRatio != null) {
+      if (effectiveRatio <= refRate * 0.88) status = 'SAFE_IN_ZONE';
+      else if (effectiveRatio <= refRate + 0.06) status = 'BORDERLINE_FIGHT';
+      else if (effectiveRatio <= 0.35) status = 'SPECIAL_ONLY';
+      else status = 'OUT_OF_RANGE';
+    }
+
+    const matchedSpecialTracks = specialTracksAll.filter(sp => {
+      if (Array.isArray(sp.eligibleFamilies) && sp.eligibleFamilies.length && !sp.eligibleFamilies.includes(fam)) return false;
+      if (effectiveRatio != null && effectiveRatio > 0.45 && sp.id !== 'sp_zhijiao') return false;
+      return true;
+    }).map(sp => ({
+      ...sp,
+      priority: status === 'BORDERLINE_FIGHT' || status === 'SPECIAL_ONLY' ? 'high' : 'normal',
+    }));
+
+    const newlyTag = schoolInfo.isNewlyApproved2025
+      ? '（🎉 教育部教学厅函〔2025〕20号新增推免备案高校，切勿轻信“本校不能保研”的过时传言！）'
+      : '';
+
+    let headline = '待补充专业排名以精算本校保研名次差';
+    let detail = `参考本院系推免率约 ${(refRate * 100).toFixed(1)}%${newlyTag}。填入当前排名与专业总人数后，可精确测算普通推免线与五大单列专项机会。`;
+    if (status === 'SAFE_IN_ZONE') {
+      headline = `稳在推免圈内 · 预估截线前 ${(refRate * 100).toFixed(1)}%${cutoffRank ? `（约前 ${cutoffRank} 名）` : ''}`;
+      detail = `你当前排位前 ${rankInfo.pct}%${bonus.rankShiftRatio > 0 ? `（计入综测加分等效前 ${(effectiveRatio * 100).toFixed(1)}%）` : ''}${newlyTag}，处于安全区——核心策略是盯紧预推免开闸与锁定至少 1 个「铁优营」兜底。`;
+    } else if (status === 'BORDERLINE_FIGHT') {
+      headline = `处于推免临界博弈区 · ${rankGap != null ? (rankGap <= 0 ? `仅领先截线 ${Math.abs(rankGap)} 名` : `距截线仅差约 ${rankGap} 名`) : '擦线区间'}`;
+      detail = `本院普通推免参考线约前 ${(refRate * 100).toFixed(1)}%${newlyTag}，你当前位于前 ${rankInfo.pct}%。建议三管齐下：① 冲白名单竞赛拉综测分；② 同步申报国优/工程硕博/国防补偿单列指标；③ 开启【边缘双线沙盘】75%+重合度无损兼顾统考！`;
+    } else if (status === 'SPECIAL_ONLY') {
+      headline = `普通推免线外 · 但符合 ${matchedSpecialTracks.length} 项单列专项推免条件`;
+      detail = `普通名额参考线约前 ${(refRate * 100).toFixed(1)}%，你当前前 ${rankInfo.pct}%；但研支团、国防科工补偿与部分工程硕博单列通道放宽至前 30%，建议重点排查单列专项并同步主攻统考/留学。`;
+    } else if (status === 'OUT_OF_RANGE') {
+      headline = '距推免门槛较远 · 建议果断聚焦统考真名额选校或留学';
+      detail = `当前排名前 ${rankInfo.pct}% 超出常规及专项推免区间（约前 30%），尽早放弃保研幻想可多抢出 4–6 个月黄金备考/实习窗口。`;
+    }
+
+    return {
+      version: TUIMIAN_GATE_VERSION,
+      status,
+      hasTuimianQual: schoolInfo.hasTuimianQual !== false,
+      isNewlyApproved2025: schoolInfo.isNewlyApproved2025,
+      schoolInfo,
+      rankInfo,
+      refRate,
+      cutoffRank,
+      rankGap,
+      effectiveRankRatio: effectiveRatio,
+      bonus,
+      matchedSpecialTracks,
+      headline,
+      detail,
+    };
+  }
+
+  function mapTierForPostgrad(schoolInfo = {}) {
+    if (schoolInfo.tier && schoolInfo.tier !== 'unknown') {
+      return schoolInfo.tier === 'research_inst' ? 'c9' : schoolInfo.tier;
+    }
+    return 'provincial_key';
+  }
+
+  function checkCrossMajorCompatibility(userMajorStr, userFam, program) {
+    const mode = program.crossMajorAllowed || 'same_discipline_group';
+    if (mode === 'illegal_for_law_grad') {
+      if (isLawBachelorMajor(userMajorStr)) {
+        return { allowed: false, reason: '教育部硬性规定：法学类本科毕业生不得报考 035101 法律（非法学），请改报 035102 法律（法学）或法学学硕' };
+      }
+      return { allowed: true, reason: '035101 法律（非法学）专为非法学本科跨考设立，全国联考零压分' };
+    }
+    if (program.majorCode === '035102' && userMajorStr && !isLawBachelorMajor(userMajorStr)) {
+      return { allowed: false, reason: '教育部硬性规定：035102 法律（法学）仅限法学类本科毕业生报考，非法学专业请改报 035101 法律（非法学）' };
+    }
+    if (mode === 'clinical_five_year_only') {
+      if (userMajorStr && !isClinicalFiveYearMajor(userMajorStr)) {
+        return { allowed: false, reason: '临床/口腔/中医专硕（规培四证合一）硬性要求全日制对应五年制医学学士本科毕业，不可跨专业报考' };
+      }
+      return { allowed: true, reason: '符合医学专硕科班学籍要求' };
+    }
+    if (mode === 'strict_related_only' && userMajorStr && userFam !== program.majorFamily) {
+      const equiv = ABROAD_MAJOR_EQUIV[userFam] || [];
+      if (!equiv.includes(program.majorFamily)) {
+        return { allowed: false, reason: '该院系专业严控本科学科背景，原则上不接收大跨度跨门类生源' };
+      }
+    }
+    return { allowed: true, reason: null };
+  }
+
+  function evaluateBaoyanBatch(profile = {}, prefs = {}, batch, program, university, cases = [], now = new Date()) {
+    const gate = evaluateTuimianGate(profile, prefs, { universities: university ? [university] : [] });
+    const userSchool = resolveDomesticUniversity(profile.school || '', D.postgrad?.universities || []);
+    const userTier = prefs.schoolTier || mapTierForPostgrad(userSchool);
+    const rankInfo = extractPostgradRankInfo(profile);
+    const userFam = normalizePostgradMajorFamily(profile.major || '');
+    const cet6 = prefs.cet6Score ?? profile.cet6Score ?? null;
+    const crossCheck = checkCrossMajorCompatibility(profile.major || '', userFam, program);
+
+    const blocked = [];
+    const conditions = [];
+    const unknown = [];
+
+    if (userSchool.hasTuimianQual === false || gate.hasTuimianQual === false) {
+      blocked.push('本科所在院校暂不具备教育部推免生遴选资格');
+    }
+    if (!crossCheck.allowed) {
+      blocked.push(crossCheck.reason);
+    }
+    const barMap = batch.tierRankBar || {};
+    if ((barMap.blockedTiers || []).includes(userTier)) {
+      blocked.push('往年入营底线显示该批次强卡双一流/更高院校梯度');
+    }
+    const tierBar = typeof barMap[userTier] === 'number' ? barMap[userTier] : null;
+    if (tierBar != null && rankInfo.ratio != null) {
+      if (rankInfo.ratio > tierBar + 0.06) {
+        blocked.push(`当前排名（前 ${rankInfo.pct}%）超出该院对应本科梯度入营参考线（约前 ${(tierBar * 100).toFixed(0)}%）`);
+      } else if (rankInfo.ratio > tierBar) {
+        conditions.push(`排名擦线（参考线前 ${(tierBar * 100).toFixed(0)}%），建议凭强科研/竞赛或兼报该院直博/工程硕博突围`);
+      }
+    } else if (rankInfo.ratio == null) {
+      unknown.push('填写本科排名与总人数后可精确核验入营 Bar');
+    }
+
+    if (batch.seasonMode === 'cancelled_shifted_to_pre' && batch.stage === 'summer_camp') {
+      conditions.push('⚠️ 该院已取消夏令营考核或将主力指标全部后移至 8–9 月预推免，请直接盯紧预推免批次');
+    }
+    if (batch.youyingValidity === 'lecture_only' || batch.seasonMode === 'lecture_no_offer') {
+      conditions.push('📢 纯宣讲/学术体验营：不发放拟录取效力优营，切勿耗费过多差旅精力');
+    } else if (batch.youyingValidity === 'ranked_waitlist') {
+      conditions.push('⚠️ 往年优营存在超发排位，拿到优营后仍须确认序位并保留铁优营兜底');
+    }
+
+    if (batch.minCet6Score != null) {
+      if (cet6 == null) conditions.push(`要求大学英语六级 ≥ ${batch.minCet6Score} 分（待确认成绩）`);
+      else if (cet6 < batch.minCet6Score) conditions.push(`当前六级（${cet6}）未达该批次要求（≥ ${batch.minCet6Score}）`);
+    }
+    if (batch.codingTestPolicy === 'hard_gate_acm') {
+      conditions.push('💻 设硬性上机编程淘汰线，须提前按 ACM/力扣中等偏上强度备战');
+    }
+
+    const status = blocked.length ? 'FAIL' : unknown.length ? 'UNKNOWN' : conditions.length ? 'CONDITIONAL' : 'PASS';
+
+    const fTier = (barMap.blockedTiers || []).includes(userTier) ? 0
+      : userTier === 'c9' ? 1 : userTier === '985' ? 0.92 : ['211', 'double_first_class'].includes(userTier) ? 0.78 : 0.58;
+    let fRank = 0.55;
+    if (tierBar != null && rankInfo.ratio != null) {
+      if (rankInfo.ratio <= tierBar * 0.65) fRank = 1.0;
+      else if (rankInfo.ratio <= tierBar) fRank = 0.75 + 0.25 * (tierBar - rankInfo.ratio) / Math.max(0.01, tierBar * 0.35);
+      else fRank = Math.max(0, 0.55 - (rankInfo.ratio - tierBar) * 6);
+    }
+    const fCet6 = batch.minCet6Score == null ? 0.88 : cet6 == null ? 0.6 : cet6 >= batch.minCet6Score + 40 ? 1 : cet6 >= batch.minCet6Score ? 0.82 : 0.25;
+    const fMajor = userFam === program.majorFamily ? 1 : (ABROAD_MAJOR_EQUIV[userFam] || []).includes(program.majorFamily) ? 0.75 : 0.45;
+    const evBonus = computePostgradEvidenceBonus(profile, 0.85);
+    const fResearch = Math.min(1, 0.45 + evBonus.rawPoints * 2.2);
+    const hasCodingSkill = (profile.selfSkills || []).some(id => ['python', 'java', 'cpp_modern', 'algorithms', 'data_structures'].includes(id)) ||
+      (profile.courses || []).some(c => /数据结构|算法|程序设计|C\+\+/.test(c.name || ''));
+    const fCoding = batch.codingTestPolicy === 'none' ? 0.85 : hasCodingSkill ? 0.9 : 0.45;
+    const fDegree = program.degreeType === 'direct_phd' || program.degreeType === 'eng_special' || program.degreeType === 'guoyou_master' ? 0.92 : 0.78;
+    const today = now.toISOString().slice(0, 10);
+    const fWindow = !batch.deadlineDate || batch.deadlineDate >= today ? 0.9 : 0.5;
+
+    const factors = {
+      tier: round2(fTier),
+      rank: round2(fRank),
+      cet6: round2(fCet6),
+      courses: round2(fMajor),
+      researchComp: round2(fResearch),
+      coding: round2(fCoding),
+      degreeFlex: round2(fDegree),
+      window: round2(fWindow),
+    };
+    const score = Math.round(
+      26 * fTier + 26 * fRank + 12 * fCet6 + 12 * fMajor +
+      12 * fResearch + 6 * fCoding + 4 * fDegree + 2 * fWindow
+    );
+
+    // Constitutional rule (REQ-PGR-05): NON-iron_offer batches can NEVER enter 'safety'!
+    let band = 'reach';
+    if (status === 'FAIL') {
+      band = 'blocked';
+    } else if (
+      batch.youyingValidity === 'iron_offer' &&
+      batch.seasonMode !== 'lecture_no_offer' &&
+      rankInfo.ratio != null &&
+      tierBar != null &&
+      rankInfo.ratio <= tierBar * 0.72 &&
+      score >= 76
+    ) {
+      band = 'safety';
+    } else if (
+      batch.youyingValidity !== 'lecture_only' &&
+      batch.seasonMode !== 'lecture_no_offer' &&
+      score >= 66 &&
+      status !== 'UNKNOWN'
+    ) {
+      band = 'match';
+    }
+
+    return {
+      version: BAOYAN_MATCH_VERSION,
+      batch,
+      program,
+      university,
+      score,
+      band,
+      tierBar,
+      factors,
+      eligibility: {
+        status,
+        reasons: [...blocked, ...unknown, ...conditions],
+      },
+    };
+  }
+
+  function matchBaoyanBatches(profile = {}, prefs = {}, catalog = D.postgrad || {}, now = new Date()) {
+    const uniMap = new Map((catalog.universities || []).map(u => [u.id, u]));
+    const progMap = new Map((catalog.programs || []).map(p => [p.id, p]));
+    const cases = catalog.cases || [];
+    const results = [];
+    for (const batch of catalog.baoyanBatches || []) {
+      const prog = progMap.get(batch.programId);
+      if (!prog) continue;
+      const uni = uniMap.get(prog.universityId) || null;
+      results.push(evaluateBaoyanBatch(profile, prefs, batch, prog, uni, cases, now));
+    }
+    return results.sort((a, b) =>
+      Number(a.band === 'blocked') - Number(b.band === 'blocked') ||
+      b.score - a.score ||
+      a.batch.id.localeCompare(b.batch.id)
+    );
+  }
+
+  function auditBaoyanBoard(boardItems = [], matchedList = []) {
+    const byId = new Map(matchedList.map(m => [m.batch.id, m]));
+    const picked = boardItems.map(item => ({ item, match: byId.get(item.batchId || item) })).filter(x => x.match);
+    const warnings = [];
+    const conflicts = [];
+
+    for (let i = 0; i < picked.length; i++) {
+      for (let j = i + 1; j < picked.length; j++) {
+        const b1 = picked[i].match.batch;
+        const b2 = picked[j].match.batch;
+        if (b1.campStartDate && b1.campEndDate && b2.campStartDate && b2.campEndDate) {
+          if (b1.campStartDate <= b2.campEndDate && b2.campStartDate <= b1.campEndDate) {
+            conflicts.push({
+              code: 'DATE_CONFLICT',
+              batchIds: [b1.id, b2.id],
+              message: `参营考核撞车：「${picked[i].match.university?.shortName || ''}${picked[i].match.program.majorName}」(${b1.campStartDate}~${b1.campEndDate}) 与 「${picked[j].match.university?.shortName || ''}${picked[j].match.program.majorName}」(${b2.campStartDate}~${b2.campEndDate}) 时间重叠！`,
+            });
+          }
+        }
+      }
+    }
+
+    if (picked.length > 0) {
+      const hasIronOffer = picked.some(x => x.match.batch.youyingValidity === 'iron_offer' && x.match.band !== 'blocked');
+      if (!hasIronOffer) {
+        warnings.push({
+          code: 'NO_IRON_SAFETY_OFFER',
+          severity: 'danger',
+          message: '九推踏空高危预警：当前参营清单全部为「超发排位优营 / 仅加分 / 纯宣讲营」，尚无任何「💎 铁优营」兜底！建议至少补充 1–2 个中坚 985/211 铁优营或本校保底。',
+        });
+      }
+      const hasCancelledSummer = picked.some(x => x.match.batch.seasonMode === 'cancelled_shifted_to_pre' && x.match.batch.stage === 'summer_camp');
+      if (hasCancelledSummer) {
+        warnings.push({
+          code: 'SHIFTED_TO_PRE_TUIMIAN',
+          severity: 'warn',
+          message: '清单内含已取消夏令营选拔、重心后移至 8–9 月预推免的院系，请务必跟进其预推免报名窗口。',
+        });
+      }
+    }
+
+    return { pickedCount: picked.length, conflicts, warnings };
+  }
+
+  function decomposeKaoyanTargetScores(kaoyan, university = null, customTotal = null, deltas = {}) {
+    const is300Scale = kaoyan.subjPoliticsCode === '199' || (kaoyan.admittedScoreMedian && kaoyan.admittedScoreMedian <= 265 && kaoyan.subjPro2Code === 'none');
+    const baseTarget = customTotal != null
+      ? Number(customTotal)
+      : (kaoyan.admittedScoreMedian ? kaoyan.admittedScoreMedian + 5 : (is300Scale ? 215 : 355));
+
+    if (is300Scale) {
+      const mgmt = Math.min(200, Math.max(100, Math.round(baseTarget * 0.67) + Number(deltas.mathOrPro1 || 0)));
+      const lang = Math.min(100, Math.max(40, baseTarget - mgmt));
+      const warnings = [];
+      if (lang > 86) warnings.push('英语二超过 86 分容错极低，建议提升 199 管综数学/逻辑得分率');
+      if (mgmt > 175) warnings.push('199 管综超过 175 分接近极限，建议评估一志愿分位压力');
+      return {
+        scale: 300,
+        targetTotal: baseTarget,
+        subjects: [
+          { key: 'mathOrPro1', code: kaoyan.subjMathOrPro1Code || '199', label: '管理类综合能力', full: 200, score: mgmt },
+          { key: 'lang', code: kaoyan.subjLangCode || '204', label: '外国语', full: 100, score: lang },
+        ],
+        warnings,
+      };
+    }
+
+    const dryPenalty = university?.gradingStyleHint === 'strict_dry' ? -2 : 0;
+    let politics = Math.round(Math.min(78, Math.max(58, baseTarget * 0.195 + dryPenalty))) + Number(deltas.politics || 0);
+    let lang = Math.round(Math.min(82, Math.max(55, baseTarget * 0.205 + dryPenalty))) + Number(deltas.lang || 0);
+    politics = Math.min(90, Math.max(45, politics));
+    lang = Math.min(92, Math.max(45, lang));
+    const remaining = Math.max(120, baseTarget - politics - lang);
+    let mathOrPro1 = Math.round(remaining * 0.495) + Number(deltas.mathOrPro1 || 0);
+    mathOrPro1 = Math.min(148, Math.max(55, mathOrPro1));
+    let pro2 = baseTarget - politics - lang - mathOrPro1;
+
+    const warnings = [];
+    if (university?.gradingStyleHint === 'strict_dry' && politics >= 78) {
+      warnings.push(`${university.province || '旱区'}公共课主观题阅卷偏严，政治预设 ≥78 分风险较高，建议分摊至数学或专业课`);
+    }
+    if (kaoyan.subjLangCode === '201' && lang >= 82) {
+      warnings.push('考研英语一全国高分极少，预设 ≥82 分难度极大');
+    }
+    if (kaoyan.subjPro2Code === '408' && pro2 >= 128) {
+      warnings.push('统考 408 覆盖四门硬核主干课，≥128 分属顶尖高分段，请确保留足 400+ 小时刷真题');
+    }
+    if (pro2 > 146 || pro2 < 60) {
+      warnings.push('当前科目调配导致专业课目标分超出合理区间，请回调弱势科目预期或重新评估目标校梯度');
+    }
+
+    return {
+      scale: 500,
+      targetTotal: baseTarget,
+      subjects: [
+        { key: 'politics', code: kaoyan.subjPoliticsCode, label: '思想政治理论', full: 100, score: politics },
+        { key: 'lang', code: kaoyan.subjLangCode, label: kaoyan.subjLangCode === '201' ? '英语（一）' : kaoyan.subjLangCode === '204' ? '英语（二）' : `外语(${kaoyan.subjLangCode})`, full: 100, score: lang },
+        { key: 'mathOrPro1', code: kaoyan.subjMathOrPro1Code, label: ({ '301': '数学（一）', '302': '数学（二）', '303': '数学（三）', '396': '经济类综合能力' })[kaoyan.subjMathOrPro1Code] || `业务课一(${kaoyan.subjMathOrPro1Code})`, full: 150, score: mathOrPro1 },
+        { key: 'pro2', code: kaoyan.subjPro2Code, label: `${kaoyan.subjPro2Code} ${kaoyan.subjPro2Name}`, full: 150, score: pro2 },
+      ],
+      warnings,
+    };
+  }
+
+  function evaluateKaoyanProgram(profile = {}, prefs = {}, kaoyan, program, university, now = new Date()) {
+    const userFam = normalizePostgradMajorFamily(profile.major || '');
+    const crossCheck = checkCrossMajorCompatibility(profile.major || '', userFam, program);
+    const courseRecords = profile.courses || [];
+    const listedIds = new Set(courseRecords.map(c => c.id));
+    const courses = [...courseRecords, ...(profile.completedCourseIds || []).filter(id => !listedIds.has(id))];
+    const syllabusAudit = auditPrerequisites(courses, { prereqCourseTags: kaoyan.prereqCourseTags || [] });
+
+    const baseExamHours = kaoyan.subjPro2Code === '408' ? 520 : kaoyan.isNationalUnifiedPro ? 420 : 340;
+    const estimatedNewStudyHours = Math.round(baseExamHours * (1 - 0.55 * syllabusAudit.coverage));
+
+    const annualTuition = program.tuitionRmbPerYear ?? 8000;
+    const annualRent = program.dormPolicy === 'none_self_rent' ? (program.estRentRmbPerYear || 24000) : 0;
+    const annualStipend = program.stipendRmbPerYear ?? 6000;
+    const duration = program.durationYears || 3;
+    const totalNetCostRmb = Math.max(0, Math.round((annualTuition + annualRent - annualStipend) * duration));
+
+    const riskFlags = [];
+    if (kaoyan.netUnifiedQuota <= 3) {
+      riskFlags.push({
+        code: 'TINY_NET_QUOTA_RISK',
+        level: 'danger',
+        label: `推免吃满极危 · 统考仅剩 ${kaoyan.netUnifiedQuota} 人`,
+        detail: `目录总拟招 ${kaoyan.catalogTotalQuota} 人，推免已占 ${kaoyan.actualTuimianAdmitted ?? (kaoyan.catalogTotalQuota - kaoyan.netUnifiedQuota)} 人，容错率极低！`,
+      });
+    } else if (kaoyan.netUnifiedQuota <= 6) {
+      riskFlags.push({
+        code: 'LOW_NET_QUOTA_WARN',
+        level: 'warn',
+        label: `小名额波动预警 · 统考净剩 ${kaoyan.netUnifiedQuota} 人`,
+        detail: '小规模招生专业极易出现隔年爆热（大小年），务必绑定同考纲逃生舱。',
+      });
+    }
+    if (program.dormPolicy === 'none_self_rent') {
+      riskFlags.push({
+        code: 'NO_CAMPUS_DORM_COST_WARN',
+        level: 'warn',
+        label: `不提供校内住宿 · 租房约 +¥${(annualRent / 10000).toFixed(1)}万/年`,
+        detail: `读研 ${duration} 年含学费与周边租房扣除基础助学金后，预计净支出约 ¥${(totalNetCostRmb / 10000).toFixed(1)} 万。`,
+      });
+    }
+    if (kaoyan.subjectChangedRecent) {
+      riskFlags.push({
+        code: 'SUBJECT_CHANGED_ALERT',
+        level: 'warn',
+        label: '近年考纲突变预警',
+        detail: kaoyan.subjectChangeNote || '近年初试专业课发生重大调整，旧复试线参考权重下降。',
+      });
+    }
+    if (kaoyan.firstChoiceProtection === 'weak_prefers_transfer' || (kaoyan.retestRatio && kaoyan.retestRatio >= 1.65)) {
+      riskFlags.push({
+        code: 'HIGH_ELIMINATION_OR_TRANSFER_BIAS',
+        level: 'danger',
+        label: kaoyan.firstChoiceProtection === 'weak_prefers_transfer' ? '一志愿保护偏弱 · 调剂竞争激烈' : `高差额复试淘汰 (${kaoyan.retestRatio}:1)`,
+        detail: '复试刷人比例偏高或往年偏好接收高梯度调剂生源，初试务必冲过 P75 安全线。',
+      });
+    }
+    if (kaoyan.admittedScoreMedian != null && kaoyan.collegeRetestLine != null && (kaoyan.admittedScoreMedian - kaoyan.collegeRetestLine) >= 22) {
+      const gap = kaoyan.admittedScoreMedian - kaoyan.collegeRetestLine;
+      riskFlags.push({
+        code: 'SCORE_ILLUSION_GAP',
+        level: 'warn',
+        label: `擦线炮灰差 +${gap}分`,
+        detail: `院复试线仅 ${kaoyan.collegeRetestLine} 分，但实际拟录取中位分高达 ${kaoyan.admittedScoreMedian} 分，切勿按复试线定目标！`,
+      });
+    }
+
+    const blocked = [];
+    const conditions = [];
+    if (!crossCheck.allowed) blocked.push(crossCheck.reason);
+    if (prefs.onlyGuaranteedDorm && program.dormPolicy === 'none_self_rent') {
+      conditions.push('该专业明确不提供校内宿舍（与你当前住宿筛选偏好冲突）');
+    }
+    if (syllabusAudit.coverage < 0.4 && program.crossMajorAllowed !== 'any_major' && program.crossMajorAllowed !== 'illegal_for_law_grad') {
+      conditions.push('本科已修课程对该考纲覆盖较低，零基础跨考需预留充足首轮强化时间');
+    }
+
+    const status = blocked.length ? 'FAIL' : conditions.length ? 'CONDITIONAL' : 'PASS';
+
+    const quotaFactor = kaoyan.netUnifiedQuota <= 2 ? 0.35 : kaoyan.netUnifiedQuota <= 5 ? 0.70 : kaoyan.netUnifiedQuota >= 20 ? 1.0 : 0.88;
+    const protFactor = kaoyan.firstChoiceProtection === 'strong' ? 1.0 : kaoyan.firstChoiceProtection === 'weak_prefers_transfer' ? 0.35 : 0.75;
+    const medianNorm = kaoyan.admittedScoreMedian
+      ? (kaoyan.subjPoliticsCode === '199' ? clamp(1 - (kaoyan.admittedScoreMedian - 175) / 85, 0.25, 1) : clamp(1 - (kaoyan.admittedScoreMedian - 290) / 130, 0.25, 1))
+      : 0.65;
+    const costFactor = totalNetCostRmb <= 30000 ? 1.0 : totalNetCostRmb <= 75000 ? 0.78 : 0.45;
+    const majorAlignFactor = userFam === program.majorFamily || program.crossMajorAllowed === 'illegal_for_law_grad' ? 1.0
+      : (ABROAD_MAJOR_EQUIV[userFam] || []).includes(program.majorFamily) ? 0.8 : 0.55;
+
+    const score = Math.round(
+      24 * quotaFactor +
+      22 * syllabusAudit.coverage +
+      20 * protFactor +
+      16 * medianNorm +
+      10 * majorAlignFactor +
+      8 * costFactor
+    );
+
+    let band = 'match';
+    if (status === 'FAIL') {
+      band = 'blocked';
+    } else if (
+      kaoyan.netUnifiedQuota <= 3 ||
+      (kaoyan.admittedScoreMedian >= 375 && kaoyan.subjPoliticsCode !== '199') ||
+      ['c9', '985'].includes(university?.tier) && kaoyan.admittedScoreMedian >= 362
+    ) {
+      band = 'reach';
+    } else if (
+      kaoyan.netUnifiedQuota >= 12 &&
+      kaoyan.firstChoiceProtection === 'strong' &&
+      medianNorm >= 0.62 &&
+      score >= 72
+    ) {
+      band = 'safety';
+    }
+
+    const decomposition = decomposeKaoyanTargetScores(kaoyan, university);
+
+    return {
+      version: KAOYAN_MATCH_VERSION,
+      kaoyan,
+      program,
+      university,
+      score,
+      band,
+      syllabusAudit,
+      estimatedNewStudyHours,
+      totalNetCostRmb,
+      riskFlags,
+      decomposition,
+      eligibility: {
+        status,
+        reasons: [...blocked, ...conditions],
+      },
+    };
+  }
+
+  function matchKaoyanPrograms(profile = {}, prefs = {}, catalog = D.postgrad || {}, now = new Date()) {
+    const uniMap = new Map((catalog.universities || []).map(u => [u.id, u]));
+    const progMap = new Map((catalog.programs || []).map(p => [p.id, p]));
+    // Keep latest examYear record per program
+    const latestByProg = new Map();
+    for (const k of catalog.kaoyanAdmissions || []) {
+      const prev = latestByProg.get(k.programId);
+      if (!prev || k.examYear > prev.examYear) latestByProg.set(k.programId, k);
+    }
+    const results = [];
+    for (const kaoyan of latestByProg.values()) {
+      const prog = progMap.get(kaoyan.programId);
+      if (!prog) continue;
+      const uni = uniMap.get(prog.universityId) || null;
+      results.push(evaluateKaoyanProgram(profile, prefs, kaoyan, prog, uni, now));
+    }
+    return results.sort((a, b) =>
+      Number(a.band === 'blocked') - Number(b.band === 'blocked') ||
+      b.score - a.score ||
+      a.program.id.localeCompare(b.program.id)
+    );
+  }
+
+  function mathDownwardCompat(fromCode, toCode) {
+    if (fromCode === toCode) return 1.0;
+    if (fromCode === '301' && toCode === '302') return 0.96; // 数一无缝降维数二
+    if (fromCode === '301' && toCode === '303') return 0.88;
+    if (fromCode === '303' && toCode === '302') return 0.85;
+    if (fromCode === '303' && toCode === '396') return 0.72;
+    if (fromCode === '302' && toCode === '301') return 0.32; // 数二升数一需补概率与三重积分，切换成本高
+    return 0.15;
+  }
+
+  function langDownwardCompat(fromCode, toCode) {
+    if (fromCode === toCode) return 1.0;
+    if (fromCode === '201' && toCode === '204') return 1.0; // 英一100%无缝降维英二
+    if (fromCode === '204' && toCode === '201') return 0.72;
+    return 0.2;
+  }
+
+  function pro2DownwardCompat(fromKaoyan, toKaoyan) {
+    if (fromKaoyan.subjPro2Code === toKaoyan.subjPro2Code && fromKaoyan.isNationalUnifiedPro) return 1.0;
+    if (fromKaoyan.subjPro2Code === toKaoyan.subjPro2Code && fromKaoyan.subjPro2Name === toKaoyan.subjPro2Name) return 0.92;
+    if (fromKaoyan.subjPro2Code === '408' && /数据结构|计算机|操作系统|程序设计/.test(toKaoyan.subjPro2Name)) return 0.94; // 408无缝降维单双科自命题
+    if (fromKaoyan.subjPro2Name === toKaoyan.subjPro2Name) return 0.88;
+    const tagSim = jaccardSet(fromKaoyan.prereqCourseTags || [], toKaoyan.prereqCourseTags || []);
+    return 0.65 * tagSim;
+  }
+
+  function recommendEscapePods(primaryEntry, allMatchedKaoyan = [], limit = 3) {
+    if (!primaryEntry?.kaoyan || !primaryEntry?.program) return [];
+    const k0 = primaryEntry.kaoyan;
+    const p0 = primaryEntry.program;
+    const pinnedSet = new Set(k0.escapePodProgramIds || []);
+
+    const scored = [];
+    for (const cand of allMatchedKaoyan) {
+      if (!cand?.kaoyan || cand.program.id === p0.id || cand.band === 'blocked') continue;
+      const kj = cand.kaoyan;
+      const pj = cand.program;
+      if (kj.netUnifiedQuota < 8 || kj.firstChoiceProtection === 'weak_prefers_transfer') continue;
+
+      const cPro2 = pro2DownwardCompat(k0, kj);
+      const cMath = mathDownwardCompat(k0.subjMathOrPro1Code, kj.subjMathOrPro1Code);
+      const cLang = langDownwardCompat(k0.subjLangCode, kj.subjLangCode);
+      const cFam = p0.majorFamily === pj.majorFamily ? 1.0 : 0.3;
+      const rawCompat = 0.45 * cPro2 + 0.30 * cMath + 0.15 * cLang + 0.10 * cFam + (pinnedSet.has(pj.id) ? 0.08 : 0);
+      if (rawCompat < 0.58) continue;
+
+      const switchReasons = [];
+      if (k0.subjPro2Code === kj.subjPro2Code && kj.isNationalUnifiedPro) switchReasons.push(`同考统考 ${kj.subjPro2Code} 零重学成本`);
+      else if (k0.subjPro2Code === '408' && cPro2 >= 0.9) switchReasons.push(`408 可直接降维覆盖其《${kj.subjPro2Name}》`);
+      else if (cPro2 >= 0.85) switchReasons.push(`专业课《${kj.subjPro2Name}》核心书目高度同源`);
+      if (k0.subjMathOrPro1Code === '301' && kj.subjMathOrPro1Code === '302') switchReasons.push('数一可无损降维转考数二');
+      else if (cMath === 1) switchReasons.push(`业务课一同为 ${kj.subjMathOrPro1Code}`);
+      switchReasons.push(`统考净剩 ${kj.netUnifiedQuota} 人 · ${kj.firstChoiceProtection === 'strong' ? '强保护一志愿' : '复试规范'}`);
+
+      scored.push({
+        version: ESCAPE_POD_VERSION,
+        compatibility: Math.min(100, Math.round(rawCompat * 100)),
+        switchSummary: switchReasons.join('；'),
+        entry: cand,
+      });
+    }
+
+    return scored
+      .sort((a, b) => b.compatibility - a.compatibility || b.entry.kaoyan.netUnifiedQuota - a.entry.kaoyan.netUnifiedQuota)
+      .slice(0, limit);
+  }
+
+  function evaluateDualHedge(profile = {}, prefs = {}, catalog = D.postgrad || {}, now = new Date()) {
+    const tuimianGate = evaluateTuimianGate(profile, prefs, catalog);
+    const baoyanRanked = matchBaoyanBatches(profile, prefs, catalog, now);
+    const kaoyanRanked = matchKaoyanPrograms(profile, prefs, catalog, now);
+
+    const kaoyanByProg = new Map(kaoyanRanked.map(k => [k.program.id, k]));
+    const bestBatchByProg = new Map();
+    for (const b of baoyanRanked) {
+      if (b.band === 'blocked' || b.batch.youyingValidity === 'lecture_only') continue;
+      const prev = bestBatchByProg.get(b.program.id);
+      if (!prev || (b.batch.stage === 'pre_tuimian' && prev.batch.stage !== 'pre_tuimian') || b.score > prev.score) {
+        bestBatchByProg.set(b.program.id, b);
+      }
+    }
+
+    const dualTargets = [];
+    for (const [progId, byEntry] of bestBatchByProg.entries()) {
+      const kyEntry = kaoyanByProg.get(progId);
+      if (!kyEntry || kyEntry.band === 'blocked') continue;
+      if (kyEntry.kaoyan.netUnifiedQuota < 6 || kyEntry.kaoyan.firstChoiceProtection === 'weak_prefers_transfer') continue;
+
+      const quotaBonus = kyEntry.kaoyan.netUnifiedQuota >= 15 ? 1.0 : 0.82;
+      const overlapRatio = kyEntry.kaoyan.isNationalUnifiedPro ? 0.82 : 0.76;
+      const dualScore = Math.round(
+        0.35 * byEntry.score +
+        0.35 * quotaBonus * kyEntry.score +
+        0.30 * (overlapRatio * 100)
+      );
+      dualTargets.push({
+        program: byEntry.program,
+        university: byEntry.university,
+        baoyanEntry: byEntry,
+        kaoyanEntry: kyEntry,
+        overlapPercent: Math.round(overlapRatio * 100),
+        dualScore,
+        rationale: `进可冲 ${byEntry.batch.stage === 'pre_tuimian' ? '8–9月预推免' : '夏令营'}，退可 10 月无缝一志愿统考同院（统考净剩 ${kyEntry.kaoyan.netUnifiedQuota} 人，专业课复习复用率 ${Math.round(overlapRatio * 100)}%）`,
+      });
+    }
+
+    dualTargets.sort((a, b) => b.dualScore - a.dualScore || a.program.id.localeCompare(b.program.id));
+
+    const fam = normalizePostgradMajorFamily(profile.major || '');
+    const sharedModulesByFam = {
+      cs: ['高等数学 & 线性代数核心题型', '数据结构与算法上机（兼顾夏令营机试与408/专业课）', '操作系统与计算机网络核心问答', '六级/考研英语长难句与口语自我介绍'],
+      ee_auto: ['高等数学 & 线性代数', '信号与系统 / 自动控制原理 / 模数电主干推导', '嵌入式/电赛课设复盘问答', '英语阅读与文献翻译'],
+      law_pub: ['法理学与宪法学核心框架', '民法学与刑法学主干法条案例分析', '课程论文/模拟法庭陈述材料', '英语阅读与法学双语词汇'],
+      econ_fin: ['微积分/线性代数/概率统计（或396数学逻辑）', '宏微观经济学与公司金融/货币银行学', '实证计量小论文复盘', '英语听说读写'],
+      med_pharm: ['生理学·生物化学·病理学主干机制（兼顾预推免问答与306西综）', '内外科临床见习病例分析', '医学专业英语文献精读'],
+    };
+    const sharedCore = sharedModulesByFam[fam] || [
+      '业务课一基础（数学或学科基础理论主干）',
+      '本专业 2–3 门核心主干课知识图谱（同时作为预推免面试抽题与统考专业课一轮复习）',
+      '英语阅读理解与 3 分钟中英文学术自我介绍',
+    ];
+
+    const year = now.getUTCFullYear() + (now.getUTCMonth() >= 10 ? 1 : 0);
+    const decisionGates = [
+      {
+        id: 'dual_gate_0715',
+        date: `${year}-07-15`,
+        title: '边缘双线锚点① · 大三下期末出分重算名次',
+        detail: '核对最新教务排名与综测加分：若挺进安全区则主攻预推免；若拉大至截线 5 名以外则将 75% 时间切入统考强化。',
+      },
+      {
+        id: 'dual_gate_0918',
+        date: `${year}-09-18`,
+        title: '边缘双线锚点② · 本校推免资格公示止损日',
+        detail: '进名单 → 全力决战预推免与 9·28 九推；未递补进名单 → 当日零内耗启动考研政治与历年真题套卷（数学/英语/专业课已在暑期完成首轮！）。',
+      },
+      {
+        id: 'dual_gate_1020',
+        date: `${year}-10-20`,
+        title: '边缘双线锚点③ · 结合10月推免实招核验统考真名额并锁定一志愿',
+        detail: '在 10/24 研招网报名截止前，核查目标专业扣除当年推免接收后的统考剩余真名额，若有推免吃满则一键切至同考纲逃生舱。',
+      },
+    ];
+
+    return {
+      version: DUAL_HEDGE_VERSION,
+      tuimianGate,
+      sharedOverlapPercent: 78,
+      moduleSplit: {
+        sharedCore,
+        baoyanLightOnly: ['基于已有课设/竞赛整理一页式入营简历与 5 页项目 PPT（控制在总精力 15% 内）'],
+        deferAfterSept18: ['考研思想政治理论选择题速刷与肖四/肖八大题背诵', '目标统考院校近 10 年真题全真限时套卷'],
+      },
+      dualTargets: dualTargets.slice(0, 12),
+      decisionGates,
+    };
+  }
+
+  function similarPostgradCases(profile = {}, cases = [], { programId = null, track = null, applicantGroupId = null, posLimit = 4, cautionLimit = 4, minSimilarity = 0 } = {}) {
+    if (applicantGroupId) {
+      const portfolio = cases.filter(c => c.applicantGroupId === applicantGroupId)
+        .sort((a, b) => a.id.localeCompare(b.id));
+      return { positives: portfolio, cautions: [], portfolio };
+    }
+    const userSchool = resolveDomesticUniversity(profile.school || '', D.postgrad?.universities || []);
+    const userTier = mapTierForPostgrad(userSchool);
+    const rankInfo = extractPostgradRankInfo(profile);
+    const userFam = normalizePostgradMajorFamily(profile.major || '');
+
+    const pool = cases.filter(c =>
+      (!programId || c.programId === programId) &&
+      (!track || c.track === track)
+    );
+
+    const POS_SET = new Set(['baoyan_iron_offer', 'baoyan_waitlist_admitted', 'kaoyan_first_admitted', 'kaoyan_transfer_admitted']);
+    const ranked = pool.map(item => {
+      const tierSim = item.undergradTier === userTier ? 1
+        : (['211', 'double_first_class'].includes(item.undergradTier) && ['211', 'double_first_class'].includes(userTier)) ? 0.9
+        : (['c9', '985'].includes(item.undergradTier) && ['c9', '985'].includes(userTier)) ? 0.85 : 0.35;
+      const rankSim = rankInfo.pct != null && item.rankPercent != null
+        ? Math.exp(-Math.abs(rankInfo.pct - item.rankPercent) / 8)
+        : 0.65;
+      const famSim = item.majorFamily === userFam ? 1 : (ABROAD_MAJOR_EQUIV[userFam] || []).includes(item.majorFamily) ? 0.75 : 0.3;
+      const softSim = item.highlights?.length && hasHardcoreExperience(profile) ? 1 : 0.5;
+      const similarity = Math.round(35 * tierSim + 30 * rankSim + 25 * famSim + 10 * softSim);
+      return { ...item, similarity };
+    }).filter(x => x.similarity >= minSimilarity)
+      .sort((a, b) => b.similarity - a.similarity || a.id.localeCompare(b.id));
+
+    return {
+      version: POSTGRAD_CASE_SIM_VERSION,
+      positives: ranked.filter(x => POS_SET.has(x.outcome)).slice(0, posLimit),
+      cautions: ranked.filter(x => !POS_SET.has(x.outcome)).slice(0, cautionLimit),
+      portfolio: [],
+    };
+  }
+
+  function buildPostgradMilestones(postgradState = {}, catalog = D.postgrad || {}, now = new Date()) {
+    const milestones = [];
+    const uniMap = new Map((catalog.universities || []).map(u => [u.id, u]));
+    const progMap = new Map((catalog.programs || []).map(p => [p.id, p]));
+    const batchMap = new Map((catalog.baoyanBatches || []).map(b => [b.id, b]));
+    const year = now.getUTCFullYear() + (now.getUTCMonth() >= 10 ? 1 : 0);
+
+    for (const item of postgradState.baoyanBoard || []) {
+      const bId = typeof item === 'string' ? item : item?.batchId;
+      const b = batchMap.get(bId);
+      if (!b) continue;
+      const p = progMap.get(b.programId);
+      const u = p ? uniMap.get(p.universityId) : null;
+      const label = `${u?.shortName || ''}·${p?.majorName || '保研批次'} (${b.stage === 'pre_tuimian' ? '预推免' : b.stage === 'summer_camp' ? '夏令营' : '推免'})`;
+      if (b.deadlineDate) {
+        milestones.push({
+          id: 'pgr_by_ddl_' + b.id,
+          source: 'postgrad_deadline',
+          path: 'baoyan',
+          programId: b.programId,
+          title: label + ' · 报名截止',
+          detail: b.youyingValidity === 'iron_offer' ? '💎 铁优营批次 · 请提前备妥排名证明与代表作' : '注意核对优营效力与参营考核时间',
+          deadline: b.deadlineDate,
+          hours: 3,
+        });
+      }
+    }
+
+    if ((postgradState.baoyanBoard || []).length > 0) {
+      milestones.push({
+        id: 'pgr_jiutui_0928',
+        source: 'postgrad_deadline',
+        path: 'baoyan',
+        title: '全国研招网推免服务系统开放（9·28 九推决战）',
+        detail: '核查手里铁优营与候补递补序位，严防确认死线过期踏空',
+        deadline: `${year}-09-28`,
+        hours: 4,
+      });
+    }
+
+    const primaryId = postgradState.kaoyanShortlist?.primaryProgramId;
+    if (primaryId && progMap.has(primaryId)) {
+      const p = progMap.get(primaryId);
+      const u = uniMap.get(p.universityId);
+      milestones.push(
+        {
+          id: 'pgr_ky_reg_' + primaryId,
+          source: 'postgrad_deadline',
+          path: 'kaoyan',
+          programId: primaryId,
+          title: `考研正式报名锁定一志愿：${u?.shortName || ''}·${p.majorName}`,
+          detail: '报名截止前核对 10 月推免实际占用后的统考净名额；若有突变可启用同考纲逃生舱',
+          deadline: `${year}-10-20`,
+          hours: 2,
+        },
+        {
+          id: 'pgr_ky_exam_' + primaryId,
+          source: 'postgrad_deadline',
+          path: 'kaoyan',
+          programId: primaryId,
+          title: `全国硕士研究生统考初试：${u?.shortName || ''}·${p.majorName}`,
+          detail: '两天四科硬仗，按拆解目标分配速稳扎稳打',
+          deadline: `${year}-12-20`,
+          hours: 16,
+        }
+      );
+    }
+
+    if (postgradState.enableDualGates || postgradState.mode === 'dual_hedge') {
+      for (const g of evaluateDualHedge({}, {}, catalog, now).decisionGates) {
+        milestones.push({
+          id: 'pgr_' + g.id,
+          source: 'postgrad_deadline',
+          path: 'baoyan',
+          title: g.title,
+          detail: g.detail,
+          deadline: g.date,
+          hours: 2,
+        });
+      }
+    }
+
+    return milestones;
+  }
+
+  function collectGroundedPostgradMaterials(profile = {}) {
+    const seen = new Set();
+    const materials = [];
+    const rawList = [
+      ...(Array.isArray(profile.evidences) ? profile.evidences : []),
+      ...(Array.isArray(profile.achievements) ? profile.achievements : []),
+    ];
+    for (const item of rawList) {
+      if (!item || typeof item.id !== 'string' || !item.id || seen.has(item.id)) continue;
+      const title = String(item.title || '').trim();
+      if (!title) continue;
+      seen.add(item.id);
+      const metrics = (Array.isArray(item.metrics) ? item.metrics : [])
+        .filter(m => m?.verified === true && m.label && m.value !== undefined && String(m.value).trim() !== '')
+        .map(m => `${m.label}：${m.value}`);
+      const desc = String(item.description || item.desc || '').trim();
+      const hasUnfilledPlaceholder = /\[待补充/.test(desc) || !metrics.length;
+      materials.push({
+        evidenceId: item.id,
+        title,
+        type: item.type || '项目',
+        desc: desc || '[待补充项目过程描述]',
+        metrics: hasUnfilledPlaceholder && !metrics.length ? ['[待补充实测数据]'] : metrics,
+      });
+    }
+    const verifiedCourses = (profile.courses || [])
+      .filter(c => ['已通过', '已修', 'completed'].includes(c.status))
+      .map(c => c.name || courseName(c.id))
+      .filter(Boolean)
+      .slice(0, 8);
+    return { materials, verifiedCourses };
+  }
+
+  function buildPostgradColdEmail(profile = {}, program, university = null, labSignal = null) {
+    const { materials, verifiedCourses } = collectGroundedPostgradMaterials(profile);
+    const rankInfo = extractPostgradRankInfo(profile);
+    const uniName = university?.nameZh || '贵校';
+    const labName = labSignal?.groupOrDirection || `${program.collegeName}${program.majorName}方向`;
+    const topics = (labSignal?.researchTopics || []).slice(0, 3).join('、') || program.majorName;
+
+    const lines = [
+      `# 保研有据套磁邮件草稿 & 一页式学术简历提纲`,
+      ``,
+      `**邮件标题建议**：【2027推免自荐】${profile.school || '[本科院校]'}-${profile.major || '[本科专业]'}-[本人姓名]${rankInfo.pct != null ? `-排名前${rankInfo.pct}%` : ''}-向往${labName}`,
+      ``,
+      `## 正文草稿（严守事实边界 · 零夸大吹嘘）`,
+      `尊敬的老师，您好！`,
+      ``,
+      `我是${profile.school || '[本科院校]'}${profile.major || '[本科专业]'}专业的本科生，目前前五/六学期成绩排名为 ${rankInfo.position && rankInfo.total ? `${rankInfo.position}/${rankInfo.total}（前 ${rankInfo.pct}%）` : '[待填入教务排名/总人数]'}${profile.gpa != null ? `，均分 ${profile.gpa}` : ''}，预计可顺利取得本校推荐免试资格。`,
+      ``,
+      `通过学院官网与近期学术发表了解到课题组在 **${topics}** 方向的研究工作。在精读了课题组近期代表作后，我对 [请阅读导师近2年1篇代表作摘要后填入具体契合思考] 十分感兴趣，希望能有机会在 ${uniName}${program.collegeName}（${program.majorCode} ${program.majorName}）攻读研究生。`,
+      ``,
+      `本科期间我已扎实修读了 **${verifiedCourses.join('、') || '[待补充已修核心专业课]'}** 等主干课程，并围绕相关方向完成了以下可核验实践：`,
+      ...(materials.length
+        ? materials.map((m, idx) => `${idx + 1}. **${m.title}**（绑定证据 \`${m.evidenceId}\`）：${m.desc.slice(0, 110)}；核心量化结果：${m.metrics.join('；')}。`)
+        : ['1. [待从经历工坊补充至少 1 段可核验课设/科研/竞赛经历，指标处保留 [待补充实测数据]]']),
+      ``,
+      `随信附上我的个人简历、成绩单与代表项目代码/文档链接。冒昧致信，恳请老师拨冗审阅，不知课题组今年是否还有推免/预推免招生名额？非常期待能得到向您进一步汇报请教的机会！`,
+      ``,
+      `祝老师科研工作顺利！`,
+    ];
+
+    return {
+      programId: program.id,
+      labId: labSignal?.id || null,
+      verifiedCourses,
+      materials,
+      markdown: lines.join('\n') + '\n',
+    };
+  }
+
+  function buildKaoyanRetestKit(profile = {}, program, university = null, kaoyan = null) {
+    const { materials, verifiedCourses } = collectGroundedPostgradMaterials(profile);
+    const uniName = university?.nameZh || '目标院校';
+    const lines = [
+      `# 考研复试逆袭弹药包（一页纸陈述提纲 + 项目深挖防穿帮问答卡）`,
+      ``,
+      `**报考目标**：${uniName} · ${program.collegeName} · ${program.majorCode} ${program.majorName}（初复试权重 ${kaoyan?.initVsRetestWeight || '以当年复试方案为准'}）`,
+      ``,
+      `## 一、 3–5 分钟复试个人陈述（PPT 四页黄金结构）`,
+      `1. **第一页 · 学业底盘与初试专业素养**：本科就读于 ${profile.school || '[本科院校]'} ${profile.major || '[本科专业]'}，重点修读 ${verifiedCourses.join('、') || '[待补充核心专业课]'}。`,
+      `2. **第二/三页 · 本科代表性动手项目/竞赛实证（复试导师最看重！）**：`,
+      ...(materials.length
+        ? materials.map(m => `   - **${m.title}**（\`${m.evidenceId}\`）：本人负责模块与工程闭环 → 实测指标：${m.metrics.join('；')}`)
+        : ['   - [待关联本科毕业设计选题或课程设计，缺失指标保留 [待补充实测数据]，严禁编造未做过的实验]']),
+      `3. **第四页 · 研究生阶段读研规划**：结合本专业培养方向，入学前半年拟补齐的文献阅读与工具链计划。`,
+      ``,
+      `## 二、 复试评委高频追问「防穿帮」自检卡`,
+      ...(materials.length
+        ? materials.slice(0, 3).map((m, i) => [
+            `### 追问点 ${i + 1}：针对《${m.title}》`,
+            `- **必问问题 A**：“在这个项目里，哪一部分代码/实验是你独立完成的？遇到了什么最棘手的 Bug 或瓶颈？”`,
+            `- **必问问题 B**：“你提到的成效指标（${m.metrics.join('；')}）是在什么测试集或工况下测出来的？对比基线方法提升了多少？”`,
+          ].join('\n'))
+        : [`- **冷启动策略**：若暂无科研竞赛，请立即将《毕业设计开题》或 1 门核心专业课大作业整理出可运行演示与流程图，坦诚展示工程动手诚意。`]),
+    ];
+
+    return {
+      programId: program.id,
+      verifiedCourses,
+      materials,
+      markdown: lines.join('\n') + '\n',
+    };
+  }
+
+  /* ==================== Universal Curriculum Parser (Isomorphic) ==================== */
+  const CC_CURRICULUM_PARSER = (() => {
+    /**
+     * Course Compass · Universal Chinese University Curriculum Parser
+     *
+     * Handles:
+     *  1. Coordinate-aware PDF tables (pdfjs-dist items with x/y/width across ALL pages)
+     *     - Multi-line headers, vertically centered wrapped course names (Voronoi row bands)
+     *     - Vertical merged `课程性质` sidebar reconstruction
+     *     - Continuation-page column inheritance (e.g. Page 6 -> Page 7)
+     *     - Multiple tables per page (e.g. semester-by-semester tables)
+     *     - Automatic rejection of cover pages, 培养目标, 毕业要求, 支撑矩阵图, 内涵观测点,
+     *       拓扑图, 学时学分比例汇总表, 小计/合计/总计, 脚注说明
+     *  2. Structured DOCX XML `<w:tbl>` tables
+     *  3. CSV / TSV / Markdown / pipe-delimited tables with header auto-detection
+     *  4. Pasted plain-text course lists & section-filtered curriculum text
+     */
+
+    const CURRICULUM_PARSER_VERSION = 'curriculum-parser-2.0';
+
+    const CODE_RE = /^[A-Za-z]{0,5}\d{5,14}(?:[-_]\d{1,2})?$/;
+    const CODE_EMBED_RE = /\b([A-Za-z]{0,4}\d{6,14}(?:[-_]\d{1,2})?)\b/;
+    const CREDIT_RE = /^\d{1,2}(?:\.\d{1,2})?$/;
+    const HOURS_RE = /^(?:\d{1,4}(?:\+\d{1,2}[Ww周])?|\d{1,2}[Ww周]|\/|-|—)$/;
+    const TERM_RE = /^(?:[1-8](?:\s*[-–—~～、,，]\s*[1-8])*|第?[一二三四五六七八1-8]学期(?:[、,，]\s*第?[一二三四五六七八1-8]学期)*|秋|春|夏|短)$/;
+
+    const NON_COURSE_PAGE_RE = /(?:课程体系支撑毕业要求矩阵|毕业要求.*矩阵图|课程.*毕业要求.*对应关系|内涵观测点|分解权重|专业课程体系拓扑图|课程体系拓扑图|图例说明|毕业要求指标点分解)/;
+    const SUMMARY_TABLE_TITLE_RE = /^(?:学时学分分配表|学分结构(?:汇总)?表|学分分配(?:汇总)?表|各类课程学分(?:比例|分布)表|课程结构及学分比例表|教学进程总体安排表)$/;
+    const SUBTOTAL_ROW_RE = /^(?:小\s*计|合\s*计|总\s*计|[A-Za-z]\s*类\s*合\s*计|必修小计|选修小计|限选小计|通识.*小计|专业.*小计|实践.*小计|毕业生学分最低要求|毕业最低学分|总学分要求|合计\s*[（(])/;
+    const TABLE_STOP_RE = /^(?:注\s*[:：]|说明\s*[:：]|【(?:专业方向|注|说明|毕业要求)】|建议按方向选课|四年学制本科培养方案|附\s*件\s*\d|一、|二、|三、|四、|五、|六、|七、|八、|九、|十、)/;
+
+    const NON_COURSE_NAME_EXACT = new Set([
+      '课程', '课程名', '课程名称', '课程编号', '课程代码', '课程性质', '课程类别', '课程类型', '课程模块',
+      '总学分', '总学分数', '学分', '学分数', '总学时', '总学时数', '学时', '学时数', '学时分配', '时数分配',
+      '讲授', '讲授学时', '理论', '理论学时', '实验', '实践', '实验学时', '实践学时', '上机', '周数',
+      '开课学期', '学期', '建议修读学期', '考核方式', '备注', '说明', '序号', '比例', '占比',
+      '必修', '选修', '限选', '任选', '必修课', '选修课', '必修课程', '选修课程', '专业选修课', '专业方向选修课',
+      '通识教育课程', '通识必修课程', '通识选修课程', '学科基础教育课程', '学科基础课程', '学科基础课',
+      '专业教育课程', '专业核心课程', '专业必修课程', '实践教学环节', '素质拓展课程', '挑战性课程', '专业高阶课程',
+      '跨学科交叉融合课程', '个性化发展与素质拓展课程', '通识教育选修课程', '理论教学', '实践教学',
+      '培养方案', '本科培养方案', '专业培养方案', '专业基本信息', '专业培养目标', '培养目标', '毕业要求',
+      '毕业和学位要求', '学位要求', '主要实践教学环节', '学生在校课程安排', '学时学分分配表',
+      '工程知识', '问题分析', '设计/开发解决方案', '研究', '使用现代工具', '工程与社会',
+      '环境和可持续发展', '环境与可持续发展', '职业规范', '个人和团队', '个人团队', '沟通', '项目管理', '终身学习',
+      '分解权重', '内涵观测点', '图例说明', '基本学分', '总学分', '个性素质拓展学分', '理论课程', '实践环节',
+      '小计', '合计', '总计', '做中学', '专业方向', '方向选修课', '其它素质拓展课程',
+    ]);
+
+    const NON_COURSE_NAME_PATTERNS = [
+      /签\s*字\s*$/,
+      /培养方案(?:[（(][^）)]*[）)])?$/,
+      /^(?:附件|附表)\s*\d/,
+      /^(?:第\s*[1-8一二三四五六七八]\s*学年|第\s*[1-8一二三四五六七八]\s*学期)/,
+      /^(?:专业名称|专业代码|学院名称|学科门类|专业类别|学制|授予学位|培养目标|毕业要求|注|说明)\s*[:：]?/,
+      /^(?:能够|具备|掌握|理解|培养|树立|适应|具有|通过|运用|遵循|遵从|坚持|弘扬|成为|修满|符合|建议|具体|详见|见附件|预期学生|毕业生应|本专业学生|选修其它|选修其他|学校相关|其它素质|其他素质|由.{2,}组成|其中[（(]?\d)/,
+      /(?:复杂工程问题|社会主义核心价值观|社会主义事业建设者|社会责任感|职业道德和规范|可持续发展的影响|授予.*学士学位|本科毕业证书|培养方案规定的|教务部在每个学期|不参与毕业要求达成评价|最低要求为|至少修读\s*\d+|每学年不少于|等\s*\d+\s*大?模块课程组成|其它学科专业的挑战类|其它素质拓展课程)/,
+      /[。！？!?]/,
+      /^[（(]?\d{1,2}[)）.]\s*(?:工程知识|问题分析|设计|研究|使用现代工具|工程与社会|环境|职业规范|个人|沟通|项目管理|终身学习)/,
+      /^[A-Za-z]\s*[:：]/,
+      /^(?:大学|学院|系|教务处|教务部)$/,
+      /(?:大学|学院)$/,
+      /^[\d\s.\-–—+*/%≥≤()（）:：,，、Ww周●◎√]+$/,
+      /^(?:义思想概论|义理论体系概论|统设计与实践|热学基础|礼仪沟通|目管理|理学|纲要|论类|合实践|践类|持续发展|与实践|计|程|课)$/,
+    ];
+
+    function normalizeCurriculumCourseKey(name) {
+      return String(name || '')
+        .normalize('NFKC')
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, '')
+        .replace(/[（(]/g, '(')
+        .replace(/[）)]/g, ')');
+    }
+
+    function cleanCourseNameText(raw) {
+      let s = String(raw || '')
+        .replace(/\r?\n/g, '')
+        .replace(/\u00a0/g, ' ')
+        .replace(/^["'《<【]+|["'》>】]+$/g, '')
+        .replace(/^[•●·\-*]+\s*/, '')
+        .trim();
+      // Remove spaces adjacent to CJK characters, Chinese/ASCII parens, slashes, hyphens
+      s = s
+        .replace(/([\u4e00-\u9fff])\s+([\u4e00-\u9fff])/g, '$1$2')
+        .replace(/([\u4e00-\u9fff])\s+([A-Za-z0-9（(])/g, '$1$2')
+        .replace(/([A-Za-z0-9）)])\s+([\u4e00-\u9fff])/g, '$1$2')
+        .replace(/([（(])\s+/g, '$1')
+        .replace(/\s+([）)])/g, '$1')
+        .replace(/\s*([/／])\s*/g, '$1')
+        .replace(/\s{2,}/g, ' ')
+        .replace(/[。；;，,、]+$/, '')
+        .trim();
+      // Fix accidental leading/trailing orphan punctuation
+      s = s.replace(/^[,，、;；:：]+/, '').trim();
+      return s;
+    }
+
+    function joinCellFragments(parts) {
+      const clean = (parts || []).map(p => String(p || '').trim()).filter(Boolean);
+      if (!clean.length) return '';
+      let out = clean[0];
+      for (let i = 1; i < clean.length; i++) {
+        const prev = out;
+        const next = clean[i];
+        const needSpace = /[A-Za-z]$/.test(prev) && /^[A-Za-z]/.test(next);
+        out += (needSpace ? ' ' : '') + next;
+      }
+      return cleanCourseNameText(out);
+    }
+
+    function normalizeCategoryLabel(rawCat, note = '', tableTitle = '') {
+      const s = `${rawCat || ''} ${tableTitle || ''}`.replace(/\s+/g, '');
+      const n = String(note || '').replace(/\s+/g, '');
+      if (/专业方向选修|专业选修/.test(s)) return '专业选修';
+      if (/挑战性/.test(s) || /挑战性/.test(n)) return '挑战性选修';
+      if (/专业高阶|高阶/.test(s) || /高阶|做中学/.test(n)) return '专业高阶选修';
+      if (/跨学科/.test(s)) return '跨学科选修';
+      if (/素质拓展/.test(s)) return '素质拓展';
+      if (/实践教学|独立设实验|实践环节|集中实践/.test(s)) return '实践环节';
+      if (/学科基础|大类基础|专业基础/.test(s)) return '学科基础';
+      if (/专业教育|专业核心|专业必修/.test(s)) {
+        return /选修/.test(n) && !/必修/.test(s) ? '专业选修' : '专业必修';
+      }
+      if (/通识教育|通识/.test(s)) {
+        if (/选修/.test(s) || (/选修/.test(n) && !/必修/.test(s))) return '通识选修';
+        return '通识必修';
+      }
+      if (/公共必修|公共基础/.test(s)) return '通识必修';
+      if (/公共选修|任意选修|公选/.test(s)) return '通识选修';
+      if (/必修/.test(s)) return '专业必修';
+      if (/选修|限选/.test(s)) return '专业选修';
+      if (/A方向|B方向|C方向|方向选修|[ABC]限选|[ABC]选修/.test(n)) return '专业选修';
+      return '';
+    }
+
+    function inferRequiredType(cat, rawNature, note) {
+      const combo = `${rawNature || ''} ${note || ''} ${cat || ''}`.replace(/\s+/g, '');
+      if (/限选/.test(combo)) return '限选';
+      if (/选修|挑战性|高阶|跨学科|素质拓展/.test(combo) && !/必修/.test(rawNature || '')) return '选修';
+      if (/必修|学科基础|专业核心|实践环节/.test(combo)) return '必修';
+      return '必修';
+    }
+
+    function isLikelyNonCourseName(name, { hasCode = false, fromStructuredTable = false } = {}) {
+      const s = cleanCourseNameText(name);
+      if (!s || s.length < 2) return true;
+      if (s.length > (hasCode ? 42 : 34)) return true;
+      const compact = s.replace(/\s+/g, '');
+      if (NON_COURSE_NAME_EXACT.has(compact)) return true;
+      if (SUBTOTAL_ROW_RE.test(compact)) return true;
+      if (!hasCode && CODE_RE.test(compact)) return true;
+      // Unbalanced trailing/leading fragments
+      const openCn = (s.match(/（/g) || []).length, closeCn = (s.match(/）/g) || []).length;
+      const openEn = (s.match(/\(/g) || []).length, closeEn = (s.match(/\)/g) || []).length;
+      if (Math.abs(openCn - closeCn) > 0 || Math.abs(openEn - closeEn) > 0) {
+        // Allow minor typos only if coded and readable, otherwise reject broken wrap fragment
+        if (!hasCode) return true;
+      }
+      // Reject multi-clause prose
+      if ((s.match(/[，,、]/g) || []).length >= 2 && !/[（(][^）)]*[，,、][^）)]*[）)]/.test(s)) return true;
+      for (const pat of NON_COURSE_NAME_PATTERNS) {
+        if (pat.test(s) || pat.test(compact)) {
+          // Genuine courses rarely end with 学院/大学 unless it's e.g. 大学物理 / 大学英语 (starts with 大学, doesn't end with 大学)
+          return true;
+        }
+      }
+      // If not from a structured table and not coded, require at least 2 CJK chars or clear English course words
+      if (!fromStructuredTable && !hasCode) {
+        const cjkCount = (s.match(/[\u4e00-\u9fff]/g) || []).length;
+        if (cjkCount < 2 && !/^[A-Za-z][A-Za-z0-9+#.\s-]{2,30}$/.test(s)) return true;
+      }
+      return false;
+    }
+
+    function parseCreditValue(raw) {
+      const s = String(raw || '').replace(/\s+/g, '').replace(/学分$/, '');
+      if (!CREDIT_RE.test(s)) return null;
+      const v = Number(s);
+      return Number.isFinite(v) && v > 0 && v <= 30 ? v : null;
+    }
+
+    function parseTermValue(raw) {
+      const full = String(raw || '').replace(/\s+/g, '');
+      if (!full || /学时|周|学分|次|不少于|≥|≤/.test(full)) return null;
+      const s = full.replace(/^第/, '').replace(/学期$/, '');
+      if (!s) return null;
+      const rangeM = s.match(/^([1-8])[-–—~～]([1-8])$/);
+      if (rangeM) return `${rangeM[1]}-${rangeM[2]}`;
+      const listM = s.match(/^([1-8](?:[、,，][1-8])+)$/);
+      if (listM) return listM[1].replace(/[,，]/g, '、');
+      const singleM = s.match(/^([1-8])$/);
+      if (singleM) return Number(singleM[1]);
+      const cnMap = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8 };
+      if (cnMap[s]) return cnMap[s];
+      return null;
+    }
+
+    function extractCurriculumMetadata(fullText, fileName = '') {
+      const text = String(fullText || '');
+      const head = text.slice(0, 6000);
+      const meta = {
+        school: '',
+        college: '',
+        major: '',
+        majorCode: '',
+        version: '',
+        totalCredits: null,
+        durationYears: null,
+        coreCourseNames: [],
+      };
+
+      // School name (usually near top of cover page or in "《XX大学本科生...》")
+      const schoolLineMatch = head.match(/(?:^|\n)\s*([\u4e00-\u9fff]{2,14}(?:大学|学院))\s*(?:\n|$)/);
+      if (schoolLineMatch && !/(?:机械|电子|信息|计算|经济|管理|理学|文法|工程|能源|材料|航空|化工|艺术|外语|软件|建筑|土木|电气|自动化|医学|农学|教育|法学|金融|商)学院$/.test(schoolLineMatch[1])) {
+        meta.school = schoolLineMatch[1].trim();
+      }
+      if (!meta.school) {
+        const ruleSchool = head.match(/《\s*([\u4e00-\u9fff]{2,14}(?:大学|学院))(?:本科生|学生|学士|学位)/);
+        if (ruleSchool) meta.school = ruleSchool[1].trim();
+      }
+
+      // College
+      const collegeM = head.match(/学\s*院\s*(?:名\s*称)?\s*[:：]?\s*([\u4e00-\u9fff]{2,16}(?:学院|学部|系))/)
+        || head.match(/学院\s*[:：]\s*([\u4e00-\u9fff]{2,14})/);
+      if (collegeM) {
+        meta.college = /学院$|学部$|系$/.test(collegeM[1]) ? collegeM[1].trim() : `${collegeM[1].trim()}学院`;
+      }
+
+      // Major
+      const majorM = head.match(/专\s*业\s*名\s*称\s*[:：]?\s*([\u4e00-\u9fffA-Za-z（）()]{2,20})/)
+        || head.match(/([\u4e00-\u9fff]{2,18})专业(?:本科)?培养方案/)
+        || String(fileName || '').match(/([\u4e00-\u9fff]{2,18})专业(?:本科)?培养方案/);
+      if (majorM) {
+        meta.major = majorM[1].replace(/\s+/g, '').replace(/(?:本科)?培养方案$/, '').trim();
+      }
+
+      // Major code
+      const codeM = head.match(/专\s*业\s*代\s*码\s*[:：]?\s*(\d{6}[A-Za-z]?)/);
+      if (codeM) meta.majorCode = codeM[1].trim();
+
+      // Version
+      const verM = head.match(/[（(]\s*(20\d{2}\s*(?:版|级))\s*[）)]/)
+        || String(fileName || '').match(/[（(]?\s*(20\d{2}\s*(?:版|级))\s*[）)]?/)
+        || head.match(/(20\d{2})\s*版\s*本科培养方案/);
+      if (verM) meta.version = verM[1].replace(/\s+/g, '') + (/版$|级$/.test(verM[1].trim()) ? '' : '版');
+
+      // Total graduation credits
+      const crM = text.match(/修满本培养方案规定的\s*(\d{2,3}(?:\.\d)?)\s*学分/)
+        || text.match(/毕业生学分最低要求[^\d\n]{0,12}(\d{2,3}(?:\.\d)?)/)
+        || text.match(/总学分(?:要求)?(?:为|[:：])\s*(\d{2,3}(?:\.\d)?)\s*学分?/);
+      if (crM) meta.totalCredits = Number(crM[1]);
+
+      // Duration
+      const durM = head.match(/学制\s*[:：]\s*(\d)\s*年/);
+      if (durM) meta.durationYears = Number(durM[1]);
+
+      // Core courses section ("四、专业核心课程" / "专业核心课程") — used ONLY for tagging isCore (and fallback if no tables exist)
+      const coreSec = text.match(/(?:[一二三四五六七八九十]+、|\d+[.、])\s*(?:专业核心课程|核心课程|主干课程|专业主干课程)\s*\n([\s\S]{10,900}?)(?=\n\s*(?:[一二三四五六七八九十]+、|\d+[.、]|附\s*件))/);
+      if (coreSec) {
+        const body = coreSec[1].replace(/\r?\n/g, '').replace(/\s+/g, '').replace(/等[。.]?$/, '');
+        meta.coreCourseNames = body
+          .split(/[、,，;；]+/)
+          .map(cleanCourseNameText)
+          .filter(n => n && !isLikelyNonCourseName(n));
+      }
+
+      return meta;
+    }
+
+    /* ==================== Coordinate-Aware PDF Table Parser ==================== */
+
+    function classifyHeaderText(raw) {
+      const s = String(raw || '').replace(/\s+/g, '');
+      if (!s) return null;
+      if (/比例|占比|%/.test(s)) return 'ratio';
+      if (/课程性质|课程类别|课程类型|课程模块|修读性质|模块/.test(s)) return 'nature';
+      if (/课程编号|课程代码|课号|课程号/.test(s)) return 'code';
+      if (/课程名称|课程中文名|课程名/.test(s)) return 'name';
+      if (/总学分数|总学分|学分数|学分/.test(s)) return 'credit';
+      if (/总学时数|总学时|学时数|学时\(周数\)|学时（周数）|学时/.test(s) && !/讲授|理论|实验|实践|上机|分配/.test(s)) return 'hours';
+      if (/讲授|理论/.test(s)) return 'lecture';
+      if (/实验|实践|上机/.test(s)) return 'lab';
+      if (/开课学期|建议修读学期|修读学期|推荐学期|开课时间|学期/.test(s)) return 'term';
+      if (/备注|说明|考核方式|考核|修读要求/.test(s)) return 'note';
+      if (/^性质$|^类别$/.test(s)) return 'nature';
+      if (/^编号$|^代码$/.test(s)) return 'code';
+      if (/^名称$|^课程$/.test(s)) return 'name';
+      return null;
+    }
+
+    function buildSimpleLines(items, yTol = 3.5) {
+      const clean = (items || [])
+        .filter(it => it && typeof it.str === 'string' && it.str.trim())
+        .map(it => ({
+          str: it.str,
+          x: Number(it.x ?? it.transform?.[4] ?? 0),
+          y: Number(it.y ?? it.transform?.[5] ?? 0),
+          w: Math.max(0, Number(it.w ?? it.width ?? 0)),
+          h: Math.max(6, Number(it.h ?? it.height ?? Math.abs(it.transform?.[3] ?? 10) ?? 10)),
+        }));
+      const rows = [];
+      const sorted = [...clean].sort((a, b) => (Math.abs(b.y - a.y) > yTol ? b.y - a.y : a.x - b.x));
+      for (const it of sorted) {
+        let target = null;
+        for (const r of rows) {
+          if (Math.abs(r.y - it.y) <= yTol) { target = r; break; }
+        }
+        if (!target) {
+          target = { y: it.y, items: [] };
+          rows.push(target);
+        }
+        target.items.push(it);
+      }
+      rows.sort((a, b) => b.y - a.y);
+      for (const r of rows) {
+        r.items.sort((a, b) => a.x - b.x);
+        let text = '';
+        let prevEnd = null;
+        for (const it of r.items) {
+          const gap = prevEnd !== null ? it.x - prevEnd : 0;
+          text += (gap > 6 && text && !/\s$/.test(text) ? ' ' : '') + it.str;
+          prevEnd = it.x + it.w;
+        }
+        r.text = text.trim();
+      }
+      return rows;
+    }
+
+    function isNonCourseMatrixOrDiagramPage(pageText, items) {
+      const dotCount = (items || []).filter(it => /^[●◎√○■◆]$/.test(String(it.str || '').trim())).length;
+      if (dotCount >= 8) return true;
+      if (NON_COURSE_PAGE_RE.test(pageText)) return true;
+      return false;
+    }
+
+    function detectHeaderBlocksOnPage(items, pageHeight) {
+      // Find every anchor item that looks like `课程名称` / `课程名`
+      const nameAnchors = items.filter(it => {
+        const s = it.str.replace(/\s+/g, '');
+        return /^(?:课程名称|课程名|课程中文名|CourseName)$/i.test(s);
+      });
+      // Also handle vertically split `课程` + `名称`
+      if (!nameAnchors.length) {
+        for (const it of items) {
+          if (it.str.replace(/\s+/g, '') === '课程') {
+            const below = items.find(o => o !== it && o.str.replace(/\s+/g, '') === '名称' && Math.abs(o.x - it.x) < 18 && it.y - o.y > 4 && it.y - o.y < 24);
+            if (below) nameAnchors.push({ ...it, y: (it.y + below.y) / 2, str: '课程名称' });
+          }
+        }
+      }
+      if (!nameAnchors.length) return [];
+
+      // Deduplicate anchors close in y (same header band)
+      nameAnchors.sort((a, b) => b.y - a.y);
+      const uniqAnchors = [];
+      for (const a of nameAnchors) {
+        if (!uniqAnchors.some(u => Math.abs(u.y - a.y) < 30)) uniqAnchors.push(a);
+      }
+
+      const headers = [];
+      for (const anchor of uniqAnchors) {
+        // Reject bottom-rotated matrix headers (e.g. Page 10 y=102)
+        if (anchor.y < Math.min(160, pageHeight * 0.22)) continue;
+        // Collect header items in [anchor.y - 24, anchor.y + 20] that aren't course codes/data
+        const bandTop = anchor.y + 20;
+        const bandBottom = anchor.y - 24;
+        const bandItems = items.filter(it => {
+          if (it.y > bandTop || it.y < bandBottom) return false;
+          const s = it.str.replace(/\s+/g, '');
+          if (CODE_RE.test(s)) return false;
+          if (/^(?:学时分配|时数分配)$/.test(s)) return false;
+          return true;
+        });
+
+        // Cluster horizontally by x-overlap or center proximity
+        const byX = [...bandItems].sort((a, b) => a.x - b.x);
+        const clusters = [];
+        for (const it of byX) {
+          const itCenter = it.x + it.w / 2;
+          const itRight = it.x + Math.max(it.w, 8);
+          let matched = null;
+          for (const cl of clusters) {
+            const overlaps = it.x <= cl.xRight + 6 && itRight >= cl.xLeft - 6;
+            const closeCenter = Math.abs(itCenter - cl.xCenter) <= 14;
+            if (overlaps || closeCenter) { matched = cl; break; }
+          }
+          if (!matched) {
+            clusters.push({
+              xLeft: it.x,
+              xRight: itRight,
+              xCenter: itCenter,
+              yTop: it.y,
+              yBottom: it.y,
+              items: [it],
+            });
+          } else {
+            matched.items.push(it);
+            matched.xLeft = Math.min(matched.xLeft, it.x);
+            matched.xRight = Math.max(matched.xRight, itRight);
+            matched.xCenter = (matched.xLeft + matched.xRight) / 2;
+            matched.yTop = Math.max(matched.yTop, it.y);
+            matched.yBottom = Math.min(matched.yBottom, it.y);
+          }
+        }
+
+        const cols = [];
+        let hasRatio = false;
+        for (const cl of clusters) {
+          cl.items.sort((a, b) => (Math.abs(b.y - a.y) > 3 ? b.y - a.y : a.x - b.x));
+          const label = cl.items.map(i => i.str.trim()).join('').replace(/\s+/g, '');
+          const role = classifyHeaderText(label);
+          if (role === 'ratio') hasRatio = true;
+          if (role) {
+            cols.push({ role, label, xLeft: cl.xLeft, xRight: cl.xRight, xCenter: cl.xCenter, yBottom: cl.yBottom });
+          }
+        }
+
+        const roles = new Set(cols.map(c => c.role));
+        if (hasRatio && !roles.has('code') && !roles.has('term')) continue;
+        if (!roles.has('name')) continue;
+        if (!roles.has('code') && !roles.has('credit') && !roles.has('hours') && !roles.has('term')) continue;
+
+        // Deduplicate same role (keep leftmost for nature/code/name/credit, rightmost for note/term)
+        const dedupCols = [];
+        const seenRoles = new Set();
+        for (const c of cols.sort((a, b) => a.xCenter - b.xCenter)) {
+          if (seenRoles.has(c.role)) continue;
+          seenRoles.add(c.role);
+          dedupCols.push(c);
+        }
+
+        const headerBottomY = Math.min(...dedupCols.map(c => c.yBottom)) - 4;
+        // Detect table title / semester header immediately above this header band
+        const titleItems = items.filter(it => it.y > bandTop && it.y <= bandTop + 55);
+        const titleLines = buildSimpleLines(titleItems, 4).map(l => l.text);
+        const tableTitle = titleLines.join(' ').trim();
+        if (SUMMARY_TABLE_TITLE_RE.test(tableTitle.replace(/\s+/g, ''))) continue;
+
+        let sectionTerm = null;
+        const parenSemM = tableTitle.match(/[（(]\s*第\s*([1-8一二三四五六七八])\s*学期\s*[）)]/);
+        const yearSemM = tableTitle.match(/第\s*([1-4一二三四])\s*学年\s*第\s*([1-2一二])\s*学期/);
+        const plainSemM = tableTitle.match(/第\s*([1-8一二三四五六七八])\s*学期/);
+        if (parenSemM) {
+          sectionTerm = parseTermValue(parenSemM[1]);
+        } else if (yearSemM) {
+          const yVal = parseTermValue(yearSemM[1]);
+          const sVal = parseTermValue(yearSemM[2]);
+          if (typeof yVal === 'number' && typeof sVal === 'number') sectionTerm = (yVal - 1) * 2 + sVal;
+        } else if (plainSemM) {
+          sectionTerm = parseTermValue(plainSemM[1]);
+        }
+
+        headers.push({
+          headerTopY: bandTop,
+          headerBottomY,
+          cols: dedupCols,
+          tableTitle,
+          sectionTerm,
+        });
+      }
+      return headers.sort((a, b) => b.headerTopY - a.headerTopY);
+    }
+
+    function refineColumnBounds(cols, dataItems, pageWidth) {
+      const sorted = [...cols].sort((a, b) => a.xCenter - b.xCenter);
+      const byRole = new Map(sorted.map(c => [c.role, { ...c }]));
+
+      // Anchor `code` column bounds using real course code items in the data region
+      if (byRole.has('code')) {
+        const codeCol = byRole.get('code');
+        const codeHits = dataItems.filter(it => {
+          const s = it.str.replace(/\s+/g, '');
+          return CODE_RE.test(s) && Math.abs((it.x + it.w / 2) - codeCol.xCenter) <= 55;
+        });
+        if (codeHits.length >= 2) {
+          const minX = Math.min(...codeHits.map(i => i.x));
+          const maxX = Math.max(...codeHits.map(i => i.x + Math.max(i.w, 42)));
+          codeCol.dataMinX = minX;
+          codeCol.dataMaxX = maxX;
+        }
+      }
+
+      // Anchor `credit` column bounds using real credit numbers near credit header
+      if (byRole.has('credit')) {
+        const crCol = byRole.get('credit');
+        const crHits = dataItems.filter(it => {
+          const s = it.str.replace(/\s+/g, '');
+          return parseCreditValue(s) !== null && Math.abs((it.x + it.w / 2) - crCol.xCenter) <= 28;
+        });
+        if (crHits.length >= 2) {
+          crCol.dataMinX = Math.min(...crHits.map(i => i.x));
+          crCol.dataMaxX = Math.max(...crHits.map(i => i.x + Math.max(i.w, 12)));
+        }
+      }
+
+      const ordered = sorted.map(c => byRole.get(c.role));
+      const bounds = [];
+      for (let i = 0; i < ordered.length; i++) {
+        const cur = ordered[i];
+        const prev = ordered[i - 1] || null;
+        const next = ordered[i + 1] || null;
+
+        let minX = 0;
+        if (prev) {
+          if (cur.role === 'code' && cur.dataMinX != null) {
+            minX = cur.dataMinX - 6;
+          } else if (prev.role === 'code' && prev.dataMaxX != null) {
+            minX = prev.dataMaxX + 4;
+          } else if (cur.role === 'credit' && cur.dataMinX != null) {
+            minX = cur.dataMinX - 8;
+          } else {
+            const prevRight = prev.dataMaxX ?? prev.xRight;
+            const curLeft = cur.dataMinX ?? cur.xLeft;
+            minX = curLeft > prevRight ? (prevRight + curLeft) / 2 : (prev.xCenter + cur.xCenter) / 2;
+          }
+        }
+
+        let maxX = pageWidth + 50;
+        if (next) {
+          if (next.role === 'code' && next.dataMinX != null) {
+            maxX = next.dataMinX - 6;
+          } else if (cur.role === 'code' && cur.dataMaxX != null) {
+            maxX = cur.dataMaxX + 4;
+          } else if (next.role === 'credit' && next.dataMinX != null) {
+            maxX = next.dataMinX - 8;
+          } else {
+            const curRight = cur.dataMaxX ?? cur.xRight;
+            const nextLeft = next.dataMinX ?? next.xLeft;
+            maxX = nextLeft > curRight ? (curRight + nextLeft) / 2 : (cur.xCenter + next.xCenter) / 2;
+          }
+        }
+
+        bounds.push({ role: cur.role, minX, maxX, xCenter: cur.xCenter });
+      }
+      return bounds;
+    }
+
+    function assignColumn(item, colBounds) {
+      const xStart = item.x;
+      const xCenter = item.x + (item.w || 0) / 2;
+      // Prefer column containing item's left anchor for text columns, center for narrow numeric columns
+      for (const b of colBounds) {
+        if (xCenter >= b.minX && xCenter < b.maxX) return b.role;
+      }
+      for (const b of colBounds) {
+        if (xStart >= b.minX && xStart < b.maxX) return b.role;
+      }
+      return null;
+    }
+
+    function reconstructVerticalSidebarCategory(natureItems) {
+      if (!natureItems.length) return '';
+      // Group into vertical x-subcolumns (e.g. x=79 "通识教育课程" + x=99 "必修课程")
+      const subCols = [];
+      for (const it of [...natureItems].sort((a, b) => a.x - b.x)) {
+        let sc = subCols.find(c => Math.abs(c.x - it.x) <= 12);
+        if (!sc) {
+          sc = { x: it.x, items: [] };
+          subCols.push(sc);
+        }
+        sc.items.push(it);
+      }
+      subCols.sort((a, b) => a.x - b.x);
+      return subCols
+        .map(sc => sc.items.sort((a, b) => (Math.abs(b.y - a.y) > 3 ? b.y - a.y : a.x - b.x)).map(i => i.str.trim()).join(''))
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function parseTableSectionItems(sectionItems, headerDef, pageWidth, activeCategoryRef) {
+      if (!sectionItems.length) return [];
+
+      // Exclude bottom page numbers
+      const validItems = sectionItems.filter(it => {
+        if (it.y < 58 && /^(?:\d{1,3}|[IVX]+)$/i.test(it.str.trim())) return false;
+        return true;
+      });
+
+      // First group into simple horizontal lines to find table stop lines & subtotal dividers
+      const simpleLines = buildSimpleLines(validItems, 3.5);
+      let stopY = -Infinity;
+      const dividerYs = [];
+
+      for (const line of simpleLines) {
+        const compact = line.text.replace(/\s+/g, '');
+        if (TABLE_STOP_RE.test(compact) || SUMMARY_TABLE_TITLE_RE.test(compact)) {
+          stopY = Math.max(stopY, line.y + 3);
+          break;
+        }
+        if (/^(?:总\s*计|[A-Za-z]\s*类\s*合\s*计|合\s*计\s*[（(]|毕业生学分最低要求)/.test(compact)) {
+          dividerYs.push(line.y);
+          stopY = Math.max(stopY, line.y + 3);
+          break;
+        }
+        if (SUBTOTAL_ROW_RE.test(compact)) {
+          dividerYs.push(line.y);
+        }
+      }
+
+      const tableItems = validItems.filter(it => it.y > stopY);
+      if (!tableItems.length) return [];
+
+      const colBounds = refineColumnBounds(headerDef.cols, tableItems, pageWidth);
+      const hasCodeCol = colBounds.some(b => b.role === 'code');
+      const hasCreditCol = colBounds.some(b => b.role === 'credit');
+      const natureBound = colBounds.find(b => b.role === 'nature') || null;
+      const codeBound = colBounds.find(b => b.role === 'code') || null;
+      const nameBound = colBounds.find(b => b.role === 'name') || null;
+      const creditBound = colBounds.find(b => b.role === 'credit') || null;
+
+      // Partition table vertically by subtotal dividerYs into category blocks
+      const blockTop = headerDef.headerBottomY + 2;
+      const sortedDividers = [...new Set(dividerYs.filter(y => y > stopY && y < blockTop))].sort((a, b) => b - a);
+      const blockLimits = [blockTop, ...sortedDividers, stopY];
+
+      const extractedRows = [];
+
+      for (let bi = 0; bi < blockLimits.length - 1; bi++) {
+        const yHigh = blockLimits[bi];
+        const yLow = blockLimits[bi + 1];
+        // Exclude items sitting directly on a subtotal divider line
+        const blockItems = tableItems.filter(it => it.y < yHigh - 2 && it.y > yLow + 4);
+        if (!blockItems.length) continue;
+
+        // Reconstruct vertical merged category sidebar for this block
+        let blockRawCat = '';
+        if (natureBound) {
+          const natureItems = blockItems.filter(it => assignColumn(it, colBounds) === 'nature');
+          blockRawCat = reconstructVerticalSidebarCategory(natureItems);
+        }
+        const blockCategory = normalizeCategoryLabel(blockRawCat, '', headerDef.tableTitle)
+          || activeCategoryRef.value
+          || normalizeCategoryLabel('', '', headerDef.tableTitle);
+        if (blockCategory) activeCategoryRef.value = blockCategory;
+
+        // Identify row anchors inside this block!
+        // Priority 1: every item in `code` column matching CODE_RE
+        // Priority 2: every item in `credit` column matching valid numeric credit (handles uncoded rows like 公共艺术课程 / 国家安全教育专题教育, or codeless tables)
+        const anchors = [];
+        const pushAnchor = (y, source) => {
+          const existing = anchors.find(a => Math.abs(a.y - y) <= 6);
+          if (!existing) anchors.push({ y, source });
+          else if (source === 'code' && existing.source !== 'code') {
+            existing.y = y;
+            existing.source = 'code';
+          }
+        };
+
+        if (hasCodeCol) {
+          for (const it of blockItems) {
+            if (assignColumn(it, colBounds) === 'code' && CODE_RE.test(it.str.replace(/\s+/g, ''))) {
+              pushAnchor(it.y, 'code');
+            }
+          }
+        }
+        if (hasCreditCol) {
+          for (const it of blockItems) {
+            if (assignColumn(it, colBounds) === 'credit' && parseCreditValue(it.str) !== null) {
+              // Ensure this isn't a prose block credit (like "由...7大模块... 7") unless there's a clean short name on same y
+              pushAnchor(it.y, 'credit');
+            }
+          }
+        }
+        // Fallback if table has neither code nor credit anchors: use name-column line starts
+        if (!anchors.length && nameBound) {
+          const nameItems = blockItems.filter(it => assignColumn(it, colBounds) === 'name');
+          for (const ln of buildSimpleLines(nameItems, 4)) {
+            if (!isLikelyNonCourseName(ln.text, { fromStructuredTable: true })) pushAnchor(ln.y, 'name');
+          }
+        }
+
+        anchors.sort((a, b) => b.y - a.y);
+        if (!anchors.length) continue;
+
+        // Build Voronoi vertical bands around each anchor (clamped to ±18pt so multi-line wrapped names stick to their anchor, while distant prose notes don't bleed in)
+        for (let ai = 0; ai < anchors.length; ai++) {
+          const ay = anchors[ai].y;
+          const prevY = ai > 0 ? anchors[ai - 1].y : yHigh;
+          const nextY = ai + 1 < anchors.length ? anchors[ai + 1].y : yLow;
+
+          const bandHigh = Math.min(ay + 16, (prevY + ay) / 2);
+          const bandLow = Math.max(ay - 16, (ay + nextY) / 2);
+
+          const rowItems = blockItems.filter(it => it.y <= bandHigh && it.y > bandLow);
+          const cellMap = { nature: [], code: [], name: [], credit: [], hours: [], lecture: [], lab: [], term: [], note: [] };
+          for (const it of rowItems) {
+            const role = assignColumn(it, colBounds);
+            if (role && cellMap[role]) cellMap[role].push(it);
+          }
+
+          const sortCell = arr => arr.sort((a, b) => (Math.abs(b.y - a.y) > 3.5 ? b.y - a.y : a.x - b.x));
+
+          const codeText = sortCell(cellMap.code).map(i => i.str.trim()).join('').replace(/\s+/g, '');
+          const validCode = CODE_RE.test(codeText) ? codeText : '';
+
+          // If no valid code and the code cell contains prose text starting with "由..." or spanning into name, check combined prose guard!
+          const rawCodeAndName = [codeText, ...sortCell(cellMap.name).map(i => i.str.trim())].join('');
+          if (!validCode && /(?:由.{2,}组成|模块课程组成|其它素质拓展|其它学科专业|选修其它|学校相关职能部门|具体开课情况由)/.test(rawCodeAndName)) {
+            continue;
+          }
+
+          // Join name fragments top-to-bottom, left-to-right
+          const nameItems = sortCell(cellMap.name);
+          const nameLines = buildSimpleLines(nameItems, 3.5);
+          const name = joinCellFragments(nameLines.map(l => joinCellFragments(l.items.map(i => i.str))));
+
+          if (!name || isLikelyNonCourseName(name, { hasCode: !!validCode, fromStructuredTable: true })) continue;
+
+          const creditText = sortCell(cellMap.credit).map(i => i.str.trim()).join('').replace(/\s+/g, '');
+          const cr = parseCreditValue(creditText);
+
+          const hoursText = sortCell(cellMap.hours).map(i => i.str.trim()).join('').replace(/\s+/g, '');
+          const hours = HOURS_RE.test(hoursText) && hoursText !== '/' ? hoursText : null;
+
+          const termText = sortCell(cellMap.term).map(i => i.str.trim()).join('');
+          const tm = parseTermValue(termText) ?? headerDef.sectionTerm ?? null;
+
+          const noteText = sortCell(cellMap.note).map(i => i.str.trim()).join(' ').replace(/\s+/g, ' ').trim();
+          const rowNatureText = validCode ? '' : codeText; // e.g., "审美与艺术类", "安全教育类"
+          const cat = normalizeCategoryLabel(blockRawCat || rowNatureText, noteText, headerDef.tableTitle)
+            || blockCategory
+            || '待分类课程';
+          const required = inferRequiredType(cat, blockRawCat || rowNatureText, noteText);
+
+          extractedRows.push({
+            code: validCode || null,
+            n: name,
+            cat,
+            cr,
+            hours,
+            tm,
+            required,
+            note: noteText || null,
+            isSemesterTable: headerDef.sectionTerm != null,
+            conf: 'hi',
+          });
+        }
+      }
+
+      return extractedRows;
+    }
+
+    function mergeParsedCourses(rawCourses, metadata, knownTemplateCourses = []) {
+      const coreKeys = new Set((metadata.coreCourseNames || []).map(normalizeCurriculumCourseKey));
+      const knownByExact = new Map();
+      for (const k of knownTemplateCourses || []) {
+        knownByExact.set(normalizeCurriculumCourseKey(k.n), k);
+      }
+
+      // Prefer master table rows over semester-schedule appendix rows (e.g. Pages 5-9 vs Pages 15-18)
+      const ordered = [
+        ...rawCourses.filter(c => !c.isSemesterTable),
+        ...rawCourses.filter(c => c.isSemesterTable),
+      ];
+
+      const byKey = new Map();
+      const byBaseCode = new Map();
+      const list = [];
+
+      for (const item of ordered) {
+        const cleanName = cleanCourseNameText(item.n);
+        if (!cleanName) continue;
+        const key = normalizeCurriculumCourseKey(cleanName);
+        const baseCode = item.code ? item.code.replace(/[-_]\d{1,2}$/, '').toUpperCase() : '';
+        // Also strip trailing level letters like "高等数学a(1)" -> "高等数学" ONLY for isCore / skill matching, NEVER for overwriting or deduping distinct parts!
+        const strippedForCore = key.replace(/[a-d](?:\(\d+\)|\d+)?$/i, '').replace(/\(\d+\)$/, '');
+        const isCore = coreKeys.has(key) || coreKeys.has(strippedForCore);
+
+        const existing = byKey.get(key) || (baseCode ? byBaseCode.get(baseCode) : null);
+        if (existing) {
+          // Fill missing metadata from semester appendix without overwriting master credits/category
+          if (existing.cr == null && item.cr != null) existing.cr = item.cr;
+          if (existing.tm == null && item.tm != null) existing.tm = item.tm;
+          if (!existing.code && item.code) existing.code = item.code;
+          if (!existing.hours && item.hours) existing.hours = item.hours;
+          if ((!existing.cat || existing.cat === '待分类课程') && item.cat && item.cat !== '待分类课程') existing.cat = item.cat;
+          if (!existing.note && item.note) existing.note = item.note;
+          if (isCore) existing.isCore = true;
+          continue;
+        }
+
+        const exactKnown = knownByExact.get(key) || null;
+        let inferredCat = (item.cat && item.cat !== '待分类课程') ? item.cat : (exactKnown?.cat || '');
+        if (!inferredCat) {
+          if (/(?:思想|马克思|毛泽东|习近平|近代史|近现代史|形势与政策|体育|大学英语|心理|安全教育|美学|艺术|军事|导论)/.test(cleanName)) inferredCat = '通识必修';
+          else if (/(?:实验|实习|课程设计|综合实践|毕业设计|毕业论文|工程训练)/.test(cleanName)) inferredCat = '实践环节';
+          else inferredCat = '专业课程';
+        }
+        const merged = {
+          code: item.code || null,
+          n: cleanName,
+          cat: inferredCat,
+          cr: item.cr ?? exactKnown?.cr ?? null,
+          hours: item.hours || null,
+          tm: item.tm ?? exactKnown?.tm ?? null,
+          required: item.required || '必修',
+          isCore,
+          note: item.note || null,
+          conf: item.conf || 'hi',
+        };
+        byKey.set(key, merged);
+        if (baseCode) byBaseCode.set(baseCode, merged);
+        list.push(merged);
+      }
+
+      return list;
+    }
+
+    /**
+     * Primary coordinate-aware parser for PDF pages extracted from pdfjs-dist.
+     * `pages` is Array<{ pageNum, width, height, items: Array<{ str, x, y, w, h }> }>
+     */
+    function parseCurriculumPdfPages(pages, { fileName = '', knownCourses = [] } = {}) {
+      const allPageTexts = [];
+      const rawCourses = [];
+      let activeHeader = null;
+      const activeCategoryRef = { value: '' };
+      let skippedPages = 0;
+      let tablePages = 0;
+
+      for (const page of pages || []) {
+        const items = (page.items || [])
+          .filter(it => it && typeof it.str === 'string' && it.str.trim())
+          .map(it => ({
+            str: it.str,
+            x: Number(it.x ?? it.transform?.[4] ?? 0),
+            y: Number(it.y ?? it.transform?.[5] ?? 0),
+            w: Math.max(0, Number(it.w ?? it.width ?? 0)),
+            h: Math.max(6, Number(it.h ?? it.height ?? 10)),
+          }));
+        const width = Number(page.width || 595);
+        const height = Number(page.height || 842);
+        const lines = buildSimpleLines(items, 3.5);
+        const pageText = lines.map(l => l.text).join('\n');
+        allPageTexts.push(pageText);
+
+        if (isNonCourseMatrixOrDiagramPage(pageText, items)) {
+          activeHeader = null;
+          activeCategoryRef.value = '';
+          skippedPages++;
+          continue;
+        }
+
+        const headers = detectHeaderBlocksOnPage(items, height);
+        if (headers.length > 0) {
+          tablePages++;
+          for (let hi = 0; hi < headers.length; hi++) {
+            const hdr = headers[hi];
+            const nextHdrTop = hi + 1 < headers.length ? headers[hi + 1].headerTopY + 42 : -Infinity;
+            const sectionItems = items.filter(it => it.y < hdr.headerBottomY && it.y > nextHdrTop);
+            // Reset activeCategory when entering a brand new named table
+            if (hdr.tableTitle && !/续表/.test(hdr.tableTitle)) {
+              activeCategoryRef.value = normalizeCategoryLabel('', '', hdr.tableTitle) || '';
+            }
+            const rows = parseTableSectionItems(sectionItems, hdr, width, activeCategoryRef);
+            rawCourses.push(...rows);
+            activeHeader = rows.length ? hdr : null;
+          }
+          continue;
+        }
+
+        // Check continuation page (no repeated table header, e.g. Page 7 following Page 6!)
+        if (activeHeader && !activeHeader.sectionTerm) {
+          const codeCol = activeHeader.cols.find(c => c.role === 'code');
+          const creditCol = activeHeader.cols.find(c => c.role === 'credit');
+          const topItems = items.filter(it => it.y > height * 0.55);
+          const codeAligned = codeCol
+            ? topItems.filter(it => CODE_RE.test(it.str.replace(/\s+/g, '')) && Math.abs((it.x + it.w / 2) - codeCol.xCenter) <= 60).length
+            : 0;
+          const creditAligned = creditCol
+            ? topItems.filter(it => parseCreditValue(it.str) !== null && Math.abs((it.x + it.w / 2) - creditCol.xCenter) <= 35).length
+            : 0;
+
+          if (codeAligned >= 2 || (codeAligned >= 1 && creditAligned >= 2)) {
+            tablePages++;
+            const continuationHdr = {
+              ...activeHeader,
+              headerTopY: height,
+              headerBottomY: height - 20,
+              tableTitle: '',
+            };
+            const rows = parseTableSectionItems(items, continuationHdr, width, activeCategoryRef);
+            rawCourses.push(...rows);
+            // Stop continuing if page contained 总计 / 注：
+            if (/(?:总\s*计|B\s*类\s*合\s*计|注\s*[:：])/.test(pageText)) {
+              activeHeader = null;
+              activeCategoryRef.value = '';
+            }
+            continue;
+          }
+        }
+
+        activeHeader = null;
+        activeCategoryRef.value = '';
+        skippedPages++;
+      }
+
+      const fullText = allPageTexts.join('\n\n');
+      const metadata = extractCurriculumMetadata(fullText, fileName);
+
+      // If coordinate table extraction succeeded, merge & return high-precision courses
+      if (rawCourses.length >= 3) {
+        const courses = mergeParsedCourses(rawCourses, metadata, knownCourses);
+        return {
+          parserVersion: CURRICULUM_PARSER_VERSION,
+          strategy: 'pdf-coordinate-table',
+          pageCount: (pages || []).length,
+          tablePages,
+          skippedPages,
+          metadata,
+          courses,
+        };
+      }
+
+      // Fallback to structured text parser if PDF didn't contain standard tabular layout
+      const textRes = parseCurriculumText(fullText, { fileName, knownCourses });
+      return {
+        ...textRes,
+        pageCount: (pages || []).length,
+        tablePages,
+        skippedPages,
+      };
+    }
+
+    /* ==================== DOCX XML Table Parser ==================== */
+
+    function decodeXmlEntities(str) {
+      return String(str || '')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;|&apos;/g, "'")
+        .replace(/&#(\d+);/g, (_, d) => String.fromCharCode(Number(d)))
+        .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+    }
+
+    function parseCurriculumDocxXml(documentXml, { fileName = '', knownCourses = [] } = {}) {
+      const xml = String(documentXml || '');
+      const plainText = xml
+        .replace(/<\/w:p>/gi, '\n')
+        .replace(/<[^>]+>/g, '')
+        .replace(/\r/g, '');
+      const metadata = extractCurriculumMetadata(decodeXmlEntities(plainText), fileName);
+
+      const rawCourses = [];
+      const tables = xml.match(/<w:tbl\b[\s\S]*?<\/w:tbl>/gi) || [];
+      let tableCount = 0;
+
+      for (const tbl of tables) {
+        const trList = tbl.match(/<w:tr\b[\s\S]*?<\/w:tr>/gi) || [];
+        const matrix = trList.map(tr => {
+          const tcs = tr.match(/<w:tc\b[\s\S]*?<\/w:tc>/gi) || [];
+          return tcs.map(tc => {
+            const text = tc.replace(/<[^>]+>/g, '');
+            return decodeXmlEntities(text).replace(/\s+/g, ' ').trim();
+          });
+        });
+
+        // Find header row in first 4 rows
+        let hdrIdx = -1;
+        let colMap = null;
+        for (let r = 0; r < Math.min(matrix.length, 4); r++) {
+          const map = mapHeaderCellsToRoles(matrix[r]);
+          if (map && map.name >= 0 && (map.code >= 0 || map.credit >= 0 || map.hours >= 0 || map.term >= 0) && !map.hasRatio) {
+            hdrIdx = r;
+            colMap = map;
+            break;
+          }
+        }
+        if (hdrIdx < 0 || !colMap) continue;
+        tableCount++;
+
+        let activeCat = '';
+        for (let r = hdrIdx + 1; r < matrix.length; r++) {
+          const row = matrix[r];
+          const joined = row.join('').replace(/\s+/g, '');
+          if (!joined || SUBTOTAL_ROW_RE.test(joined) || TABLE_STOP_RE.test(joined)) continue;
+
+          if (colMap.nature >= 0 && row[colMap.nature]) {
+            const mappedCat = normalizeCategoryLabel(row[colMap.nature]);
+            if (mappedCat) activeCat = mappedCat;
+          }
+
+          const rawCode = colMap.code >= 0 ? String(row[colMap.code] || '').replace(/\s+/g, '') : '';
+          const validCode = CODE_RE.test(rawCode) ? rawCode : null;
+          const rawName = cleanCourseNameText(row[colMap.name] || '');
+          if (!rawName || isLikelyNonCourseName(rawName, { hasCode: !!validCode, fromStructuredTable: true })) continue;
+
+          const cr = colMap.credit >= 0 ? parseCreditValue(row[colMap.credit]) : null;
+          const hours = colMap.hours >= 0 && HOURS_RE.test(String(row[colMap.hours] || '').replace(/\s+/g, ''))
+            ? String(row[colMap.hours]).replace(/\s+/g, '')
+            : null;
+          const tm = colMap.term >= 0 ? parseTermValue(row[colMap.term]) : null;
+          const note = colMap.note >= 0 ? String(row[colMap.note] || '').trim() || null : null;
+          const cat = normalizeCategoryLabel(colMap.nature >= 0 ? row[colMap.nature] : '', note || '') || activeCat || '专业课程';
+          const required = inferRequiredType(cat, colMap.nature >= 0 ? row[colMap.nature] : '', note || '');
+
+          rawCourses.push({ code: validCode, n: rawName, cat, cr, hours, tm, required, note, conf: 'hi' });
+        }
+      }
+
+      if (rawCourses.length >= 2) {
+        return {
+          parserVersion: CURRICULUM_PARSER_VERSION,
+          strategy: 'docx-xml-table',
+          tablePages: tableCount,
+          skippedPages: 0,
+          metadata,
+          courses: mergeParsedCourses(rawCourses, metadata, knownCourses),
+        };
+      }
+      return parseCurriculumText(decodeXmlEntities(plainText), { fileName, knownCourses });
+    }
+
+    /* ==================== Universal Text / CSV / TSV / Markdown Parser ==================== */
+
+    function splitDelimitedRow(line) {
+      const trimmed = String(line || '').trim();
+      if (!trimmed) return [];
+      if (trimmed.includes('\t')) return trimmed.split('\t').map(s => s.trim().replace(/^"(.*)"$/, '$1').trim());
+      if (/[|｜]/.test(trimmed)) {
+        return trimmed.replace(/^[|｜]\s*|\s*[|｜]$/g, '').split(/[|｜]/).map(s => s.trim());
+      }
+      if (/[,，]/.test(trimmed)) {
+        // Respect quoted CSV cells
+        const out = [];
+        let cur = '', inQ = false;
+        for (let i = 0; i < trimmed.length; i++) {
+          const ch = trimmed[i];
+          if (ch === '"') { inQ = !inQ; continue; }
+          if (!inQ && (ch === ',' || ch === '，')) { out.push(cur.trim()); cur = ''; }
+          else cur += ch;
+        }
+        out.push(cur.trim());
+        return out;
+      }
+      return trimmed.split(/\s{2,}/).map(s => s.trim());
+    }
+
+    function mapHeaderCellsToRoles(cells) {
+      const map = { nature: -1, code: -1, name: -1, credit: -1, hours: -1, term: -1, note: -1, hasRatio: false };
+      for (let i = 0; i < cells.length; i++) {
+        const role = classifyHeaderText(cells[i]);
+        if (role === 'ratio') map.hasRatio = true;
+        else if (role && map[role] === -1) map[role] = i;
+      }
+      return map;
+    }
+
+    function parseCurriculumText(text, { fileName = '', knownCourses = [] } = {}) {
+      const rawStr = String(text || '').trim();
+      const metadata = extractCurriculumMetadata(rawStr, fileName);
+      if (!rawStr) {
+        return { parserVersion: CURRICULUM_PARSER_VERSION, strategy: 'empty', metadata, courses: [] };
+      }
+
+      const lines = rawStr.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+      // Strategy 1: Structured Delimited Table (CSV / TSV / Markdown / Pipe-separated)
+      let headerIdx = -1;
+      let colMap = null;
+      for (let i = 0; i < Math.min(lines.length, 30); i++) {
+        const cells = splitDelimitedRow(lines[i]);
+        if (cells.length < 2) continue;
+        const map = mapHeaderCellsToRoles(cells);
+        if (map.name >= 0 && !map.hasRatio && (map.code >= 0 || map.credit >= 0 || map.hours >= 0 || map.term >= 0 || cells.length >= 2)) {
+          headerIdx = i;
+          colMap = map;
+          break;
+        }
+      }
+
+      if (headerIdx >= 0 && colMap) {
+        const rawCourses = [];
+        let activeCat = '';
+        for (let i = headerIdx + 1; i < lines.length; i++) {
+          if (/^[-|:\s]+$/.test(lines[i])) continue; // Markdown separator row
+          const cells = splitDelimitedRow(lines[i]);
+          const compact = cells.join('').replace(/\s+/g, '');
+          if (!compact || SUBTOTAL_ROW_RE.test(compact) || TABLE_STOP_RE.test(compact)) continue;
+          if (colMap.nature >= 0 && cells[colMap.nature]) {
+            const mc = normalizeCategoryLabel(cells[colMap.nature]);
+            if (mc) activeCat = mc;
+          }
+          const rawCode = colMap.code >= 0 ? String(cells[colMap.code] || '').replace(/\s+/g, '') : '';
+          const validCode = CODE_RE.test(rawCode) ? rawCode : null;
+          const name = cleanCourseNameText(cells[colMap.name] || '');
+          if (!name || isLikelyNonCourseName(name, { hasCode: !!validCode, fromStructuredTable: true })) continue;
+
+          const cr = colMap.credit >= 0 ? parseCreditValue(cells[colMap.credit]) : null;
+          const hours = colMap.hours >= 0 && HOURS_RE.test(String(cells[colMap.hours] || '').replace(/\s+/g, ''))
+            ? String(cells[colMap.hours]).replace(/\s+/g, '')
+            : null;
+          const tm = colMap.term >= 0 ? parseTermValue(cells[colMap.term]) : null;
+          const note = colMap.note >= 0 ? String(cells[colMap.note] || '').trim() || null : null;
+          const cat = normalizeCategoryLabel(colMap.nature >= 0 ? cells[colMap.nature] : '', note || '') || activeCat || '专业课程';
+          const required = inferRequiredType(cat, colMap.nature >= 0 ? cells[colMap.nature] : '', note || '');
+
+          rawCourses.push({ code: validCode, n: name, cat, cr, hours, tm, required, note, conf: 'hi' });
+        }
+        if (rawCourses.length) {
+          return {
+            parserVersion: CURRICULUM_PARSER_VERSION,
+            strategy: 'delimited-table',
+            metadata,
+            courses: mergeParsedCourses(rawCourses, metadata, knownCourses),
+          };
+        }
+      }
+
+      // Strategy 2: Line-level Course Code Regex Extraction (e.g. copied text from a curriculum PDF table)
+      const codedRows = [];
+      let currentCat = '';
+      for (const line of lines) {
+        const compact = line.replace(/\s+/g, '');
+        if (SUBTOTAL_ROW_RE.test(compact) || TABLE_STOP_RE.test(compact)) continue;
+        const catHint = normalizeCategoryLabel(compact);
+        if (catHint && compact.length <= 16 && !CODE_EMBED_RE.test(line)) {
+          currentCat = catHint;
+          continue;
+        }
+        const m = line.match(CODE_EMBED_RE);
+        if (!m) continue;
+        const code = m[1];
+        const afterCode = line.slice(m.index + code.length).trim();
+        const parts = afterCode.split(/\s+/);
+        const nameTokens = [];
+        let cr = null, tm = null, hours = null, noteTokens = [];
+        let hitNumbers = false;
+        for (const p of parts) {
+          if (!hitNumbers && parseCreditValue(p) !== null) {
+            hitNumbers = true;
+            cr = parseCreditValue(p);
+            continue;
+          }
+          if (!hitNumbers) {
+            nameTokens.push(p);
+          } else {
+            if (!hours && HOURS_RE.test(p) && p !== '/' && Number(p) > 6) hours = p;
+            else if (tm == null && parseTermValue(p) !== null) tm = parseTermValue(p);
+            else if (/限选|选修|必修|做中学|方向/.test(p)) noteTokens.push(p);
+          }
+        }
+        const name = joinCellFragments(nameTokens);
+        if (!name || isLikelyNonCourseName(name, { hasCode: true, fromStructuredTable: true })) continue;
+        const note = noteTokens.join(' ') || null;
+        const cat = normalizeCategoryLabel(currentCat, note || '') || currentCat || '专业课程';
+        codedRows.push({
+          code,
+          n: name,
+          cat,
+          cr,
+          hours,
+          tm,
+          required: inferRequiredType(cat, currentCat, note || ''),
+          note,
+          conf: 'hi',
+        });
+      }
+      if (codedRows.length >= 3) {
+        return {
+          parserVersion: CURRICULUM_PARSER_VERSION,
+          strategy: 'coded-lines',
+          metadata,
+          courses: mergeParsedCourses(codedRows, metadata, knownCourses),
+        };
+      }
+
+      // Strategy 3: Full-document prose — ONLY read explicit course sections (never 培养目标 / 毕业要求!)
+      const isFullCurriculumDoc = /(?:培养目标|毕业要求|授予学位|修满本培养方案)/.test(rawStr) && (metadata.coreCourseNames.length > 0 || rawStr.length > 120);
+      if (isFullCurriculumDoc) {
+        const sectionRows = [];
+        for (const n of metadata.coreCourseNames) {
+          sectionRows.push({ code: null, n, cat: '专业核心课程', cr: null, hours: null, tm: null, required: '必修', note: '核心课程', conf: 'hi' });
+        }
+        const pracSec = rawStr.match(/(?:[一二三四五六七八九十]+、|\d+[.、])\s*(?:主要实践教学环节|实践教学环节|集中实践环节)[^\n]*\n([\s\S]{6,700}?)(?=\n\s*(?:[一二三四五六七八九十]+、|\d+[.、]|附\s*件))/);
+        if (pracSec) {
+          const body = pracSec[1].replace(/\r?\n/g, '').replace(/\s+/g, '').replace(/等[。.]?$/, '');
+          for (const tok of body.split(/[、,，;；]+/)) {
+            const cn = cleanCourseNameText(tok);
+            if (cn && !isLikelyNonCourseName(cn)) {
+              sectionRows.push({ code: null, n: cn, cat: '实践环节', cr: null, hours: null, tm: null, required: '必修', note: null, conf: 'hi' });
+            }
+          }
+        }
+        if (sectionRows.length) {
+          return {
+            parserVersion: CURRICULUM_PARSER_VERSION,
+            strategy: 'document-core-sections',
+            metadata,
+            courses: mergeParsedCourses(sectionRows, metadata, knownCourses),
+          };
+        }
+      }
+
+      // Strategy 4: Short pasted course list (e.g. "数学分析、高等代数、解析几何、常微分方程、概率论")
+      const tokens = rawStr
+        .split(/[\n\r;；、,，|｜\t]+/)
+        .map(s => cleanCourseNameText(s.replace(/^\d{1,3}[.、)\s]+/, '')))
+        .filter(Boolean);
+
+      const knownExactMap = new Map((knownCourses || []).map(k => [normalizeCurriculumCourseKey(k.n), k]));
+      const plainRows = [];
+      for (const t of tokens) {
+        if (isLikelyNonCourseName(t, { hasCode: false, fromStructuredTable: false })) continue;
+        const hit = knownExactMap.get(normalizeCurriculumCourseKey(t)) || null;
+        const looksCourse = !!hit
+          || /(?:学|论|基础|原理|设计|语言|文化|史|法|经济|管理|营销|材料|物理|实验|写作|编程|导论|系统|工程|网络|算法|结构|电路|控制|信号|机器|智能|数据|开发|测试|英语|体育|思政|马克思|心理|力学|制图|实训|实习|实践|分析|代数|几何|方程|概率|统计|传感|仿真|制造|电子|电工|机电|液压|传动|数控|嵌入式|单片机|微机|接口|通信|自动|优化|诊断|振动)/.test(t);
+        if (!looksCourse) continue;
+        plainRows.push({
+          code: null,
+          n: hit ? hit.n : t,
+          cat: hit ? hit.cat : '待核对课程',
+          cr: hit ? hit.cr : null,
+          hours: null,
+          tm: hit ? hit.tm : null,
+          required: '必修',
+          note: null,
+          conf: hit ? 'hi' : 'mid',
+        });
+      }
+
+      return {
+        parserVersion: CURRICULUM_PARSER_VERSION,
+        strategy: 'plain-course-list',
+        metadata,
+        courses: mergeParsedCourses(plainRows, metadata, knownCourses),
+      };
+    }
+    return { CURRICULUM_PARSER_VERSION, normalizeCurriculumCourseKey, cleanCourseNameText, joinCellFragments, normalizeCategoryLabel, inferRequiredType, isLikelyNonCourseName, parseCreditValue, parseTermValue, extractCurriculumMetadata, parseCurriculumPdfPages, parseCurriculumDocxXml, parseCurriculumText };
+  })();
+
   window.CC = {
+    ...CC_CURRICULUM_PARSER,
+    TUIMIAN_GATE_VERSION,
+    BAOYAN_MATCH_VERSION,
+    KAOYAN_MATCH_VERSION,
+    ESCAPE_POD_VERSION,
+    DUAL_HEDGE_VERSION,
+    POSTGRAD_CASE_SIM_VERSION,
+    NEWLY_APPROVED_2025_TUIMIAN_SET,
+    resolveDomesticUniversity,
+    extractPostgradRankInfo,
+    normalizePostgradMajorFamily,
+    evaluateTuimianGate,
+    evaluateBaoyanBatch,
+    matchBaoyanBatches,
+    auditBaoyanBoard,
+    decomposeKaoyanTargetScores,
+    evaluateKaoyanProgram,
+    matchKaoyanPrograms,
+    recommendEscapePods,
+    evaluateDualHedge,
+    similarPostgradCases,
+    buildPostgradMilestones,
+    buildPostgradColdEmail,
+    buildKaoyanRetestKit,
     ABROAD_MATCH_VERSION,
     CASE_SIM_VERSION,
     inferSchoolTierFromName,

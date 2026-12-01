@@ -649,4 +649,102 @@ console.log('SMOKE_STUDY_ABROAD_V1');
   assert.equal(ranked210.length, 210);
   assert.ok(abroadMs < 30, `Expected <30ms for 210 programs, got ${abroadMs.toFixed(2)}ms`);
 }
+
+// ============================================================================
+// SMOKE_POSTGRAD_V1: Domestic Graduate Admissions (保研 & 考研) Deterministic Suite
+// ============================================================================
+{
+  const pg = window.CC_DATA.postgrad;
+  assert.ok(pg && pg.programs?.length >= 48, 'Inline postgrad snapshot must cover all 16 major families');
+  assert.equal(new Set(pg.programs.map(p => p.majorFamily)).size, 16, 'Postgrad snapshot must cover all 16 canonical major families');
+  assert.equal(pg.specialTracks.length, 5, 'Postgrad snapshot must include all 5 special push-exemption tracks');
+
+  // 1. Non-tuimian university zero-misguidance gate
+  const nonTmGate = CC.evaluateTuimianGate({ school: '东莞理工学院', major: '机械工程', rank: 1, rankTotal: 120 }, {}, pg);
+  assert.equal(nonTmGate.status, 'NO_SCHOOL_QUALIFICATION');
+  assert.equal(nonTmGate.hasTuimianQual, false);
+
+  // 2. Newly approved 2025 tuimian university myth-buster
+  const new2025Gate = CC.evaluateTuimianGate({ school: '西安邮电大学', major: '计算机科学与技术', rank: 2, rankTotal: 100 }, {}, pg);
+  assert.equal(new2025Gate.hasTuimianQual, true);
+  assert.equal(new2025Gate.isNewlyApproved2025, true);
+
+  // 3. Borderline 211 CS student triggers BORDERLINE_FIGHT + special tracks
+  const borderProfile = {
+    school: '北京邮电大学', major: '软件工程', gpa: 86.5, rank: 22, rankTotal: 100, cet6Score: 540,
+    courses: [{ name: '高等数学', status: '已修' }, { name: '线性代数', status: '已修' }, { name: '数据结构', status: '已修' }, { name: '操作系统', status: '已修' }],
+    achievements: [{ id: 'ev_pg_1', title: '蓝桥杯省一等奖算法项目', type: '竞赛', desc: '负责图论与动态规划模块，[待补充实测数据]', verified: true, metrics: [] }],
+  };
+  const borderGate = CC.evaluateTuimianGate(borderProfile, {}, pg);
+  assert.equal(borderGate.status, 'BORDERLINE_FIGHT');
+  assert.ok(borderGate.matchedSpecialTracks.length >= 3);
+
+  // 4. Constitutional Baoyan rule: non-iron_offer can NEVER enter 'safety' band
+  const byRanked = CC.matchBaoyanBatches(
+    { school: '清华大学', major: '计算机科学与技术', gpa: 94, rank: 2, rankTotal: 150, cet6Score: 620 },
+    {},
+    pg,
+    new Date('2026-12-01T00:00:00Z')
+  );
+  for (const m of byRanked) {
+    if (m.batch.youyingValidity !== 'iron_offer') {
+      assert.notEqual(m.band, 'safety', `Non-iron_offer batch ${m.batch.id} must NEVER enter safety band`);
+    }
+  }
+
+  // 5. Board conflict & anti-pigeon audit
+  const nonIronBatch = byRanked.find(m => m.batch.youyingValidity === 'ranked_waitlist' && m.band !== 'blocked');
+  if (nonIronBatch) {
+    const audit = CC.auditBaoyanBoard([{ batchId: nonIronBatch.batch.id, stageStatus: 'youying' }], byRanked);
+    assert.ok(audit.warnings.some(w => w.code === 'NO_IRON_SAFETY_OFFER'), 'Board with only ranked_waitlist must raise NO_IRON_SAFETY_OFFER');
+  }
+
+  // 6. Cross-major legal hard gates: law bachelor blocked from 035101 法律(非法学); non-clinical blocked from 105101 临床专硕
+  const kyLawGrad = CC.matchKaoyanPrograms({ school: '西南政法大学', major: '法学', courses: [] }, {}, pg);
+  const jmNonLaw = kyLawGrad.find(m => m.program.majorCode === '035101');
+  if (jmNonLaw) assert.equal(jmNonLaw.eligibility.status, 'FAIL', 'Law bachelor must be blocked from 035101 法律(非法学)');
+  const clinProg = kyLawGrad.find(m => m.program.majorCode === '105101');
+  if (clinProg) assert.equal(clinProg.eligibility.status, 'FAIL', 'Non-medical student must be blocked from 105101 临床专硕');
+
+  // 7. Tiny-quota trap & no-dorm cost warning + Escape Pod downward compatibility
+  const kyCs = CC.matchKaoyanPrograms(borderProfile, {}, pg);
+  const tinyTrap = kyCs.find(m => m.kaoyan.netUnifiedQuota <= 3);
+  if (tinyTrap) assert.ok(tinyTrap.riskFlags.some(f => f.code === 'TINY_NET_QUOTA_RISK'));
+  const noDorm = kyCs.find(m => m.program.dormPolicy === 'none_self_rent');
+  if (noDorm) {
+    assert.ok(noDorm.riskFlags.some(f => f.code === 'NO_CAMPUS_DORM_COST_WARN'));
+    assert.ok(noDorm.totalNetCostRmb > noDorm.program.tuitionRmbPerYear * noDorm.program.durationYears - 20000);
+  }
+  const anyCs = kyCs.find(m => m.program.majorFamily === 'cs' && m.band !== 'blocked');
+  if (anyCs) {
+    const pods = CC.recommendEscapePods(anyCs, kyCs, 3);
+    assert.ok(pods.length >= 1, 'CS Kaoyan target should have at least 1 high-quota escape pod');
+  }
+
+  // 8. Dual-Hedge engine + anti-hallucination cold email & retest kit
+  const dual = CC.evaluateDualHedge(borderProfile, {}, pg, new Date('2026-12-01T00:00:00Z'));
+  assert.equal(dual.decisionGates.length, 3);
+  assert.ok(dual.sharedOverlapPercent >= 70);
+  const sampleProg = pg.programs[0];
+  const sampleUni = pg.universities.find(u => u.id === sampleProg.universityId);
+  const coldEmail = CC.buildPostgradColdEmail(borderProfile, sampleProg, sampleUni, pg.labSignals[0]);
+  assert.ok(coldEmail.markdown.includes('[待补充实测数据]') && coldEmail.markdown.includes('代表作'));
+  const retestKit = CC.buildKaoyanRetestKit(borderProfile, sampleProg, sampleUni, pg.kaoyanAdmissions[0]);
+  assert.ok(retestKit.markdown.includes('[待补充实测数据]') && retestKit.markdown.includes('ev_pg_1'));
+
+  // 9. Latency budget: 300+ programs matching must finish in <35ms
+  const benchPg = {
+    ...pg,
+    programs: Array.from({ length: 300 }, (_, i) => ({ ...pg.programs[i % pg.programs.length], id: `pg_b_${i}` })),
+    baoyanBatches: Array.from({ length: 300 }, (_, i) => ({ ...pg.baoyanBatches[i % pg.baoyanBatches.length], id: `by_b_${i}`, programId: `pg_b_${i}` })),
+    kaoyanAdmissions: Array.from({ length: 300 }, (_, i) => ({ ...pg.kaoyanAdmissions[i % pg.kaoyanAdmissions.length], id: `ky_b_${i}`, programId: `pg_b_${i}` })),
+  };
+  CC.matchKaoyanPrograms(borderProfile, {}, benchPg);
+  const pgT0 = performance.now();
+  const benchOut = CC.matchKaoyanPrograms(borderProfile, {}, benchPg);
+  const pgMs = performance.now() - pgT0;
+  assert.equal(benchOut.length, 300);
+  assert.ok(pgMs < 35, `Expected <35ms for 300 postgrad programs, got ${pgMs.toFixed(2)}ms`);
+  console.log('SMOKE_POSTGRAD_V1');
+}
 console.log('SMOKE_OK');

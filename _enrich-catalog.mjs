@@ -13,6 +13,8 @@ import { buildBaselineExperienceRecords } from './_experience-seed-baseline.mjs'
 import { openAbroadDb } from './_abroad-db.mjs';
 import { buildAbroadSnapshot } from './_abroad-snapshot.mjs';
 import { buildBaselineAbroadCatalog } from './_abroad-seed-baseline.mjs';
+import { openPostgradDb } from './_postgrad-db.mjs';
+import { buildPostgradSnapshot } from './_postgrad-snapshot.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -627,6 +629,18 @@ function main() {
     console.log(`[4b] Enriched studyAbroad snapshot: ${snapshot.universities.length} universities, ${snapshot.programs.length} programs, ${snapshot.cases.length} cases`);
   } finally {
     abroadDb.close();
+  }
+
+  const postgradPath = join(ROOT, '_research', 'postgrad.db');
+  if (existsSync(postgradPath)) {
+    const postgradDb = openPostgradDb(postgradPath);
+    try {
+      const pgSnap = buildPostgradSnapshot(postgradDb);
+      if (pgSnap.programs.length) data.postgrad = pgSnap;
+      console.log(`[4c] Enriched postgrad snapshot: ${pgSnap.universities.length} universities, ${pgSnap.programs.length} programs, ${pgSnap.cases.length} cases`);
+    } finally {
+      postgradDb.close();
+    }
   }
 
   // 5. Strict validation before write (throws if invalid)

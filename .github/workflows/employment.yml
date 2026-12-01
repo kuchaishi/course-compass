@@ -21,5 +21,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check:experience
       - run: pnpm check:abroad
+      - run: pnpm check:curriculum
       - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm check:postgrad
       - run: pnpm check:employment
