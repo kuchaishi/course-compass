@@ -1256,8 +1256,10 @@ const parseResumeDate = (value = "", options = {}) => {
     if (day < 1 || day > 31) return "";
     const date = new Date(year, month - 1, day);
     if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return "";
+    if (options.notFuture && date > new Date()) return "";
     return `${year}-${padDateNumber(month)}-${padDateNumber(day)}`;
   }
+  if (options.notFuture) return "";
   return allowYearMonth ? `${year}-${padDateNumber(month)}` : "";
 };
 const extractResumeMonthRangeEnd = (value = "") => {
@@ -1346,7 +1348,7 @@ const extractResumeProfile = (rawText = "") => {
     grade = diff >= 4 ? "大一" : diff === 3 ? "大二" : diff === 2 ? "大三" : diff >= 0 ? "大四" : "";
   }
   const birthdayMatch = text.match(/(?:出生日期|出生年月日|出生年月|生日|date\s+of\s+birth|dob|birthday)\s*[：:|\-]?\s*((?:19|20)\d{2}\s*[年./\-]\s*\d{1,2}\s*月?\s*[./\-]?\s*\d{1,2}\s*日?)/i);
-  const birthday = birthdayMatch ? parseResumeDate(birthdayMatch[1]) : "";
+  const birthday = birthdayMatch ? parseResumeDate(birthdayMatch[1], { notFuture: true }) : "";
   const birthdayPartial = Boolean(birthdayMatch) && !birthday;
   const hours = text.match(/(?:每周可投入|每周投入|周可投入|weekly\s+hours(?:\s+available)?|hours\s+per\s+week)\s*[：:|\-]?\s*(\d+(?:\.\d+)?)\s*(?:小时|h|hrs?)/i)?.[1];
   return {
@@ -3112,7 +3114,7 @@ document.addEventListener("DOMContentLoaded", () => {
       setBirthdayFieldError(control, "");
       return "";
     }
-    const normalized = parseResumeDate(raw);
+    const normalized = parseResumeDate(raw, { notFuture: true });
     if (!normalized) {
       setBirthdayFieldError(control, "请输入真实日期，例如 2003-05-06");
       if (options.report) showToast("出生日期格式不正确，请按 YYYY-MM-DD 填写。");
@@ -3156,7 +3158,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const form = moduleView.querySelector("[data-profile-form]");
       if (!form) return;
       const labels = { school: "学校", major: "专业", grade: "年级", graduation: "毕业年月", degree: "学历", birthday: "出生日期", hours: "每周可投入" };
-      const hasRecognizedValue = Object.keys(labels).some((name) => name === "birthday" ? Boolean(parseResumeDate(parsed.birthday)) : Boolean(parsed[name]));
+      const hasRecognizedValue = Object.keys(labels).some((name) => name === "birthday" ? Boolean(parseResumeDate(parsed.birthday, { notFuture: true })) : Boolean(parsed[name]));
       if (hasRecognizedValue) {
         Object.keys(labels).forEach((name) => {
           const control = form.querySelector(`[name="${name}"]`);
@@ -3168,7 +3170,7 @@ document.addEventListener("DOMContentLoaded", () => {
         let value = parsed[name];
         if (!value) continue;
         if (name === "birthday") {
-          value = parseResumeDate(value);
+          value = parseResumeDate(value, { notFuture: true });
           if (!value) continue;
         }
         const control = form.querySelector(`[name="${name}"]`);
@@ -3187,7 +3189,7 @@ document.addEventListener("DOMContentLoaded", () => {
       let message = filled.length
         ? `已从 ${file.name} 识别 ${filled.length} 项：${filled.join("、")}。`
         : `已读取 ${file.name}，但没有识别到可回填字段。`;
-      if (parsed.birthdayPartial) message += " 出生日期只识别到年月，请补充完整日期。";
+      if (parsed.birthdayPartial) message += " 出生日期未通过完整日期校验，请手动核对。";
       if (missing.length) message += ` 仍需核对：${missing.join("、")}。`;
       setResumeImportNote(message, filled.length ? "success" : "warn");
       showToast(filled.length ? `已识别 ${filled.length} 项档案信息，请核对后保存。` : "未识别到可用字段，请检查简历文本。");
