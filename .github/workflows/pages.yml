@@ -25,7 +25,19 @@ jobs:
       - uses: actions/configure-pages@v5
         with:
           enablement: true
-      - run: mkdir -p _site && cp index.html _site/index.html
+      - name: Validate static site scripts
+        run: |
+          node --check site/app.js
+          node --check site/course-import-utils.js
+      - name: Assemble Pages artifact
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          cp -R site/. _site/
+      - name: Verify Pages artifact
+        run: |
+          test -f _site/index.html
+          test -f _site/assets/lucide.min.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

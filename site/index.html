@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>大学航线 · 可视化首页</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css?v=20261216-hover-nav2">
+  <script defer src="assets/lucide.min.js"></script>
+  <script defer src="assets/catalog-data.js"></script>
+  <script defer src="assets/wechat-catalogue-data.js"></script>
+  <script defer src="assets/wechat-program-details.js"></script>
+  <script defer src="assets/profile-autocomplete-data.js"></script>
+  <script defer src="assets/major-course-data.js?v=20261215-contrast-typography2"></script>
+  <script defer src="course-import-utils.js?v=20261215-contrast-typography2"></script>
+  <script defer src="app.js?v=20261216-hover-nav2"></script>
+</head>
+<body class="home-mode">
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#">
+        <span class="brand-mark"><i data-lucide="compass"></i></span>
+        <span><b>大学航线</b><small>COURSE COMPASS</small></span>
+      </a>
+      <nav aria-label="模块导航">
+        <div class="nav-label">个人事实档案</div>
+        <a class="nav-item active" href="#home" data-page="home" aria-current="page"><i data-lucide="orbit"></i><span>海图首页</span><em>4</em></a>
+        <a class="nav-item" href="#profile" data-page="profile"><i data-lucide="user-round-pen"></i><span>建立档案</span></a>
+        <a class="nav-item" href="#evidence" data-page="evidence"><i data-lucide="sparkles"></i><span>经历工坊</span></a>
+        <a class="nav-item" href="#preview" data-page="preview"><i data-lucide="file-check-2"></i><span>档案预览</span></a>
+        <div class="nav-label">方向探索与规划</div>
+        <a class="nav-item" href="#paths" data-page="paths"><i data-lucide="route"></i><span>路径与诊断</span></a>
+        <a class="nav-item" href="#jobs" data-page="jobs"><i data-lucide="briefcase-business"></i><span>岗位库</span></a>
+        <a class="nav-item" href="#abroad" data-page="abroad"><i data-lucide="graduation-cap"></i><span>留学库</span></a>
+        <a class="nav-item" href="#comps" data-page="comps"><i data-lucide="trophy"></i><span>竞赛库</span></a>
+        <a class="nav-item" href="#roadmap" data-page="roadmap"><i data-lucide="map"></i><span>我的成长路线</span></a>
+        <a class="nav-item" href="#intel" data-page="intel"><i data-lucide="radar"></i><span>实战情报</span><em>12</em></a>
+        <a class="nav-item" href="#conflict" data-page="conflict"><i data-lucide="git-compare-arrows"></i><span>冲突海图</span></a>
+        <div class="nav-label">系统与透明性</div>
+        <a class="nav-item" href="#tech" data-page="tech"><i data-lucide="braces"></i><span>引擎与技术</span></a>
+      </nav>
+      <div class="side-profile">
+        <div class="profile-top">
+          <span class="avatar" data-profile-avatar>临</span>
+          <div><b data-profile-school>临江大学</b><small data-profile-meta>汉语言文学 · 大三</small></div>
+        </div>
+        <div class="path-dots" aria-label="已关注路径"><i class="green" data-path-dot="baoyan"></i><i class="amber" data-path-dot="exam"></i><i class="blue" data-path-dot="job"></i><i class="violet" data-path-dot="abroad"></i></div>
+        <span data-profile-state>档案草稿中 · 57% 已建立</span>
+      </div>
+    </aside>
+    <button class="scrim" type="button" aria-label="关闭导航"></button>
+
+    <main>
+      <header class="topbar">
+        <button class="mobile-menu" type="button" aria-label="打开导航" aria-expanded="false"><i data-lucide="menu"></i></button>
+        <a class="library-brand" href="#home" data-page="home" aria-label="返回大学航线首页">
+          <span class="library-mark"><i data-lucide="compass"></i></span>
+          <span><b>大学航线</b><small>COURSE COMPASS</small></span>
+        </a>
+        <nav class="library-links" aria-label="产品分区">
+          <div class="library-menu" data-library-menu>
+            <button class="library-menu-trigger" type="button" data-library-menu-trigger data-library-nav="profile" aria-expanded="false" aria-haspopup="true" aria-controls="library-menu-profile">个人档案 <i data-lucide="chevron-down"></i></button>
+            <div class="library-menu-panel" id="library-menu-profile" aria-label="个人档案目录">
+              <a href="#profile" data-page="profile"><span class="library-menu-icon"><i data-lucide="user-round-pen"></i></span><span class="library-menu-copy"><b>建立档案</b><small>基础信息与档案完整度</small></span><em>打开</em></a>
+              <a href="#courses" data-page="courses"><span class="library-menu-icon"><i data-lucide="book-open-check"></i></span><span class="library-menu-copy"><b>课程</b><small>专业培养方案与已修课程</small></span><em>打开</em></a>
+              <a href="#skills" data-page="skills"><span class="library-menu-icon"><i data-lucide="sliders-horizontal"></i></span><span class="library-menu-copy"><b>技能</b><small>能力标签与掌握程度</small></span><em>打开</em></a>
+              <a href="#evidence" data-page="evidence"><span class="library-menu-icon"><i data-lucide="sparkles"></i></span><span class="library-menu-copy"><b>经历工坊</b><small>课程、技能与项目成果</small></span><em>打开</em></a>
+              <a href="#preview" data-page="preview"><span class="library-menu-icon"><i data-lucide="file-check-2"></i></span><span class="library-menu-copy"><b>档案预览</b><small>核对信息并确认归档</small></span><em>打开</em></a>
+            </div>
+          </div>
+          <div class="library-menu" data-library-menu>
+            <button class="library-menu-trigger" type="button" data-library-menu-trigger data-library-nav="opportunities" aria-expanded="false" aria-haspopup="true" aria-controls="library-menu-opportunities">探索机会 <i data-lucide="chevron-down"></i></button>
+            <div class="library-menu-panel" id="library-menu-opportunities" aria-label="探索机会目录">
+              <a href="#paths" data-page="paths"><span class="library-menu-icon"><i data-lucide="route"></i></span><span class="library-menu-copy"><b>路径与诊断</b><small>路线选择与下一步动作</small></span><em>打开</em></a>
+              <a href="#jobs" data-page="jobs"><span class="library-menu-icon"><i data-lucide="briefcase-business"></i></span><span class="library-menu-copy"><b>岗位库</b><small>真实岗位与投递看板</small></span><em>打开</em></a>
+              <a href="#abroad" data-page="abroad"><span class="library-menu-icon"><i data-lucide="graduation-cap"></i></span><span class="library-menu-copy"><b>留学库</b><small>项目、案例与录取画像</small></span><em>打开</em></a>
+              <a href="#comps" data-page="comps"><span class="library-menu-icon"><i data-lucide="trophy"></i></span><span class="library-menu-copy"><b>竞赛库</b><small>报名窗口与可复用成果</small></span><em>打开</em></a>
+            </div>
+          </div>
+          <div class="library-menu" data-library-menu>
+            <button class="library-menu-trigger" type="button" data-library-menu-trigger data-library-nav="planning" aria-expanded="false" aria-haspopup="true" aria-controls="library-menu-planning">规划路线 <i data-lucide="chevron-down"></i></button>
+            <div class="library-menu-panel" id="library-menu-planning" aria-label="规划路线目录">
+              <a href="#roadmap" data-page="roadmap"><span class="library-menu-icon"><i data-lucide="map"></i></span><span class="library-menu-copy"><b>成长路线</b><small>本周任务与长期节点</small></span><em>打开</em></a>
+              <a href="#intel" data-page="intel"><span class="library-menu-icon"><i data-lucide="radar"></i></span><span class="library-menu-copy"><b>实战情报</b><small>同起点经验与来源</small></span><em>打开</em></a>
+              <a href="#conflict" data-page="conflict"><span class="library-menu-icon"><i data-lucide="git-compare-arrows"></i></span><span class="library-menu-copy"><b>冲突海图</b><small>多路径时间冲突</small></span><em>打开</em></a>
+            </div>
+          </div>
+          <div class="library-menu" data-library-menu>
+            <button class="library-menu-trigger" type="button" data-library-menu-trigger data-library-nav="transparency" aria-expanded="false" aria-haspopup="true" aria-controls="library-menu-transparency">数据透明 <i data-lucide="chevron-down"></i></button>
+            <div class="library-menu-panel" id="library-menu-transparency" aria-label="数据透明目录">
+              <a href="#tech" data-page="tech"><span class="library-menu-icon"><i data-lucide="braces"></i></span><span class="library-menu-copy"><b>引擎与技术</b><small>数据来源、匹配口径与规则说明</small></span><em>打开</em></a>
+            </div>
+          </div>
+        </nav>
+        <div class="crumbs"><span>航线驾驶舱</span><b>/</b><strong id="page-title">海图首页</strong></div>
+        <div class="topbar-actions">
+          <button class="journey-outline-button global-directory-button" type="button" data-journey-outline-toggle aria-expanded="false" aria-controls="journey-outline-panel">
+            <i data-lucide="list-tree"></i><span>整体目录</span>
+          </button>
+          <span class="date-chip" data-profile-chip><i></i>2026-12-07 · 大三 · 2028 届</span>
+          <button class="assistant" type="button" data-action="open-copilot" aria-haspopup="dialog" aria-controls="copilot-panel"><i data-lucide="message-circle-more"></i>AI 航线参谋</button>
+          <button class="bell" aria-label="信息雷达"><i data-lucide="bell"></i><b>2</b></button>
+        </div>
+      </header>
+
+      <header class="journey-nav" aria-label="建立航线导航">
+        <a class="journey-brand" href="#home" data-page="home" aria-label="返回大学航线首页">
+          <span class="journey-mark"><i data-lucide="compass"></i></span>
+          <span><b>大学航线</b><small>BUILD YOUR ROUTE</small></span>
+        </a>
+        <nav class="journey-progress" aria-label="建立航线步骤">
+          <button type="button" data-journey-step="profile" data-page="profile"><span>01</span><b>基础信息</b></button>
+          <button type="button" data-journey-step="courses" data-page="courses"><span>02</span><b>课程</b></button>
+          <button type="button" data-journey-step="skills" data-page="skills"><span>03</span><b>技能</b></button>
+          <button type="button" data-journey-step="evidence" data-page="evidence"><span>04</span><b>经历工坊</b></button>
+          <button type="button" data-journey-step="preview" data-page="preview"><span>05</span><b>档案预览</b></button>
+        </nav>
+        <div class="journey-nav-actions">
+          <button class="journey-outline-button" type="button" data-journey-outline-toggle aria-expanded="false" aria-controls="journey-outline-panel">
+            <i data-lucide="list-tree"></i><span>整体目录</span><em data-journey-outline-current>01 / 05</em>
+          </button>
+          <a class="journey-back" href="#home" data-page="home">返回航线 <i data-lucide="arrow-up-right"></i></a>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="page-view active" data-view="home">
+        <div class="experience-home">
+          <header class="experience-nav">
+            <span class="experience-scroll-progress" aria-hidden="true"></span>
+            <a class="experience-brand" href="#home" data-page="home" aria-label="大学航线首页">
+              <span class="experience-mark"><i data-lucide="compass"></i></span>
+              <span><b>大学航线</b><small>COURSE COMPASS</small></span>
+            </a>
+            <nav class="experience-links" aria-label="主要导航">
+              <a href="#home-routes">四条路线</a>
+              <a href="#home-product">产品</a>
+              <a href="#home-opportunities">机会</a>
+              <a href="#home-intelligence">情报</a>
+            </nav>
+            <div class="experience-actions">
+              <button class="experience-directory" type="button" data-journey-outline-toggle aria-expanded="false" aria-controls="journey-outline-panel"><i data-lucide="list-tree"></i>整体目录</button>
+              <button class="experience-ai" type="button" data-action="open-copilot"><i data-lucide="message-circle-more"></i>AI 参谋</button>
+            </div>
+          </header>
+
+          <section class="experience-hero" id="home">
+            <img class="experience-hero-image" src="assets/home-route-atlas.png" alt="">
+            <div class="experience-haze" aria-hidden="true"></div>
+            <div class="experience-hero-inner">
+              <div class="experience-hero-copy">
+                <div class="experience-kicker"><span></span>AI UNIVERSITY ROUTING · 2026</div>
+                <h1>让下一步，<br><em>出现在航线上。</em></h1>
+                <p>大学航线把你的课程、技能、经历和截止日连接成一张实时路线图。先看见当前位置，再决定往哪里走。</p>
+                <div class="experience-hero-actions">
+                  <button class="experience-button primary" type="button" data-page="profile">开始建立航线 <i data-lucide="arrow-up-right"></i></button>
+                  <a class="experience-button secondary" href="#home-routes">查看四条路线 <i data-lucide="arrow-down"></i></a>
+                </div>
+                <div class="experience-facts">
+                  <div><b data-home-stat="progress">57%</b><span>档案完整度</span></div>
+                  <div><b>791</b><span>真实岗位</span></div>
+                  <div><b>12240</b><span>留学项目</span></div>
+                  <div><b>971</b><span>录取与拒信案例</span></div>
+                </div>
+              </div>
+              <aside class="experience-route-card" aria-label="当前主航线">
+                <div class="route-card-head"><span>YOUR ACTIVE ROUTE</span><i class="live-dot"></i></div>
+                <div class="route-card-name" data-current-route>留学</div>
+                <div class="route-card-count"><b data-current-days>267</b><span>天后</span></div>
+                <strong data-current-deadline>文书 + 材料窗口</strong>
+                <p data-current-note>现在最值得补的是一段能写进文书的项目证据。</p>
+                <div class="route-switcher" role="group" aria-label="切换路线">
+                  <button type="button" data-path-shortcut="abroad" aria-pressed="true">留学</button>
+                  <button type="button" data-path-shortcut="job" aria-pressed="false">就业</button>
+                  <button type="button" data-path-shortcut="baoyan" aria-pressed="false">保研</button>
+                  <button type="button" data-path-shortcut="exam" aria-pressed="false">考研</button>
+                </div>
+              </aside>
+            </div>
+            <div class="experience-hero-foot">
+              <span>航线会随你的档案持续更新</span>
+              <span>从当前位置开始，不从标准答案开始</span>
+            </div>
+          </section>
+
+          <section class="experience-intro" id="home-about">
+            <div class="experience-wrap">
+              <span class="experience-label">ONE SYSTEM · MANY POSSIBLE FUTURES</span>
+              <h2>不是把选项堆在一起，<br>而是把选择变成下一步。</h2>
+              <div class="experience-intro-grid">
+                <p>你不需要先想清楚整个人生。只需要知道今天缺什么、哪条路线正在逼近节点，以及哪个动作能同时服务多条路。</p>
+                <div class="experience-route-line" aria-hidden="true">
+                  <i></i><i></i><i></i><i></i>
+                  <span>课程</span><span>证据</span><span>机会</span><span>下一站</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="experience-product" id="home-product">
+            <div class="experience-wrap experience-product-grid">
+              <div class="experience-product-copy">
+                <span class="experience-label">THE LIVE ROUTE</span>
+                <h2>一张会随你更新的航线图</h2>
+                <p>档案、课程、技能、经历和截止日共享同一份状态。改一个信息，路径诊断、岗位匹配、选校范围和成长路线一起更新。</p>
+                <ul>
+                  <li>四条路径共用同一份证据</li>
+                  <li>每个机会都带来源与时间</li>
+                  <li>每次建议都回到具体动作</li>
+                </ul>
+                <button class="experience-button primary" type="button" data-page="preview">查看我的航线 <i data-lucide="arrow-up-right"></i></button>
+              </div>
+              <div class="experience-app" role="img" aria-label="大学航线产品界面预览">
+                <div class="experience-app-bar"><i></i><i></i><i></i><span>course-compass / my-route</span></div>
+                <div class="experience-app-body">
+                  <aside class="experience-app-profile">
+                    <span>PROFILE</span>
+                    <b data-profile-school>临江大学</b>
+                    <small data-profile-meta>汉语言文学 · 大三</small>
+                    <div class="app-progress"><i style="width:57%"></i></div>
+                    <em data-home-stat="progress">57%</em>
+                  </aside>
+                  <div class="experience-app-map">
+                    <span>THIS MONTH</span>
+                    <div class="app-map-line"><i></i><i></i><i></i><i></i></div>
+                    <div class="app-map-node node-a"><b>课程</b><small>4 门</small></div>
+                    <div class="app-map-node node-b"><b>证据</b><small>2 段</small></div>
+                    <div class="app-map-node node-c"><b>岗位</b><small>791</small></div>
+                    <div class="app-map-node node-d"><b data-current-route>留学</b><small data-current-deadline>文书窗口</small></div>
+                  </div>
+                  <aside class="experience-app-tasks">
+                    <span>NEXT</span>
+                    <label><input type="checkbox"><i></i>补一门先修课</label>
+                    <label><input type="checkbox"><i></i>整理项目证据</label>
+                    <label><input type="checkbox"><i></i>建立选校对比</label>
+                  </aside>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="experience-routes" id="home-routes">
+            <div class="experience-wrap">
+              <div class="experience-section-head">
+                <span class="experience-label">FOUR ROUTES</span>
+                <h2>四条路，共享同一份证据</h2>
+                <p>换一条路，不需要从头再来。</p>
+              </div>
+              <div class="experience-route-grid">
+                <button class="experience-route-option" type="button" data-path-shortcut="abroad" aria-expanded="false">
+                  <span>01</span><h3>留学</h3><b>267 天</b><p>均分 · 语言 · 项目证据</p><span class="route-base-metrics" data-route-base></span><em>文书与材料窗口</em>
+                  <span class="route-preview" data-route-preview></span>
+                </button>
+                <button class="experience-route-option" type="button" data-path-shortcut="job" aria-expanded="false">
+                  <span>02</span><h3>就业</h3><b>84 天</b><p>实习 · 项目 · 作品</p><span class="route-base-metrics" data-route-base></span><em>暑期实习投递</em>
+                  <span class="route-preview" data-route-preview></span>
+                </button>
+                <button class="experience-route-option" type="button" data-path-shortcut="baoyan" aria-expanded="false">
+                  <span>03</span><h3>保研</h3><b>129 天</b><p>排名 · 绩点 · 科研</p><span class="route-base-metrics" data-route-base></span><em>夏令营报名</em>
+                  <span class="route-preview" data-route-preview></span>
+                </button>
+                <button class="experience-route-option" type="button" data-path-shortcut="exam" aria-expanded="false">
+                  <span>04</span><h3>考研</h3><b>312 天</b><p>择校 · 科目 · 复试</p><span class="route-base-metrics" data-route-base></span><em>正式报名</em>
+                  <span class="route-preview" data-route-preview></span>
+                </button>
+              </div>
+              <div class="experience-opportunity-preview">
+                <div class="opportunity-preview-head">
+                  <div><span>LIVE OPPORTUNITIES</span><b>路线往下，是正在开放的机会</b></div>
+                  <a href="#home-opportunities">查看完整机会 <i data-lucide="arrow-down"></i></a>
+                </div>
+                <div class="opportunity-preview-grid">
+                  <a class="opportunity-preview-card preview-jobs" href="#jobs" data-page="jobs">
+                    <span class="opportunity-preview-kicker"><i data-lucide="briefcase-business"></i>岗位库<em>实时更新</em></span>
+                    <p class="opportunity-preview-description">汇总真实招聘岗位，保留薪资、地点、技能要求与官网来源，方便直接筛选合适机会。</p>
+                    <span class="opportunity-preview-rows">
+                      <span class="opportunity-preview-row"><span><b>内容运营实习生</b><small>美团 · 上海 · 内容运营</small></span><em>内容方向</em></span>
+                      <span class="opportunity-preview-row"><span><b>商业分析暑期实习</b><small>腾讯 · 深圳 · 商业分析</small></span><em>数据方向</em></span>
+                      <span class="opportunity-preview-row"><span><b>增长运营实习生</b><small>小红书 · 上海 · 用户增长</small></span><em>增长方向</em></span>
+                    </span>
+                    <span class="opportunity-preview-action">浏览岗位库 <i data-lucide="arrow-up-right"></i></span>
+                  </a>
+                  <a class="opportunity-preview-card preview-abroad" href="#abroad" data-page="abroad">
+                    <span class="opportunity-preview-kicker"><i data-lucide="graduation-cap"></i>留学库<em>全球项目</em></span>
+                    <p class="opportunity-preview-description">按地区、院校和专业方向查看项目，并对照申请要求、学费与真实录取案例。</p>
+                    <span class="opportunity-preview-rows">
+                      <span class="opportunity-preview-row"><span><b>布里斯托大学</b><small>MSc Computer Science · 英国</small></span><em>英国</em></span>
+                      <span class="opportunity-preview-row"><span><b>查尔姆斯理工大学</b><small>媒体与数字传播 · 瑞典</small></span><em>瑞典</em></span>
+                      <span class="opportunity-preview-row"><span><b>香港中文大学</b><small>传播学硕士 · 中国香港</small></span><em>中国香港</em></span>
+                    </span>
+                    <span class="opportunity-preview-action">浏览留学库 <i data-lucide="arrow-up-right"></i></span>
+                  </a>
+                  <a class="opportunity-preview-card preview-comps" href="#comps" data-page="comps">
+                    <span class="opportunity-preview-kicker"><i data-lucide="trophy"></i>竞赛库<em>窗口提醒</em></span>
+                    <p class="opportunity-preview-description">按专业方向、赛事认可度和备赛周期筛选，找到能沉淀为作品与能力的竞赛。</p>
+                    <span class="opportunity-preview-rows">
+                      <span class="opportunity-preview-row"><span><b>全国大学生广告艺术大赛</b><small>设计 / 传播 · 广告创意</small></span><em>作品型</em></span>
+                      <span class="opportunity-preview-row"><span><b>蓝桥杯</b><small>计算机 / 电子 · 程序设计</small></span><em>技能型</em></span>
+                      <span class="opportunity-preview-row"><span><b>挑战杯</b><small>科研 / 创新 · 项目研究</small></span><em>科研型</em></span>
+                    </span>
+                    <span class="opportunity-preview-action">浏览竞赛库 <i data-lucide="arrow-up-right"></i></span>
+                  </a>
+                </div>
+              </div>
+              <div class="experience-route-sources">
+                <span>公开数据口径</span>
+                <a href="https://k.sina.com.cn/article_6066193547_m16992c48b033019820.html" target="_blank" rel="noopener">留学回国 · 新华社</a>
+                <a href="https://www.news.cn/20261113/3ea12851bcdc47b497022ddd58b6971f/c.html" target="_blank" rel="noopener">考研报名 · 新华网</a>
+                <a href="http://www.moe.gov.cn/jyb_sjzl/sjzl_fztjgb/202506/t20250611_1193760.html" target="_blank" rel="noopener">硕士招生 · 教育部</a>
+                <a href="https://hudong.moe.gov.cn/srcsite/A15/moe_778/s3261/202509/t20250905_1412025.html" target="_blank" rel="noopener">推免资格 · 教育部</a>
+                <a href="http://www.moe.gov.cn/jyb_xwfb/s5147/202504/t20250421_1188124.html" target="_blank" rel="noopener">毕业生规模 · 教育部</a>
+                <small>“案例录取占比”来自站内公开案例样本；2026 届毕业生为教育部预计规模；考研录取率为硕士招生数 ÷ 报名人数的公开口径估算，不等同统考录取率。</small>
+              </div>
+            </div>
+          </section>
+
+          <section class="experience-bento" id="home-opportunities">
+            <div class="experience-wrap">
+              <div class="experience-section-head">
+                <span class="experience-label">ONE PLACE TO MOVE</span>
+                <h2>从探索到行动，都在同一条航线里</h2>
+              </div>
+              <div class="experience-bento-grid">
+                <a class="experience-tile jobs-tile" href="#jobs" data-page="jobs">
+                  <span>真实机会</span><h3>岗位库</h3><p>真实岗位、投递窗口与能力要求集中展示。</p>
+                  <span class="tile-stats"><span><b>791</b><small>在库岗位</small></span><span><b>24+</b><small>覆盖城市</small></span><span><b>12</b><small>岗位方向</small></span></span>
+                  <span class="tile-feed">
+                    <span class="tile-feed-row"><img src="assets/meituan.svg" alt=""><span><b>内容运营实习生</b><small>美团 · 上海 · 2027 届</small></span><em>匹配 82</em></span>
+                    <span class="tile-feed-row"><img src="assets/qq.svg" alt=""><span><b>商业分析暑期实习</b><small>腾讯 · 深圳 · 可转正</small></span><em>匹配 76</em></span>
+                    <span class="tile-feed-row"><img src="assets/xiaohongshu.svg" alt=""><span><b>增长运营实习生</b><small>小红书 · 上海 · 急招</small></span><em>新增</em></span>
+                  </span>
+                  <span class="tile-update">更新至 2026-12-08 · 官网链接可追溯</span>
+                  <div class="tile-logos"><img src="assets/meituan.svg" alt="美团"><img src="assets/qq.svg" alt="腾讯"><img src="assets/xiaohongshu.svg" alt="小红书"></div>
+                </a>
+                <a class="experience-tile abroad-tile" href="#abroad" data-page="abroad">
+                  <span>全球路径</span><h3>留学库</h3><p>项目、申请要求与真实录取案例集中展示。</p>
+                  <span class="tile-stats"><span><b>99</b><small>已验证项目</small></span><span><b>12141</b><small>目录收录</small></span><span><b>973</b><small>经验总数</small></span></span>
+                  <span class="tile-feed">
+                    <span class="tile-feed-row"><img src="assets/bristol-preview.png" alt=""><span><b>布里斯托大学</b><small>MSc Computer Science · 英国</small></span><em>QS 60</em></span>
+                    <span class="tile-feed-row"><img src="assets/chalmers-preview.png" alt=""><span><b>查尔姆斯理工大学</b><small>媒体与数字传播 · 瑞典</small></span><em>欧洲</em></span>
+                    <span class="tile-feed-row"><img src="assets/cuhk-preview.png" alt=""><span><b>香港中文大学</b><small>传播学硕士 · 香港</small></span><em>案例 9</em></span>
+                  </span>
+                  <span class="tile-window-strip"><span><small>英国</small><b>9–10 月</b></span><span><small>北欧</small><b>10–1 月</b></span><span><small>香港</small><b>9–12 月</b></span></span>
+                  <span class="tile-route-tags"><span>英国</span><span>北欧</span><span>香港</span><span>申请窗口错峰</span></span>
+                </a>
+                <a class="experience-tile evidence-tile" href="#evidence" data-page="evidence">
+                  <span>能力证据</span><h3>经历工坊</h3><p>把课程、项目和实习整理成可核验成果。</p>
+                  <span class="tile-stats"><span><b>2</b><small>已核验</small></span><span><b>4</b><small>课程证据</small></span><span><b>5</b><small>技能标签</small></span></span>
+                  <span class="tile-check-list"><span><i></i><b>市场营销期末项目</b><small>竞品分析 · 已核验</small></span><span><i></i><b>校园新媒体运营复盘</b><small>数据结果 · 待补充</small></span></span>
+                  <span class="tile-document"><i></i><i></i><i></i></span>
+                </a>
+                <a class="experience-tile roadmap-tile" href="#roadmap" data-page="roadmap">
+                  <span>下一步</span><h3>成长路线</h3><p>把目标拆成本周可以完成的动作。</p>
+                  <span class="tile-stats"><span><b>3</b><small>本周任务</small></span><span><b>4.5h</b><small>已安排</small></span><span><b>2</b><small>高优先</small></span></span>
+                  <span class="tile-task-list"><span><i></i><b>确认课程与技能证据</b><small>25 分钟 · 本周三</small></span><span><i class="active"></i><b>把课设改成项目案例</b><small>40 分钟 · 高优先</small></span><span><i></i><b>建立 3 个目标岗位</b><small>30 分钟 · 本周日</small></span></span>
+                  <div class="tile-step-line"><i></i><i></i><i></i><i></i></div>
+                </a>
+                <button class="experience-tile ai-tile" type="button" data-action="open-copilot">
+                  <span>AI ROUTE ADVISOR</span><h3>航线参谋</h3><p>结合你的档案和当前页面，直接回答问题。</p>
+                  <span class="tile-ai-demo"><span class="tile-ai-question">我现在最该做什么？</span><span class="tile-ai-answer">先补齐一段项目证据，再匹配岗位。</span></span>
+                  <span class="tile-ai-context"><i></i>已读取当前档案、路径和页面内容</span>
+                  <span class="tile-prompts"><span>帮我推荐适合的岗位</span><span>比较两个留学项目</span><span>解释路径诊断</span></span>
+                </button>
+                <a class="experience-tile comps-tile" href="#comps" data-page="comps">
+                  <span>竞赛与科研</span><h3>竞赛库</h3><p>按报名窗口、专业方向和可复用成果筛选竞赛。</p>
+                  <span class="tile-stats"><span><b>97</b><small>收录竞赛</small></span><span><b>4</b><small>正在报名</small></span><span><b>3</b><small>与档案匹配</small></span></span>
+                  <span class="tile-feed">
+                    <span class="tile-feed-row"><span class="tile-index">01</span><span><b>全国大学生广告艺术大赛</b><small>设计 / 传播 · 6 月截止</small></span><em>匹配 89</em></span>
+                    <span class="tile-feed-row"><span class="tile-index">02</span><span><b>蓝桥杯</b><small>计算机 / 电子 · 省赛报名</small></span><em>可复用</em></span>
+                    <span class="tile-feed-row"><span class="tile-index">03</span><span><b>挑战杯</b><small>科研 / 创新 · 校赛推荐</small></span><em>关注</em></span>
+                    <span class="tile-feed-row"><span class="tile-index">04</span><span><b>全国大学生数学建模竞赛</b><small>数学 / 建模 · 9 月国赛</small></span><em>匹配 86</em></span>
+                    <span class="tile-feed-row"><span class="tile-index">05</span><span><b>中国国际大学生创新大赛</b><small>创新 / 创业 · 校赛推荐</small></span><em>重点</em></span>
+                    <span class="tile-feed-row"><span class="tile-index">06</span><span><b>全国大学生市场调查与分析大赛</b><small>商科 / 数据 · 3 月截止</small></span><em>可复用</em></span>
+                  </span>
+                  <span class="tile-update">97 项目录 · 84 项白名单与 13 项行业赛事 · 官网可追溯</span>
+                </a>
+                <a class="experience-tile intel-tile" href="#intel" data-page="intel">
+                  <span>同起点情报</span><h3>实战情报</h3><p>看相近背景的人如何解决路径冲突、投递和申请问题。</p>
+                  <span class="tile-stats"><span><b>6</b><small>数据源</small></span><span><b>32</b><small>同起点</small></span><span><b>12</b><small>本周更新</small></span></span>
+                  <span class="tile-feed">
+                    <span class="tile-feed-row"><img src="assets/zhihu-preview.png" alt=""><span><b>双非经管如何避开备考与秋招冲突</b><small>知乎 · 匹配 89 · 32 分钟</small></span><em>同起点</em></span>
+                    <span class="tile-feed-row"><img src="assets/nowcoder-preview.png" alt=""><span><b>腾讯商业分析实习一面复盘</b><small>牛客 · SQL / 业务分析</small></span><em>新增</em></span>
+                    <span class="tile-feed-row"><img src="assets/github.svg" alt=""><span><b>2027 夏令营信息追踪仓库</b><small>GitHub · 185 条院校通知</small></span><em>官方源</em></span>
+                    <span class="tile-feed-row"><img src="assets/nowcoder-preview.png" alt=""><span><b>双非计算机零大厂实习：腾讯后端一面二面复盘</b><small>牛客 · 匹配 92 · 45 分钟</small></span><em>同起点</em></span>
+                    <span class="tile-feed-row"><img src="assets/xiaohongshu.svg" alt=""><span><b>双非汉语言文学靠校园账号作品集拿下内容运营</b><small>小红书 · 匹配 87 · 作品集</small></span><em>新增</em></span>
+                    <span class="tile-feed-row"><img src="assets/xiaohongshu.svg" alt=""><span><b>均分 82–86 港新英混申复盘</b><small>小红书 · 匹配 85 · 语言与文书</small></span><em>留学</em></span>
+                  </span>
+                  <span class="tile-update">情报仓共 22 条 · 覆盖 6 类来源 · 最近更新 2026-11-29</span>
+                </a>
+              </div>
+            </div>
+          </section>
+
+          <section class="experience-intelligence" id="home-intelligence">
+            <div class="experience-wrap experience-intelligence-grid">
+              <div class="experience-intelligence-image">
+                <img src="assets/home-route-map-light.png" alt="大学航线四路径地图">
+                <span class="route-map-label">SHARED EVIDENCE MAP</span>
+                <button class="map-hotspot course" type="button" data-map-node="course" aria-label="查看课程项目去向" aria-pressed="true" style="--x:20%;--y:29%"><i></i><span>课程</span></button>
+                <button class="map-hotspot research" type="button" data-map-node="research" aria-label="查看科研实验去向" aria-pressed="false" style="--x:40%;--y:54%"><i></i><span>科研</span></button>
+                <button class="map-hotspot abroad" type="button" data-map-node="abroad" aria-label="查看留学申请去向" aria-pressed="false" style="--x:79%;--y:25%"><i></i><span>留学</span></button>
+                <button class="map-hotspot job" type="button" data-map-node="job" aria-label="查看求职作品去向" aria-pressed="false" style="--x:64%;--y:77%"><i></i><span>就业</span></button>
+              </div>
+              <div class="experience-intelligence-copy">
+                <span class="experience-label">NOT A DASHBOARD</span>
+                <h2>你看到的是选择之间的关系</h2>
+                <p>同一个项目可以服务留学文书、就业简历和保研材料。一次投入，多条路径共享结果。</p>
+                <div class="map-node-panel" data-map-panel data-current="course" aria-live="polite">
+                  <span data-map-kicker>COURSE EVIDENCE</span>
+                  <b data-map-title>课程与排名</b>
+                  <p data-map-copy>课程报告可以拆成研究问题、方法和结果，同时服务保研材料、留学文书与就业作品。</p>
+                  <div class="map-node-tags" data-map-tags><span>保研</span><span>留学</span><span>就业</span></div>
+                </div>
+                <div class="map-outputs">
+                  <div><span>留学</span><b>项目经历 → 文书证据</b></div>
+                  <div><span>就业</span><b>项目复盘 → 作品案例</b></div>
+                  <div><span>保研</span><b>科研成果 → 夏令营材料</b></div>
+                </div>
+                <button class="experience-button secondary" type="button" data-page="paths">打开完整诊断 <i data-lucide="arrow-up-right"></i></button>
+              </div>
+            </div>
+          </section>
+
+          <footer class="experience-footer">
+            <div class="experience-wrap">
+              <div class="experience-footer-top">
+                <h2>先从这里，走出一条自己的路。</h2>
+                <button class="experience-button primary" type="button" data-page="profile">建立我的航线 <i data-lucide="arrow-up-right"></i></button>
+              </div>
+              <div class="experience-footer-bottom">
+                <a class="experience-brand" href="#home" data-page="home"><span class="experience-mark"><i data-lucide="compass"></i></span><span><b>大学航线</b><small>COURSE COMPASS</small></span></a>
+                <nav><a data-page="paths">路径</a><a data-page="jobs">岗位</a><a data-page="abroad">留学</a><a data-page="evidence">证据</a><a data-page="tech">数据</a></nav>
+                <span>© 2026 大学航线</span>
+              </div>
+            </div>
+          </footer>
+        </div>
+        <div class="home-legacy">
+        <section class="hero" id="home-legacy">
+          <div class="hero-copy">
+            <div class="eyebrow"><span></span>YOUR NEXT MOVE · 2026.12</div>
+            <h1>从今天的档案，<br><em>走到明年的机会。</em></h1>
+            <p data-home-copy>课程、技能、经历和截止日已经汇到同一条路线上。现在最值得做的，是把还没成形的证据补出来。</p>
+            <div class="hero-actions">
+              <button class="button primary" data-action="next">继续完善档案 <i data-lucide="arrow-up-right"></i></button>
+              <button class="button" data-page="paths"><i data-lucide="route"></i>打开路径诊断</button>
+            </div>
+          <div class="quick-stats" id="profile-summary">
+              <div><b data-home-stat="progress">57%</b><span>档案完整度</span></div>
+              <div><b data-home-stat="courses">4</b><span>已录课程</span></div>
+              <div><b data-home-stat="skills">5</b><span>技能标签</span></div>
+              <div><b data-home-stat="evidence">2</b><span>成果证据</span></div>
+            </div>
+          </div>
+
+          <div class="hero-visual route-visual">
+            <div class="atlas-grid" aria-hidden="true"></div>
+            <div class="atlas-top"><span>UNIVERSITY ROUTE · 03</span><em>LIVE MAP</em></div>
+            <svg class="atlas-route" viewBox="0 0 520 410" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M55 330 C145 330, 142 270, 220 270 S270 205, 340 195 S395 145, 430 132"/>
+              <circle cx="55" cy="335" r="5"/>
+              <circle cx="220" cy="270" r="5"/>
+              <circle cx="340" cy="195" r="5"/>
+              <circle cx="430" cy="132" r="5"/>
+            </svg>
+            <div class="atlas-node node-start"><span>起点</span><b>个人档案</b><small data-home-node="profile">57% 已建立</small></div>
+            <div class="atlas-node node-course"><span>01</span><b>课程</b><small data-home-node="courses">4 门已录入</small></div>
+            <div class="atlas-node node-evidence"><span>02</span><b>证据</b><small data-home-node="evidence">2 段成果</small></div>
+            <div class="deadline-float">
+              <span>下一硬节点</span>
+              <strong>84<small>天</small></strong>
+              <b>暑期实习投递</b>
+              <em>2027 · 3–4月</em>
+            </div>
+            <div class="quote-float">
+              <span>本周重点</span>
+              <p>把最近一份课程作业改写成 3 条可核验的项目 bullet。</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="section-heading">
+          <div><span>YOUR ROUTES</span><h2>四条路，一眼看清</h2></div>
+          <a href="#paths" data-page="paths">打开完整诊断 <i data-lucide="arrow-up-right"></i></a>
+        </section>
+
+        <section class="route-board" id="routes" aria-label="四条路径">
+          <button class="route-item active" data-route="abroad" aria-pressed="true">
+            <span class="route-icon violet"><i data-lucide="graduation-cap"></i></span>
+            <div class="route-copy"><small>留学</small><b>267 天</b><span>距文书 + 材料窗口</span></div>
+            <div class="route-meta"><em>重点</em><span>均分 · 语言 · 背景</span></div>
+            <i class="chev" data-lucide="arrow-up-right"></i>
+          </button>
+          <button class="route-item" data-route="job" aria-pressed="false">
+            <span class="route-icon blue"><i data-lucide="briefcase-business"></i></span>
+            <div class="route-copy"><small>就业</small><b>84 天</b><span>距暑期实习投递</span></div>
+            <div class="route-meta"><em>重点</em><span>实习 · 项目 · 作品</span></div>
+            <i class="chev" data-lucide="arrow-up-right"></i>
+          </button>
+          <button class="route-item" data-route="baoyan" aria-pressed="false">
+            <span class="route-icon green"><i data-lucide="book-open-check"></i></span>
+            <div class="route-copy"><small>保研</small><b>129 天</b><span>距夏令营报名</span></div>
+            <div class="route-meta"><em>重点</em><span>排名 · 绩点 · 科研</span></div>
+            <i class="chev" data-lucide="arrow-up-right"></i>
+          </button>
+          <button class="route-item" data-route="exam" aria-pressed="false">
+            <span class="route-icon amber"><i data-lucide="pencil-line"></i></span>
+            <div class="route-copy"><small>考研</small><b>312 天</b><span>距正式报名</span></div>
+            <div class="route-meta"><em>重点</em><span>择校 · 科目 · 复试</span></div>
+            <i class="chev" data-lucide="arrow-up-right"></i>
+          </button>
+        </section>
+
+        <div class="split-grid">
+          <section class="panel action-panel" id="weekly" data-home-week>
+            <div class="panel-heading">
+              <div><span>THIS WEEK</span><h3>先补一段可验证经历</h3></div>
+              <span class="tag amber">3 项待处理</span>
+            </div>
+            <p>留学和就业两条路都缺同一条证据。补齐一次，两处同时更新。</p>
+            <div class="task-list">
+              <label><input type="checkbox"><span><b>把《市场营销》课设改写成项目</b><small>预计 40 分钟 · 留学 / 就业共用</small></span><em>高优先</em></label>
+              <label><input type="checkbox"><span><b>确认 5 项技能的证据链接</b><small>预计 25 分钟 · 影响岗位匹配</small></span></label>
+            </div>
+            <button class="button primary full" data-page="evidence">开始整理 <i data-lucide="arrow-right"></i></button>
+          </section>
+
+          <section class="panel action-panel home-week-empty" data-home-week-empty hidden>
+            <div class="panel-heading">
+              <div><span>THIS WEEK</span><h3>先完成个人档案</h3></div>
+              <span class="tag amber">等待开始</span>
+            </div>
+            <p>学校、专业、课程和技能是后续诊断与匹配的起点。先补齐客观信息，本周任务会自动生成。</p>
+            <button class="button primary full" data-page="profile">去建立档案 <i data-lucide="arrow-right"></i></button>
+          </section>
+
+          <section class="panel insight-panel" id="intel">
+            <div class="panel-heading">
+              <div><span>WHAT CHANGED</span><h3>与你起点相近的新情报</h3></div>
+              <a href="#intel" data-page="intel">全部情报 <i data-lucide="arrow-up-right"></i></a>
+            </div>
+            <div class="intel-row">
+              <img class="favicon" src="assets/zhihu-preview.png" alt="">
+              <div><b>双非经管如何避开备考与秋招冲突</b><span>知乎 · 起点相似 · 32 分钟阅读</span></div>
+              <small>匹配 89</small>
+            </div>
+            <div class="intel-row">
+              <img class="favicon" src="assets/nowcoder-preview.png" alt="">
+              <div><b>腾讯商业分析实习一面复盘</b><span>牛客 · SQL / 业务分析 / 追问清单</span></div>
+              <small>新增</small>
+            </div>
+            <div class="intel-row">
+              <img class="favicon" src="assets/github.svg" alt="">
+              <div><b>2027 夏令营信息追踪仓库</b><span>GitHub · 185 条院校通知 · 最近更新 12.07</span></div>
+              <small>官方源</small>
+            </div>
+          </section>
+        </div>
+
+        <section class="section-heading compact">
+          <div><span>OPPORTUNITIES</span><h2 data-home-opportunities-title>正在靠近你的机会</h2></div>
+          <a href="#jobs" data-page="jobs">查看全部机会 <i data-lucide="arrow-up-right"></i></a>
+        </section>
+
+        <div class="opportunity-grid">
+          <section class="panel opportunity" id="jobs">
+            <div class="opp-head">
+              <div><span>JOBS</span><h3>真实岗位</h3></div>
+              <button class="text-button" data-page="jobs">筛选 <i data-lucide="sliders-horizontal"></i></button>
+            </div>
+            <button type="button" class="job-row" aria-haspopup="dialog">
+              <span class="logo-box"><img src="assets/meituan.svg" alt="美团"></span>
+              <div><b>内容运营实习生</b><span>美团 · 上海 · 2027 届</span></div>
+              <em data-home-match>匹配 82</em>
+              <i data-lucide="arrow-up-right"></i>
+            </button>
+            <button type="button" class="job-row" aria-haspopup="dialog">
+              <span class="logo-box"><img src="assets/qq.svg" alt="腾讯"></span>
+              <div><b>商业分析暑期实习</b><span>腾讯 · 深圳 · 可转正</span></div>
+              <em data-home-match>匹配 76</em>
+              <i data-lucide="arrow-up-right"></i>
+            </button>
+            <button type="button" class="job-row" aria-haspopup="dialog">
+              <span class="logo-box"><img src="assets/xiaohongshu.svg" alt="小红书"></span>
+              <div><b>增长运营实习生</b><span>小红书 · 上海 · 急招</span></div>
+              <em data-home-match>新增</em>
+              <i data-lucide="arrow-up-right"></i>
+            </button>
+          </section>
+
+          <section class="panel opportunity abroad-panel" id="abroad">
+            <div class="opp-head">
+              <div><span>STUDY ABROAD</span><h3>选校线索</h3></div>
+              <button class="text-button" data-page="abroad">项目库 <i data-lucide="arrow-up-right"></i></button>
+            </div>
+            <div class="program-route">
+              <div class="program-route-head"><span>EUROPE · PROGRAM ROUTE</span><em>3 个项目在比较</em></div>
+              <div class="program-route-track">
+                <i></i>
+                <span><img src="assets/bristol-preview.png" alt="布里斯托大学"><small>英国</small></span>
+                <span><img src="assets/chalmers-preview.png" alt="查尔姆斯理工大学"><small>瑞典</small></span>
+                <span><img src="assets/cuhk-preview.png" alt="香港中文大学"><small>香港</small></span>
+              </div>
+              <b>英国 / 北欧 / 香港申请窗口正在错峰</b>
+            </div>
+            <button type="button" class="program-row" aria-haspopup="dialog">
+              <img src="assets/bristol-preview.png" alt="布里斯托大学校徽">
+              <div><b>布里斯托大学</b><span>MSc Computer Science (Conversion)</span></div>
+              <em>QS 60</em>
+            </button>
+            <button type="button" class="program-row" aria-haspopup="dialog">
+              <img src="assets/chalmers-preview.png" alt="查尔姆斯理工大学校徽">
+              <div><b>查尔姆斯理工大学</b><span>全球媒体与数字传播文学硕士</span></div>
+              <em>欧洲</em>
+            </button>
+          </section>
+        </div>
+
+        <section class="section-heading compact">
+          <div><span>EVIDENCE</span><h2 data-home-evidence-title>已经形成的作品与证据</h2></div>
+          <a href="#evidence" data-page="evidence">进入经历工坊 <i data-lucide="arrow-up-right"></i></a>
+        </section>
+
+        <section class="evidence-grid" id="evidence" data-home-evidence>
+          <article class="evidence-card featured">
+            <div class="project-preview" aria-label="课程项目报告预览">
+              <div class="project-preview-head"><span>MARKETING</span><em>2026 / FINAL</em></div>
+              <h4>消费者洞察与<br>投放策略</h4>
+              <div class="project-bars"><i style="height:42%"></i><i style="height:68%"></i><i style="height:54%"></i><i style="height:84%"></i></div>
+              <div class="project-preview-foot"><span>USER RESEARCH</span><b>18 pages</b></div>
+            </div>
+            <div>
+              <span>课程作业 · 已核验</span>
+              <h3>《市场营销》期末项目</h3>
+              <p>用户调研、竞品拆解与投放建议，课程作业正在成为就业与留学共用的证据。</p>
+            </div>
+          </article>
+          <article class="evidence-card">
+            <div class="file-preview pdf"><i data-lucide="file-text"></i><span>PDF</span></div>
+            <div><span>研究报告</span><h3>校园新媒体运营复盘</h3><p>12 页 · 数据与结论已核验</p></div>
+          </article>
+          <article class="evidence-card">
+            <div class="file-preview repo"><i data-lucide="github"></i><span>GitHub</span></div>
+            <div><span>个人项目</span><h3>课程选择数据看板</h3><p>Python · 可视化 · 可运行</p></div>
+          </article>
+        </section>
+
+        <section class="module-panel empty-state home-empty-state" data-home-evidence-empty hidden>
+          <span class="empty-state-icon"><i data-lucide="archive-restore"></i></span>
+          <h2>档案重置后，证据会从零开始</h2>
+          <p>先补充学校、专业、课程和技能，再把课程作业、实习或项目整理成可验证的成果。</p>
+          <button class="button primary" data-page="profile">去建立档案 <i data-lucide="arrow-right"></i></button>
+        </section>
+
+        <footer class="footer-note" id="footer-note"><span>大学航线 · 让每条路的关键事实可见</span><span>首页只展示下一步，完整信息仍在各模块中。</span></footer>
+        </div>
+        </div>
+        <div class="page-view" data-view="module" id="module-view"></div>
+      </div>
+    </main>
+  </div>
+  <section class="journey-outline-panel" id="journey-outline-panel" aria-label="整体产品目录" hidden>
+    <div class="journey-outline-head">
+      <div><span>PRODUCT INDEX</span><b>整体目录</b></div>
+      <button type="button" data-close-journey-outline aria-label="关闭整体目录"><i data-lucide="x"></i></button>
+    </div>
+    <div class="journey-outline-current"><span>当前节点</span><b data-directory-current-label>海图首页</b><em data-directory-current-step>首页总览</em></div>
+    <div class="journey-outline-groups">
+      <section>
+        <h2>我的档案</h2>
+        <div>
+          <a href="#home" data-page="home" data-directory-page="home"><i data-lucide="orbit"></i><span><b>海图首页</b><small>四条路线与当前主航线</small></span><em>打开</em></a>
+          <a href="#profile" data-page="profile" data-directory-page="profile"><i data-lucide="user-round-pen"></i><span><b>建立档案</b><small>基础信息与档案完整度</small></span><em>打开</em></a>
+          <a href="#evidence" data-page="evidence" data-directory-page="evidence"><i data-lucide="sparkles"></i><span><b>经历工坊</b><small>课程、技能与项目成果</small></span><em>打开</em></a>
+          <a href="#preview" data-page="preview" data-directory-page="preview"><i data-lucide="file-check-2"></i><span><b>档案预览</b><small>核对信息并确认归档</small></span><em>打开</em></a>
+        </div>
+      </section>
+      <section>
+        <h2>探索机会</h2>
+        <div>
+          <a href="#paths" data-page="paths" data-directory-page="paths"><i data-lucide="route"></i><span><b>路径与诊断</b><small>路线选择与下一步动作</small></span><em>打开</em></a>
+          <a href="#jobs" data-page="jobs" data-directory-page="jobs"><i data-lucide="briefcase-business"></i><span><b>岗位库</b><small>真实岗位与投递看板</small></span><em>打开</em></a>
+          <a href="#abroad" data-page="abroad" data-directory-page="abroad"><i data-lucide="graduation-cap"></i><span><b>留学库</b><small>项目、案例与录取画像</small></span><em>打开</em></a>
+          <a href="#comps" data-page="comps" data-directory-page="comps"><i data-lucide="trophy"></i><span><b>竞赛库</b><small>报名窗口与可复用成果</small></span><em>打开</em></a>
+        </div>
+      </section>
+      <section>
+        <h2>规划与数据</h2>
+        <div>
+          <a href="#roadmap" data-page="roadmap" data-directory-page="roadmap"><i data-lucide="map"></i><span><b>成长路线</b><small>本周任务与长期节点</small></span><em>打开</em></a>
+          <a href="#intel" data-page="intel" data-directory-page="intel"><i data-lucide="radar"></i><span><b>实战情报</b><small>同起点经验与来源</small></span><em>打开</em></a>
+          <a href="#conflict" data-page="conflict" data-directory-page="conflict"><i data-lucide="git-compare-arrows"></i><span><b>冲突海图</b><small>多路径时间冲突</small></span><em>打开</em></a>
+          <a href="#tech" data-page="tech" data-directory-page="tech"><i data-lucide="braces"></i><span><b>引擎与技术</b><small>数据来源与规则说明</small></span><em>打开</em></a>
+        </div>
+      </section>
+    </div>
+  </section>
+  <div class="copilot-scrim" data-copilot-close hidden></div>
+  <aside class="copilot-panel" id="copilot-panel" role="dialog" aria-modal="true" aria-labelledby="copilot-title" hidden>
+    <header class="copilot-head">
+      <div><span>AI ROUTE ADVISOR</span><h2 id="copilot-title">AI 航线参谋</h2></div>
+      <div class="copilot-head-actions">
+        <button class="button compact" type="button" data-copilot-clear>清空对话</button>
+        <button class="drawer-close" type="button" data-copilot-close aria-label="关闭 AI 航线参谋"><i data-lucide="x"></i></button>
+      </div>
+    </header>
+    <div class="copilot-toolbar">
+      <div class="copilot-context" data-copilot-context>正在读取当前页面</div>
+      <label class="copilot-web-toggle"><input type="checkbox" data-copilot-web> 联网查证</label>
+    </div>
+    <div class="copilot-messages" data-copilot-messages role="log" aria-live="polite" aria-relevant="additions">
+      <div class="copilot-message ai">
+        <b>AI 航线参谋</b>
+        <div class="copilot-rich-text">我可以根据当前档案、路径选择和页面内容，帮你查找岗位、筛选项目、检查下一步。</div>
+      </div>
+    </div>
+    <div class="copilot-suggestions" data-copilot-suggestions></div>
+    <form class="copilot-form" data-copilot-form>
+      <label class="sr-only" for="copilot-input">输入问题</label>
+      <textarea id="copilot-input" name="message" rows="2" maxlength="600" placeholder="例如：有哪些适合我的实习？帮我比较两个留学项目"></textarea>
+      <button class="button primary" type="submit">发送 <i data-lucide="arrow-up"></i></button>
+    </form>
+  </aside>
+  <div class="drawer-scrim" data-close-drawer hidden></div>
+  <aside class="detail-drawer" id="detail-drawer" role="dialog" aria-modal="true" aria-labelledby="detail-title" tabindex="-1" hidden>
+    <header class="drawer-head">
+      <div><span id="detail-kicker">目录详情</span><h2 id="detail-title">详情</h2></div>
+      <button class="drawer-close" type="button" data-close-drawer aria-label="关闭详情"><i data-lucide="x"></i></button>
+    </header>
+    <div class="drawer-body" id="detail-content"></div>
+  </aside>
+</body>
+</html>
