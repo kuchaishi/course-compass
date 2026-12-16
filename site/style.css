@@ -2473,3 +2473,33 @@ body.library-mode .panel-top span{color:#4b6c5d;font-size:8.5px;letter-spacing:.
   .abroad-filter-actions{grid-column:auto}
 }
 
+/* Multi-select filters and clean program metadata */
+.program-info-strip.single{grid-template-columns:1fr}
+.catalog-filter-field{display:flex;flex-direction:column;gap:5px;min-width:0;color:#455b4f;font-size:10.5px;font-weight:750}
+.catalog-filter-label{display:block}
+.catalog-multiselect{position:relative;min-width:0}
+.catalog-multiselect>summary{list-style:none;height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;border:1px solid #c9c2b2;border-radius:5px;background:#fffefa;color:#1f362b;font-size:11px;font-weight:600;cursor:pointer}
+.catalog-multiselect>summary::-webkit-details-marker{display:none}
+.catalog-multiselect>summary>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.catalog-multiselect>summary>svg{width:14px;height:14px;flex:none;color:#5b6d62;transition:transform .16s ease}
+.catalog-multiselect[open]>summary{border-color:#6f9883;box-shadow:0 0 0 2px rgba(84,124,101,.16)}
+.catalog-multiselect[open]>summary>svg{transform:rotate(180deg)}
+.catalog-multiselect-panel{position:absolute;left:0;top:calc(100% + 6px);z-index:90;width:max(100%,260px);max-width:min(360px,calc(100vw - 32px));padding:8px;border:1px solid #c9c2b3;border-radius:7px;background:#fffefa;box-shadow:0 22px 52px -24px rgba(24,42,33,.45)}
+.catalog-multiselect-options{display:flex;flex-direction:column;gap:2px;max-height:260px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.catalog-multiselect-search{margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid #e0d9ca}
+.catalog-filters .catalog-multiselect-search input{height:36px;padding:0 9px;border-radius:4px;font-size:11px}
+.catalog-filters .catalog-multiselect-option,
+body.library-mode .catalog-filters .catalog-multiselect-option{display:flex;flex-direction:row;align-items:center;gap:8px;min-height:38px;padding:6px 8px;border-radius:4px;color:#30463a;font-size:11px;font-weight:600;line-height:1.4;cursor:pointer}
+.catalog-filters .catalog-multiselect-option:hover{background:#f0ece0}
+.catalog-filters .catalog-multiselect-option:has(input:checked){background:#e5eee8;color:#173d31}
+.catalog-filters .catalog-multiselect-option input{width:16px;height:16px;margin:0;flex:none;accent-color:#205f4d}
+.catalog-multiselect-option>span{flex:1;min-width:0}
+.catalog-multiselect-option>svg{display:none;width:13px;height:13px;flex:none;color:#205f4d}
+.catalog-multiselect-option:has(input:checked)>svg{display:block}
+
+@media(max-width:620px){
+  .catalog-multiselect-panel{left:0;right:0;width:100%;max-width:none}
+  .catalog-filters .catalog-multiselect-option,
+  body.library-mode .catalog-filters .catalog-multiselect-option{min-height:44px}
+}
+

@@ -807,9 +807,8 @@ const catalogProgramDetailMarkup = (program, university) => {
       ${materialItems.length ? `<div class="requirement-list">${materialItems.map(([label, value], index) => `<details class="requirement-item" ${index === 0 ? "open" : ""}><summary><span>${escapeHtml(label)}</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary><p>${escapeHtml(value)}</p></details>`).join("")}</div>` : `<p class="program-muted">暂无额外材料要求。</p>`}
     </section>
 
-    <div class="program-info-strip">
+    <div class="program-info-strip single">
       <div><span><i data-lucide="shield-check" aria-hidden="true"></i>留服认证参考</span><b>${escapeHtml(program.cscseMajor || "待核验")}</b></div>
-      <div><span><i data-lucide="database" aria-hidden="true"></i>数据来源</span><b>小程序公开目录 · ${escapeHtml(program.dataVerifiedAt || program.verifiedAt || "日期待核验")}</b></div>
     </div>
     <div class="drawer-actions">
       ${program.officialUrl ? `<a class="button primary drawer-primary" href="${escapeHtml(program.officialUrl)}" target="_blank" rel="noopener">打开学校官网</a>` : ""}
@@ -996,7 +995,7 @@ const catalogState = {
     filtersOpen: false, saved: new Set()
   },
   abroad: {
-    page: 1, cataloguePage: 1, tab: "programs", q: "", region: "all", university: "all", discipline: "all", budget: "all",
+    page: 1, cataloguePage: 1, tab: "programs", q: "", region: [], university: [], discipline: "all", budget: "all",
     language: "all", prerequisite: "all", ielts: "all", deadline: "all",
     casePage: 1, caseOutcome: "all", caseRegion: "all", caseTier: "all", caseMajor: "all", caseGpaMin: "",
     filtersOpen: false, compare: new Set(), saved: new Set(), selected: ""
@@ -1007,15 +1006,16 @@ const UNIVERSITY_BY_ID = new Map((CATALOG.universities || []).map((university) =
 const PROGRAM_BY_ID = new Map((CATALOG.programs || []).map((program) => [program.id, program]));
 const ALL_PROGRAM_BY_ID = new Map([...CATALOG.programs, ...CATALOGUE_PROGRAMS].map((program) => [program.id, program]));
 const CASE_BY_ID = new Map((CATALOG.cases || []).map((item) => [item.id, item]));
-const universityOptionsForRegion = (region = "all") => {
+const universityOptionsForRegion = (regions = []) => {
+  const selectedRegions = new Set(Array.isArray(regions) ? regions : regions && regions !== "all" ? [regions] : []);
   const options = new Map();
   for (const program of CATALOG.programs) {
     const university = UNIVERSITY_BY_ID.get(program.universityId);
-    if (!university || (region !== "all" && university.region !== region)) continue;
+    if (!university || (selectedRegions.size && !selectedRegions.has(university.region))) continue;
     options.set(university.id, university.nameZh);
   }
   for (const program of CATALOGUE_PROGRAMS) {
-    if (region !== "all" && program.region !== region) continue;
+    if (selectedRegions.size && !selectedRegions.has(program.region)) continue;
     options.set(program.universityId, program.schoolZh);
   }
   return [...options].sort((a, b) => a[1].localeCompare(b[1], "zh-CN"));
@@ -1040,6 +1040,60 @@ const ABROAD_REGION_LABELS = {
   hk: "中国香港", sg: "新加坡", uk: "英国", eu: "欧洲大陆",
   us_ca: "美国与加拿大", au_nz: "澳大利亚与新西兰", jp_kr: "日本与韩国",
   cn: "中国大陆", my: "马来西亚", mo: "中国澳门"
+};
+const catalogMultiSelectOptionsMarkup = (name, options = [], selected = []) => {
+  const chosen = new Set(selected);
+  return options.map(([value, label]) => `<label class="catalog-multiselect-option"><input type="checkbox" name="${escapeHtml(name)}" value="${escapeHtml(value)}" ${chosen.has(value) ? "checked" : ""} ${name === "region" ? "data-abroad-region" : ""}><span>${escapeHtml(label)}</span><i data-lucide="check"></i></label>`).join("");
+};
+const catalogMultiSelectSummary = (options = [], selected = [], emptyLabel = "全部", label = "") => {
+  const chosen = new Set(selected);
+  if (!chosen.size) return emptyLabel;
+  if (chosen.size > 1) return `已选 ${chosen.size} 项`;
+  const only = options.find(([value]) => chosen.has(value));
+  return only ? only[1] : `已选 1 项`;
+};
+const catalogMultiSelectMarkup = ({ name, label, options = [], selected = [], emptyLabel, searchable = false }) => `
+  <div class="catalog-filter-field">
+    <span class="catalog-filter-label">${escapeHtml(label)}</span>
+    <details class="catalog-multiselect" data-catalog-multiselect="${escapeHtml(name)}" data-empty-label="${escapeHtml(emptyLabel)}">
+      <summary aria-label="筛选${escapeHtml(label)}"><span data-multiselect-summary>${escapeHtml(catalogMultiSelectSummary(options, selected, emptyLabel, label))}</span><i data-lucide="chevron-down"></i></summary>
+      <div class="catalog-multiselect-panel">
+        ${searchable ? `<label class="catalog-multiselect-search"><input type="search" data-multiselect-search="${escapeHtml(name)}" placeholder="搜索${escapeHtml(label)}" autocomplete="off"></label>` : ""}
+        <div class="catalog-multiselect-options" data-multiselect-options="${escapeHtml(name)}" aria-label="${escapeHtml(label)}选项">${catalogMultiSelectOptionsMarkup(name, options, selected)}</div>
+      </div>
+    </details>
+  </div>`;
+const updateCatalogMultiSelectSummary = (details) => {
+  if (!details) return;
+  const checked = [...details.querySelectorAll('input[type="checkbox"]:checked')];
+  const summary = details.querySelector("[data-multiselect-summary]");
+  if (!summary) return;
+  if (!checked.length) summary.textContent = details.dataset.emptyLabel || "全部";
+  else if (checked.length > 1) summary.textContent = `已选 ${checked.length} 项`;
+  else summary.textContent = checked[0].closest("label")?.querySelector("span")?.textContent.trim() || "已选 1 项";
+};
+const filterCatalogMultiSelectOptions = (details) => {
+  if (!details) return;
+  const query = details.querySelector("[data-multiselect-search]")?.value.trim().toLowerCase() || "";
+  details.querySelectorAll(".catalog-multiselect-option").forEach((option) => {
+    option.hidden = Boolean(query) && !option.textContent.toLowerCase().includes(query);
+  });
+};
+const syncAbroadUniversityChoices = (form) => {
+  const regionDetails = form?.querySelector('[data-catalog-multiselect="region"]');
+  const universityDetails = form?.querySelector('[data-catalog-multiselect="university"]');
+  if (!regionDetails || !universityDetails) return;
+  const regions = [...regionDetails.querySelectorAll('input[name="region"]:checked')].map((input) => input.value);
+  const selected = [...universityDetails.querySelectorAll('input[name="university"]:checked')].map((input) => input.value);
+  const options = universityOptionsForRegion(regions);
+  const allowed = new Set(options.map(([value]) => value));
+  const retained = selected.filter((value) => allowed.has(value));
+  const host = universityDetails.querySelector('[data-multiselect-options="university"]');
+  if (host) host.innerHTML = catalogMultiSelectOptionsMarkup("university", options, retained);
+  filterCatalogMultiSelectOptions(universityDetails);
+  updateCatalogMultiSelectSummary(universityDetails);
+  if (window.lucide) window.lucide.createIcons();
+  document.querySelectorAll("svg.lucide").forEach((icon) => icon.setAttribute("aria-hidden", "true"));
 };
 const ABROAD_DISCIPLINE_LABELS = {
   cs_ai: "计算机与人工智能", data_ba: "数据与商业分析", media_art_design: "传媒、艺术与设计",
@@ -1608,8 +1662,8 @@ const filteredProgramCatalog = () => {
     program,
     university: UNIVERSITY_BY_ID.get(program.universityId)
   })).filter(({ program, university }) => {
-    if (state.region !== "all" && university?.region !== state.region) return false;
-    if (state.university !== "all" && program.universityId !== state.university) return false;
+    if (state.region.length && !state.region.includes(university?.region)) return false;
+    if (state.university.length && !state.university.includes(program.universityId)) return false;
     if (state.discipline !== "all" && program.discipline !== state.discipline) return false;
     if (state.budget !== "all" && (program.estTotalRmbPerYear || Infinity) > Number(state.budget)) return false;
     if (state.language !== "all" && program.langPolicy !== state.language) return false;
@@ -1929,8 +1983,8 @@ function renderModulePage(page) {
     const filtered = filteredProgramCatalog();
     const query = state.q.trim().toLowerCase();
     const filteredCataloguePrograms = CATALOGUE_PROGRAMS.filter((program) => {
-      if (state.region !== "all" && program.region !== state.region) return false;
-      if (state.university !== "all" && program.universityId !== state.university) return false;
+      if (state.region.length && !state.region.includes(program.region)) return false;
+      if (state.university.length && !state.university.includes(program.universityId)) return false;
       if (state.discipline !== "all" && program.discipline !== state.discipline) return false;
       if (state.budget !== "all") {
         const estimate = programCostEstimate(program);
@@ -2058,8 +2112,8 @@ function renderModulePage(page) {
       panel = `<div class="module-grid abroad-layout">
         <section class="module-panel">
           <form class="catalog-filters ${state.filtersOpen ? "" : "filters-collapsed"}" data-abroad-filters>
-            <label>地区<select name="region" data-abroad-region>${selectOptions(Object.entries(ABROAD_REGION_LABELS), state.region, "全部地区")}</select></label>
-            <label>院校<select name="university" data-abroad-university>${selectOptions(universityValues, state.university, "全部院校")}</select></label>
+            ${catalogMultiSelectMarkup({ name: "region", label: "地区", options: Object.entries(ABROAD_REGION_LABELS), selected: state.region, emptyLabel: "全部地区" })}
+            ${catalogMultiSelectMarkup({ name: "university", label: "院校", options: universityValues, selected: state.university, emptyLabel: "全部院校", searchable: true })}
             <label class="catalog-search">搜索<input name="q" type="search" value="${escapeHtml(state.q)}" placeholder="搜索学校、项目、方向或核心课程"></label>
             <label>专业赛道<select name="discipline">${selectOptions(disciplineValues, state.discipline, "全部赛道")}</select></label>
             <label>年预算<select name="budget">${selectOptions([["200000", "≤ 20 万"], ["360000", "≤ 36 万"], ["500000", "≤ 50 万"]], state.budget, "不限预算")}</select></label>
@@ -3930,6 +3984,11 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   document.addEventListener("click", (event) => {
+    const activeCatalogMultiSelect = event.target.closest("[data-catalog-multiselect]");
+    document.querySelectorAll("[data-catalog-multiselect][open]").forEach((details) => {
+      if (details !== activeCatalogMultiSelect) details.open = false;
+    });
+
     const libraryMenuTrigger = event.target.closest("[data-library-menu-trigger]");
     if (libraryMenuTrigger) {
       const menu = libraryMenuTrigger.closest("[data-library-menu]");
@@ -4521,7 +4580,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const resetAbroadFilters = event.target.closest("[data-reset-abroad-filters]");
     if (resetAbroadFilters) {
       Object.assign(catalogState.abroad, {
-        q: "", region: "all", university: "all", discipline: "all", budget: "all", language: "all",
+        q: "", region: [], university: [], discipline: "all", budget: "all", language: "all",
         prerequisite: "all", ielts: "all", deadline: "all", page: 1, cataloguePage: 1
       });
       setPage("abroad");
@@ -4706,8 +4765,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const fields = new FormData(event.target);
       Object.assign(catalogState.abroad, {
         q: String(fields.get("q") || "").trim(),
-        region: String(fields.get("region") || "all"),
-        university: String(fields.get("university") || "all"),
+        region: fields.getAll("region").map(String).filter(Boolean),
+        university: fields.getAll("university").map(String).filter(Boolean),
         discipline: String(fields.get("discipline") || "all"),
         budget: String(fields.get("budget") || "all"),
         language: String(fields.get("language") || "all"),
@@ -4738,6 +4797,15 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.addEventListener("change", async (event) => {
+    if (event.target.matches("[data-catalog-multiselect] input[type='checkbox']")) {
+      const details = event.target.closest("[data-catalog-multiselect]");
+      if (event.target.matches("[data-abroad-region]")) {
+        syncAbroadUniversityChoices(event.target.closest("[data-abroad-filters]"));
+      }
+      updateCatalogMultiSelectSummary(details);
+      return;
+    }
+
     if (event.target.matches("[data-evidence-target]")) {
       loadEvidenceTarget(event.target.value || "");
       return;
@@ -4775,19 +4843,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (event.target.matches("[data-review-decision]") && profileCourseReview) {
       const row = profileCourseReview.rows[Number(event.target.dataset.reviewDecision)];
       if (row) row.decision = event.target.value;
-      return;
-    }
-
-    if (event.target.matches("[data-abroad-region]")) {
-      const form = event.target.closest("[data-abroad-filters]");
-      const universitySelect = form?.querySelector("[data-abroad-university]");
-      if (universitySelect) {
-        universitySelect.innerHTML = selectOptions(
-          universityOptionsForRegion(event.target.value),
-          "all",
-          "全部院校"
-        );
-      }
       return;
     }
 
@@ -4945,6 +5000,10 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.addEventListener("input", (event) => {
+    if (event.target.matches("[data-multiselect-search]")) {
+      filterCatalogMultiSelectOptions(event.target.closest("[data-catalog-multiselect]"));
+      return;
+    }
     if (event.target.matches("[data-comp-search]")) {
       applyCompetitionFilters();
       return;
@@ -5139,6 +5198,19 @@ document.addEventListener("DOMContentLoaded", () => {
     if (event.target.closest("a[href]")) setMenu(false);
   });
   document.addEventListener("keydown", (event) => {
+    if (event.target.matches("[data-multiselect-search]") && event.key === "Enter") {
+      event.preventDefault();
+      return;
+    }
+    if (event.key === "Escape") {
+      const openMultiSelect = event.target.closest("[data-catalog-multiselect][open]");
+      if (openMultiSelect) {
+        event.preventDefault();
+        openMultiSelect.open = false;
+        openMultiSelect.querySelector("summary")?.focus();
+        return;
+      }
+    }
     if (event.key === "Escape") {
       const openLibraryMenu = document.querySelector("[data-library-menu].is-open");
       if (openLibraryMenu) {
