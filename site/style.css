@@ -2453,3 +2453,23 @@ body.library-mode .panel-top span{color:#4b6c5d;font-size:8.5px;letter-spacing:.
   body.journey-mode .library-links .library-menu-trigger{min-height:44px}
 }
 
+/* Study abroad unified library and complete fallbacks */
+.abroad-filter-actions{grid-column:auto;gap:6px}
+.abroad-filter-actions .button{flex:1;min-width:0}
+.admission-public-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.admission-public-stat{position:relative;min-width:0;padding:10px 58px 10px 12px;border:1px solid #d4ddd4;border-radius:7px;background:#f4f8f3}
+.admission-public-stat span{display:block;color:#56685e;font-size:9.5px;font-weight:700}
+.admission-public-stat b{display:block;margin-top:4px;color:#1d352a;font-size:14px;line-height:1.35}
+.admission-public-stat small{display:block;margin-top:3px;color:#627268;font-size:8.5px;line-height:1.4}
+.admission-public-stat em{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:#2d604d;font-size:15px;font-style:normal;font-weight:800}
+.course-fact-grid{margin-top:12px}
+.course-reference-banner{display:flex;flex-direction:column;gap:3px;margin-bottom:12px;padding:10px 12px;border-left:2px solid #ad8249;border-radius:0 6px 6px 0;background:#f4ead7;color:#604b2c;font-size:10.5px;line-height:1.65}
+.course-reference-banner b{color:#4b3a20;font-size:10.5px}
+.course-reference-banner+.course-fact-grid{margin-top:0}
+.course-container>.course-loading{display:inline-flex;align-items:center;gap:6px;margin:11px 0 0;color:#5f6d65!important}
+
+@media(max-width:620px){
+  .admission-public-grid{grid-template-columns:1fr}
+  .abroad-filter-actions{grid-column:auto}
+}
+
