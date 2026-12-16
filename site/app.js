@@ -1192,6 +1192,175 @@ const PROFILE_AUTOCOMPLETE_INDEX = {
     searchText: normalizeAutocompleteText(`${item.name} ${item.category || ""} ${(item.aliases || []).join(" ")}`)
   }))
 };
+const PROFILE_KNOWN_UNIVERSITIES = [...new Set((PROFILE_AUTOCOMPLETE.universities || []).map((item) => item.name).filter(Boolean))].sort((a, b) => b.length - a.length);
+const PROFILE_KNOWN_MAJORS = [...new Set((PROFILE_AUTOCOMPLETE.majors || []).map((item) => item.name).filter(Boolean))].sort((a, b) => b.length - a.length);
+const RESUME_MONTH_MAP = {
+  jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
+  may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8,
+  sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12
+};
+const cleanupResumeText = (value = "") => String(value)
+  .normalize("NFKC")
+  .replace(/\r\n?/g, "\n")
+  .replace(/[\u200b-\u200f\u202a-\u202e\u2060\ufeff]/gi, "")
+  .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "")
+  .replace(/\u00a0/g, " ")
+  .replace(/[ \t]+/g, " ")
+  .replace(/\n{3,}/g, "\n\n")
+  .trim();
+const decodeResumeTextBuffer = (buffer) => {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  const utf8 = new TextDecoder("utf-8").decode(bytes);
+  let gbk = "";
+  try {
+    gbk = new TextDecoder("gbk").decode(bytes);
+  } catch {}
+  const score = (text) => {
+    const chinese = (text.match(/[\u4e00-\u9fff]/g) || []).length;
+    const latin = (text.match(/[A-Za-z0-9]/g) || []).length;
+    const replacement = (text.match(/\ufffd/g) || []).length;
+    return chinese * 3 + latin - replacement * 20;
+  };
+  return gbk && score(gbk) > score(utf8) ? gbk : utf8;
+};
+const isGarbledResumeText = (value = "") => {
+  const text = String(value || "");
+  const compact = text.replace(/\s/g, "");
+  if (!compact) return true;
+  const bad = (text.match(/[\ufffd\ue000-\uf8ff]/g) || []).length;
+  const meaningful = (text.match(/[\u4e00-\u9fffA-Za-z0-9]/g) || []).length;
+  return bad >= 4 || bad / compact.length > 0.06 || (compact.length >= 80 && meaningful / compact.length < 0.3);
+};
+const padDateNumber = (value) => String(value).padStart(2, "0");
+const parseResumeDate = (value = "", options = {}) => {
+  const text = cleanupResumeText(value);
+  const allowYearMonth = Boolean(options.allowYearMonth);
+  const yearMonthDay = text.match(/(19[4-9]\d|20\d{2})\s*(?:年|[./-])\s*(\d{1,2})\s*(?:月|[./-])?\s*(\d{1,2})?\s*日?/);
+  let year = null;
+  let month = null;
+  let day = null;
+  if (yearMonthDay) {
+    year = Number(yearMonthDay[1]);
+    month = Number(yearMonthDay[2]);
+    day = yearMonthDay[3] ? Number(yearMonthDay[3]) : null;
+  } else {
+    const named = text.match(/(\d{1,2})?\s*(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?,?\s*(\d{4})/i);
+    if (named) {
+      year = Number(named[3]);
+      month = RESUME_MONTH_MAP[named[2].toLowerCase()] || null;
+      day = named[1] ? Number(named[1]) : null;
+    }
+  }
+  if (!year || !month || year < 1940 || year > 2035 || month < 1 || month > 12) return "";
+  if (day != null) {
+    if (day < 1 || day > 31) return "";
+    const date = new Date(year, month - 1, day);
+    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return "";
+    return `${year}-${padDateNumber(month)}-${padDateNumber(day)}`;
+  }
+  return allowYearMonth ? `${year}-${padDateNumber(month)}` : "";
+};
+const extractResumeMonthRangeEnd = (value = "") => {
+  const text = cleanupResumeText(value);
+  const numeric = text.match(/(?:19|20)\d{2}\s*[年./-]\s*\d{1,2}\s*月?[\s—–~\-至到]+((?:19|20)\d{2})\s*[年./-]\s*(\d{1,2})\s*月?/);
+  if (numeric) return parseResumeDate(`${numeric[1]}-${numeric[2]}`, { allowYearMonth: true });
+  const named = text.match(/(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)[a-z.]*\s+(?:19|20)\d{2}\s*[—–~\-至到]+\s*(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)[a-z.]*\s+((?:19|20)\d{2})/i);
+  if (!named) return "";
+  return parseResumeDate(`${named[1]} ${named[2]}`, { allowYearMonth: true });
+};
+const cleanResumeField = (value = "", maxLength = 80) => cleanupResumeText(value)
+  .replace(/\n+/g, " ")
+  .replace(/^[\s:：|｜\-–—]+/, "")
+  .split(/\s+(?=(?:学历|学位|毕业(?:时间|年月)?|学校|院校|专业|出生(?:日期|年月)?|电话|手机|邮箱|求职意向|意向岗位|现居|籍贯)\s*[：:])/i)[0]
+  .split(/[｜|]/)[0]
+  .replace(/[；;，,]\s*(?=(?:学历|学位|毕业|学校|院校|专业|出生|电话|手机|邮箱|求职意向|意向岗位))/g, " ")
+  .replace(/\s+/g, " ")
+  .trim()
+  .slice(0, maxLength);
+const extractResumeLabeledValue = (lines, labels, maxLength = 80) => {
+  const pattern = new RegExp(`(?:^|[\\s｜|])(${labels})\\s*[：:|｜\\-]?\\s*(.*)$`, "i");
+  for (let index = 0; index < lines.length; index += 1) {
+    const match = lines[index].match(pattern);
+    if (!match) continue;
+    let value = cleanResumeField(match[2] || "", maxLength);
+    if (!value && lines[index + 1]) value = cleanResumeField(lines[index + 1], maxLength);
+    if (value) return value;
+  }
+  return "";
+};
+const extractResumeEducationBlock = (lines = []) => {
+  const start = lines.findIndex((line) => /^(?:教育背景|教育经历|学习经历|education(?:\s+background)?|academic\s+background)$/i.test(line.trim()));
+  if (start < 0) return "";
+  const collected = [];
+  for (let index = start + 1; index < Math.min(lines.length, start + 16); index += 1) {
+    const line = lines[index].trim();
+    if (/^(?:实习经历|工作经历|项目经历|校园经历|科研经历|技能|证书|获奖|experience|projects?|skills?|honors?)$/i.test(line)) break;
+    collected.push(line);
+  }
+  return collected.join("\n");
+};
+const extractResumeProfile = (rawText = "") => {
+  const text = cleanupResumeText(rawText);
+  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+  const educationBlock = extractResumeEducationBlock(lines);
+  const educationLines = (educationBlock || lines.slice(0, 28).join("\n")).split("\n").map((line) => line.trim()).filter(Boolean);
+  let school = extractResumeLabeledValue(lines, "毕业院校|就读院校|所在院校|学校名称|学校|院校|school|institution", 64);
+  if (!school) {
+    school = PROFILE_KNOWN_UNIVERSITIES.find((name) => lines.slice(0, 30).some((line) => line.includes(name))) || "";
+  }
+  if (!school) {
+    const line = lines.slice(0, 35).find((item) => /(?:大学|学院|university|college|institute)/i.test(item) && !/实习|工作|公司|项目经历|求职意向|期望岗位/i.test(item) && item.length <= 80);
+    if (line) {
+      const cleaned = cleanResumeField(line, 72);
+      school = cleaned.match(/([\u4e00-\u9fffA-Za-z·&]{2,30}(?:大学|学院|University|College|Institute))/i)?.[1] || cleaned;
+    }
+  }
+  let major = extractResumeLabeledValue(lines, "所学专业|本科专业|主修专业|专业|major", 48);
+  if (!major) {
+    const scope = text.slice(0, 12000);
+    major = PROFILE_KNOWN_MAJORS.find((name) => scope.includes(name)) || "";
+  }
+  let degree = extractResumeLabeledValue(lines, "最高学历|学历|学位|degree", 12);
+  const degreeScope = educationBlock || lines.slice(0, 24).join("\n");
+  degree = /博士|ph\.?d|doctor/i.test(degree || degreeScope) ? "博士"
+    : /硕士|研究生|master|msc|mba/i.test(degree || degreeScope) ? "硕士"
+      : /本科|学士|bachelor|undergraduate/i.test(degree || degreeScope) ? "本科"
+        : "";
+  let graduation = "";
+  const graduationLabel = text.match(/(?:预计毕业(?:时间|年月|日期)?|毕业(?:时间|年月|日期)|graduation(?:\s*date)?|expected\s+graduation)\s*[：:|\-]?\s*([^\n]{4,36})/i);
+  if (graduationLabel) graduation = parseResumeDate(graduationLabel[1], { allowYearMonth: true });
+  if (!graduation) {
+    const dateScope = educationLines.filter((line) => /大学|学院|本科|硕士|bachelor|master|university|college|教育/i.test(line)).join("\n");
+    graduation = extractResumeMonthRangeEnd(dateScope);
+  }
+  let grade = "";
+  const gradeMatch = text.match(/(?:^|[\s｜|])(大一|大二|大三|大四|freshman|sophomore|junior|senior)(?:$|[\s｜|])/i);
+  if (gradeMatch) {
+    const map = { freshman: "大一", sophomore: "大二", junior: "大三", senior: "大四" };
+    grade = map[gradeMatch[1].toLowerCase()] || gradeMatch[1];
+  } else if (graduation && degree === "本科") {
+    const current = new Date();
+    const currentYear = current.getFullYear();
+    const graduationYear = Number(graduation.slice(0, 4));
+    const diff = graduationYear - currentYear;
+    grade = diff >= 4 ? "大一" : diff === 3 ? "大二" : diff === 2 ? "大三" : diff >= 0 ? "大四" : "";
+  }
+  const birthdayMatch = text.match(/(?:出生日期|出生年月日|出生年月|生日|date\s+of\s+birth|dob|birthday)\s*[：:|\-]?\s*((?:19|20)\d{2}\s*[年./\-]\s*\d{1,2}\s*月?\s*[./\-]?\s*\d{1,2}\s*日?)/i);
+  const birthday = birthdayMatch ? parseResumeDate(birthdayMatch[1]) : "";
+  const birthdayPartial = Boolean(birthdayMatch) && !birthday;
+  const hours = text.match(/(?:每周可投入|每周投入|周可投入|weekly\s+hours(?:\s+available)?|hours\s+per\s+week)\s*[：:|\-]?\s*(\d+(?:\.\d+)?)\s*(?:小时|h|hrs?)/i)?.[1];
+  return {
+    text,
+    school: school || "",
+    major: major || "",
+    grade: grade || "",
+    graduation: graduation || "",
+    degree: degree || "",
+    birthday: birthday || "",
+    birthdayPartial,
+    hours: hours ? `${hours} 小时` : ""
+  };
+};
 const searchProfileAutocomplete = (kind, query, allowEmpty = false) => {
   const source = PROFILE_AUTOCOMPLETE_INDEX[kind] || [];
   const normalized = normalizeAutocompleteText(query);
@@ -1816,10 +1985,12 @@ function renderModulePage(page) {
               <span class="autocomplete-menu" id="profile-major-suggestions" role="listbox" data-autocomplete-menu hidden></span>
             </label>
             <label>年级<select name="grade"><option>大一</option><option>大二</option><option>大三</option><option>大四</option></select></label>
+            <label>出生日期<input name="birthday" type="text" inputmode="numeric" autocomplete="bday" placeholder="YYYY-MM-DD（选填）" aria-describedby="birthday-error"><small class="field-error" id="birthday-error" data-birthday-error hidden>请输入真实日期，例如 2003-05-06</small></label>
             <label class="required">毕业年月<input name="graduation" value="2028-06" type="month"></label>
-            <label class="required">学历<select name="degree"><option>本科</option><option>硕士</option></select></label>
-            <label>每周可投入<input name="hours" value="8 小时"></label>
+            <label class="required">学历<select name="degree"><option>本科</option><option>硕士</option><option>博士</option></select></label>
+            <label class="field-wide">每周可投入<input name="hours" value="8 小时"></label>
           </form>
+          <div class="resume-import-note" data-resume-note role="status" aria-live="polite" hidden></div>
           <div class="form-note"><i data-lucide="info"></i><span>毕业年月与学历必须确认，但可以先把后续课程和技能浏览完。</span></div>
         </section>
         <aside class="module-aside">
@@ -2925,6 +3096,120 @@ document.addEventListener("DOMContentLoaded", () => {
     renderProfileSkillCatalog();
     if (window.lucide) window.lucide.createIcons();
   };
+  const setBirthdayFieldError = (control, message = "") => {
+    if (!control) return;
+    const errorNode = control.closest("label")?.querySelector("[data-birthday-error]");
+    if (errorNode) {
+      errorNode.hidden = !message;
+      errorNode.textContent = message;
+    }
+    control.setAttribute("aria-invalid", message ? "true" : "false");
+  };
+  const normalizeBirthdayField = (control, options = {}) => {
+    if (!control) return "";
+    const raw = control.value.trim();
+    if (!raw) {
+      setBirthdayFieldError(control, "");
+      return "";
+    }
+    const normalized = parseResumeDate(raw);
+    if (!normalized) {
+      setBirthdayFieldError(control, "请输入真实日期，例如 2003-05-06");
+      if (options.report) showToast("出生日期格式不正确，请按 YYYY-MM-DD 填写。");
+      return null;
+    }
+    control.value = normalized;
+    setBirthdayFieldError(control, "");
+    return normalized;
+  };
+  const setResumeImportNote = (message = "", tone = "success") => {
+    const note = moduleView.querySelector("[data-resume-note]");
+    if (!note) return;
+    note.hidden = !message;
+    note.textContent = message;
+    note.className = `resume-import-note ${tone}`;
+  };
+  const handleResumeImport = async (file) => {
+    if (!file) return;
+    const trigger = moduleView.querySelector("[data-action='import-resume']");
+    const originalMarkup = trigger?.innerHTML || "";
+    if (trigger) {
+      trigger.disabled = true;
+      trigger.textContent = "正在解析…";
+    }
+    setResumeImportNote("");
+    showToast(`正在读取简历：${file.name}`);
+    try {
+      if (/\.doc$/i.test(file.name)) throw new Error("LEGACY_DOC_FORMAT");
+      let extracted = "";
+      if (/\.(txt|md)$/i.test(file.name)) {
+        extracted = decodeResumeTextBuffer(await file.arrayBuffer());
+      } else if (typeof ccExtractDocumentText === "function") {
+        extracted = await ccExtractDocumentText(file);
+      } else {
+        throw new Error("UNSUPPORTED_RESUME_FILE");
+      }
+      const cleaned = cleanupResumeText(extracted);
+      if (cleaned.length < 20) throw new Error("EMPTY_RESUME_TEXT");
+      if (isGarbledResumeText(cleaned)) throw new Error("GARBLED_RESUME_TEXT");
+      const parsed = extractResumeProfile(cleaned);
+      const form = moduleView.querySelector("[data-profile-form]");
+      if (!form) return;
+      const labels = { school: "学校", major: "专业", grade: "年级", graduation: "毕业年月", degree: "学历", birthday: "出生日期", hours: "每周可投入" };
+      const hasRecognizedValue = Object.keys(labels).some((name) => name === "birthday" ? Boolean(parseResumeDate(parsed.birthday)) : Boolean(parsed[name]));
+      if (hasRecognizedValue) {
+        Object.keys(labels).forEach((name) => {
+          const control = form.querySelector(`[name="${name}"]`);
+          if (control) control.value = "";
+        });
+      }
+      const filled = [];
+      for (const name of Object.keys(labels)) {
+        let value = parsed[name];
+        if (!value) continue;
+        if (name === "birthday") {
+          value = parseResumeDate(value);
+          if (!value) continue;
+        }
+        const control = form.querySelector(`[name="${name}"]`);
+        if (!control) continue;
+        control.value = value;
+        filled.push(labels[name]);
+      }
+      form.querySelectorAll("[data-autocomplete-input]").forEach(closeProfileAutocomplete);
+      const birthdayControl = form.querySelector('[name="birthday"]');
+      if (birthdayControl) setBirthdayFieldError(birthdayControl, "");
+      if (profileBasics || profileDraft) profileDirty = true;
+      syncProfileCompleteness();
+      const missing = ["school", "major", "degree", "graduation"]
+        .filter((name) => !form.querySelector(`[name="${name}"]`)?.value.trim())
+        .map((name) => labels[name]);
+      let message = filled.length
+        ? `已从 ${file.name} 识别 ${filled.length} 项：${filled.join("、")}。`
+        : `已读取 ${file.name}，但没有识别到可回填字段。`;
+      if (parsed.birthdayPartial) message += " 出生日期只识别到年月，请补充完整日期。";
+      if (missing.length) message += ` 仍需核对：${missing.join("、")}。`;
+      setResumeImportNote(message, filled.length ? "success" : "warn");
+      showToast(filled.length ? `已识别 ${filled.length} 项档案信息，请核对后保存。` : "未识别到可用字段，请检查简历文本。");
+    } catch (error) {
+      const message = error?.message === "LEGACY_DOC_FORMAT"
+        ? "暂不支持老式 .doc，请另存为 .docx 或 PDF 后重新上传。"
+        : error?.message === "GARBLED_RESUME_TEXT"
+          ? "简历文字层存在乱码，请上传可复制文字的 PDF/DOCX 或改用 TXT。"
+          : error?.message === "EMPTY_RESUME_TEXT"
+            ? "没有读取到可识别的简历文字，可能是扫描图片。"
+            : "简历解析失败，请确认文件未加密、未损坏且格式受支持。";
+      setResumeImportNote(message, "error");
+      showToast(message);
+    } finally {
+      if (trigger) {
+        trigger.disabled = false;
+        trigger.innerHTML = originalMarkup;
+        if (window.lucide) window.lucide.createIcons();
+        document.querySelectorAll("svg.lucide").forEach((icon) => icon.setAttribute("aria-hidden", "true"));
+      }
+    }
+  };
   const syncProfileCompleteness = () => {
     const form = moduleView.querySelector("[data-profile-form]");
     if (!form) return;
@@ -3914,6 +4199,9 @@ document.addEventListener("DOMContentLoaded", () => {
       control.value = "";
     });
     moduleView.querySelectorAll("[data-autocomplete-input]").forEach(closeProfileAutocomplete);
+    moduleView.querySelectorAll("[data-birthday-error]").forEach((node) => { node.hidden = true; node.textContent = "请输入真实日期，例如 2003-05-06"; });
+    moduleView.querySelectorAll("[data-profile-form] [name='birthday']").forEach((control) => control.setAttribute("aria-invalid", "false"));
+    setResumeImportNote("");
 
     const progress = moduleView.querySelector("[data-profile-progress]");
     const status = moduleView.querySelector("[data-profile-status]");
@@ -4274,6 +4562,11 @@ document.addEventListener("DOMContentLoaded", () => {
       const activePage = location.hash.slice(1) || "profile";
       if (activePage === "profile") {
         const controls = [...moduleView.querySelectorAll("[data-profile-form] input, [data-profile-form] select")];
+        const birthdayControl = controls.find((control) => control.name === "birthday");
+        if (birthdayControl && normalizeBirthdayField(birthdayControl, { report: true }) === null) {
+          birthdayControl.focus();
+          return;
+        }
         const requiredNames = new Set(["school", "major", "grade", "graduation", "degree"]);
         const missing = controls.find((control) => requiredNames.has(control.name) && !control.value.trim());
         if (missing) {
@@ -4282,7 +4575,7 @@ document.addEventListener("DOMContentLoaded", () => {
           return;
         }
         const previousMajor = profileBasics?.major || "";
-        profileBasics = Object.fromEntries(controls.map((control) => [control.name, control.value]));
+        profileBasics = Object.fromEntries(controls.map((control) => [control.name, control.value.trim()]));
         if (previousMajor !== profileBasics.major) {
           profileCurriculumSelection.clear();
           profileCurriculumQuery = "";
@@ -4789,6 +5082,11 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.addEventListener("change", async (event) => {
+    if (event.target.matches('[data-profile-form] [name="birthday"]')) {
+      normalizeBirthdayField(event.target, { report: true });
+      return;
+    }
+
     if (event.target.matches("[data-catalog-multiselect] input[type='checkbox']")) {
       const details = event.target.closest("[data-catalog-multiselect]");
       if (event.target.matches("[data-abroad-region]")) {
@@ -4849,22 +5147,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (event.target.matches("[data-resume-input]")) {
       const file = event.target.files?.[0];
       if (!file) return;
-      showToast(`已选择简历：${file.name}`);
-      if (/\.(txt|md)$/i.test(file.name)) {
-        const text = await file.text();
-        const extracted = {
-          school: text.match(/(?:学校|院校)[：:]\s*([^\n]+)/)?.[1]?.trim(),
-          major: text.match(/(?:专业|主修)[：:]\s*([^\n]+)/)?.[1]?.trim(),
-          graduation: text.match(/(?:毕业时间|毕业年月)[：:]\s*(\d{4}[-./]\d{1,2})/)?.[1]?.replace(/[./]/g, "-")
-        };
-        Object.entries(extracted).forEach(([name, value]) => {
-          const input = moduleView.querySelector(`[data-profile-form] [name="${name}"]`);
-          if (input && value) input.value = value;
-        });
-        if (profileDraft) profileDirty = true;
-        syncProfileCompleteness();
-        showToast("已从文本简历提取可识别字段，请核对后保存。");
-      }
+      await handleResumeImport(file);
+      event.target.value = "";
       return;
     }
 
@@ -5022,6 +5306,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (event.target.matches("[data-autocomplete-input]")) renderProfileAutocomplete(event.target);
     if (event.target.closest("[data-profile-form]")) {
       if (profileDraft || profileBasics) profileDirty = true;
+      if (event.target.name === "birthday") setBirthdayFieldError(event.target, "");
       syncProfileCompleteness();
       if (event.target.name === "major") syncProfileChoiceUI();
       return;

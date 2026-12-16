@@ -2503,3 +2503,15 @@ body.library-mode .catalog-filters .catalog-multiselect-option{display:flex;flex
   body.library-mode .catalog-filters .catalog-multiselect-option{min-height:44px}
 }
 
+/* Profile resume import and date validation */
+.prototype-form .field-wide{grid-column:1/-1}
+.prototype-form .field-error{color:#963f34;font-size:9.5px;font-weight:650;line-height:1.45}
+.prototype-form [aria-invalid="true"]{border-color:#a94b3f;box-shadow:0 0 0 2px rgba(169,75,63,.14)}
+.resume-import-note{margin-top:16px;padding:11px 12px;border-left:3px solid #7d9d87;border-radius:0 5px 5px 0;background:#e9f1ea;color:#29493c;font-size:11px;line-height:1.65}
+.resume-import-note.warn{border-left-color:#ad8249;background:#f4ead7;color:#604b2c}
+.resume-import-note.error{border-left-color:#a94b3f;background:#f9e9e5;color:#7b352c}
+
+@media(max-width:620px){
+  .prototype-form .field-wide{grid-column:auto}
+}
+
