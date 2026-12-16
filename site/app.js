@@ -714,9 +714,11 @@ const renderAdmissionPortrait = (profile, program) => {
     ${ownCase ? `<div class="admission-case-sample"><span>真实录取案例</span><b>${escapeHtml(ownCase.undergradSchoolTag || "背景未披露")}</b><em>录取</em></div>` : profile.o ? `<div class="admission-case-sample"><span>真实录取案例</span><b>含 ${Number(profile.o)} 例平台学员案例</b><em>已收录</em></div>` : ""}
   </div>`;
 };
-const catalogProgramDetailMarkup = (program, university) => {
+const catalogProgramDetailMarkup = (program, university, options = {}) => {
+  const verifiedId = options.verifiedId || "";
   const cost = programCostEstimate(program);
   const daysLeft = deadlineDaysLeft(program.deadline);
+  const ieltsText = /^IELTS/i.test(program.ieltsDetail || "") ? program.ieltsDetail : `IELTS ${program.ieltsDetail || program.ielts || "待核验"}`;
   const scoreNote = SCHOOL_SCORE_NOTES[program.catalogSchoolId];
   const rollingTip = SCHOOL_ROLLING_TIPS[program.catalogSchoolId];
   const depositPolicy = SCHOOL_DEPOSIT_POLICIES[program.catalogSchoolId];
@@ -740,7 +742,7 @@ const catalogProgramDetailMarkup = (program, university) => {
         <h2>${escapeHtml(program.titleZh || program.titleEn)}</h2>
         <p>${escapeHtml(program.titleEn)}</p>
       </div>
-      <em>目录收录</em>
+      <em>项目</em>
     </div>
     <div class="program-chip-row">
       <span><i data-lucide="map-pin" aria-hidden="true"></i>${escapeHtml(program.country)}</span>
@@ -750,9 +752,9 @@ const catalogProgramDetailMarkup = (program, university) => {
     </div>
     <div class="program-keyfacts">
       <div><span>学院</span><b>${escapeHtml(program.facultyName || "待核验")}</b></div>
-      <div><span>语言要求</span><b>IELTS ${escapeHtml(program.ieltsDetail || program.ielts || "待核验")}</b></div>
+      <div><span>语言要求</span><b>${escapeHtml(ieltsText)}</b></div>
       <div><span>最近截止</span><b>${escapeHtml(program.deadline || "待核验")}</b></div>
-      <div><span>数据核验</span><b>${escapeHtml(program.dataVerifiedAt || program.verifiedAt || "待核验")}</b></div>
+      <div><span>申请状态</span><b>${escapeHtml(program.status || "状态待核验")}</b></div>
     </div>
 
     <section class="program-section program-objective">
@@ -807,11 +809,11 @@ const catalogProgramDetailMarkup = (program, university) => {
       ${materialItems.length ? `<div class="requirement-list">${materialItems.map(([label, value], index) => `<details class="requirement-item" ${index === 0 ? "open" : ""}><summary><span>${escapeHtml(label)}</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary><p>${escapeHtml(value)}</p></details>`).join("")}</div>` : `<p class="program-muted">暂无额外材料要求。</p>`}
     </section>
 
-    <div class="program-info-strip single">
-      <div><span><i data-lucide="shield-check" aria-hidden="true"></i>留服认证参考</span><b>${escapeHtml(program.cscseMajor || "待核验")}</b></div>
-    </div>
+    ${program.cscseMajor ? `<div class="program-info-strip single"><div><span><i data-lucide="shield-check" aria-hidden="true"></i>留服认证参考</span><b>${escapeHtml(program.cscseMajor)}</b></div></div>` : ""}
     <div class="drawer-actions">
       ${program.officialUrl ? `<a class="button primary drawer-primary" href="${escapeHtml(program.officialUrl)}" target="_blank" rel="noopener">打开学校官网</a>` : ""}
+      ${verifiedId ? `<button class="button" type="button" data-program-compare="${escapeHtml(verifiedId)}" aria-pressed="${catalogState.abroad.compare.has(verifiedId)}">${catalogState.abroad.compare.has(verifiedId) ? "移出对比" : "加入对比"}</button>
+      <button class="button" type="button" data-program-save="${escapeHtml(verifiedId)}" aria-pressed="${catalogState.abroad.saved.has(verifiedId)}">${catalogState.abroad.saved.has(verifiedId) ? "移出清单" : "加入清单"}</button>` : ""}
       <button class="button" type="button" data-close-drawer>关闭</button>
     </div>`;
 };
@@ -1108,6 +1110,60 @@ const ABROAD_LANGUAGE_LABELS = {
   required_at_submit: "申请时须提交语言", conditional_allowed: "可后补语言/先拿 Con-Offer",
   cet6_accepted: "接受六级直申", unknown: "语言政策待核验"
 };
+const VERIFIED_EN_STOPWORDS = new Set(["master", "masters", "msc", "ma", "mba", "mphil", "ms", "mres", "in", "of", "and", "the", "program", "programme", "degree", "science", "sciences", "arts", "art", "studies", "study", "for", "with"]);
+const compactVerifiedZhTitle = (value = "") => String(value)
+  .replace(/\([^)]*\)|（[^）]*）|\[[^\]]*\]/g, "")
+  .replace(/硕士|理学|文学|研究生|学位|专业|授课型|研究型/g, "")
+  .replace(/[^\u4e00-\u9fff]/g, "");
+const verifiedEnglishTokens = (value = "") => new Set(
+  (String(value).toLowerCase().match(/[a-z]{2,}/g) || []).filter((word) => !VERIFIED_EN_STOPWORDS.has(word))
+);
+const sameVerifiedTokenSet = (left, right) => left.size > 0 && left.size === right.size && [...left].every((token) => right.has(token));
+CATALOG.programs.forEach((program) => {
+  const university = UNIVERSITY_BY_ID.get(program.universityId);
+  const candidates = WECHAT_PROGRAMS.filter((item) => item.universityId === program.universityId);
+  const zhKey = compactVerifiedZhTitle(program.titleZh);
+  const enKey = verifiedEnglishTokens(program.titleEn);
+  const match = candidates.find((item) => zhKey && compactVerifiedZhTitle(item.titleZh) === zhKey)
+    || candidates.find((item) => sameVerifiedTokenSet(enKey, verifiedEnglishTokens(item.titleEn)));
+  if (match) {
+    program.wechatKey = `${match.catalogSchoolId}:${match.catalogProgramId}`;
+    match.verifiedId = program.id;
+    match.verifiedProgramId = program.id;
+    if (program.coreModules?.length) match.coreModules = [...program.coreModules];
+    for (const field of ["catalogSchoolId", "catalogProgramId", "country", "tuition", "duration", "ielts", "ieltsDetail", "overview", "deadline", "status", "gpaA", "gpaB", "gpaC", "cscseMajor", "facultyName", "backgroundRequirement", "gpaNote", "applicationFee", "deposit", "depositTerm", "recommendationLetters", "mediumOfInstruction", "extensionConditions", "offerTimeline", "directions", "intakes", "dataVerifiedAt", "verifiedAt"]) {
+      if ((program[field] == null || program[field] === "") && match[field] != null) program[field] = match[field];
+    }
+    return;
+  }
+  const rules = program.tierGpaRules || {};
+  const deadlines = (program.rounds || []).map((round) => round.deadline).filter(Boolean).sort();
+  const tuitionText = program.tuitionCurrency && program.tuitionAmount
+    ? `${program.tuitionCurrency} ${Number(program.tuitionAmount).toLocaleString("en-US")}`
+    : "";
+  const ieltsText = program.ieltsOverall
+    ? `${program.ieltsOverall}${program.ieltsSubMin ? `（单项不低于 ${program.ieltsSubMin}）` : ""}`
+    : "";
+  program.country = program.country || COUNTRY_LABELS[university?.countryCode] || university?.countryCode || "";
+  program.facultyName = program.facultyName || university?.nameZh || "";
+  program.duration = program.duration || (program.durationMonths ? `${program.durationMonths} 个月` : "");
+  program.ielts = program.ielts || (program.ieltsOverall ? String(program.ieltsOverall) : "");
+  program.ieltsDetail = program.ieltsDetail || ieltsText;
+  program.tuition = program.tuition || tuitionText;
+  program.deadline = program.deadline || deadlines[0] || "";
+  program.status = program.status || (/active/i.test(program.livenessStatus || "") ? "正常招生" : "状态待核验");
+  program.gpaA = program.gpaA || (rules["985"] ? `${rules["985"]}+` : "");
+  program.gpaB = program.gpaB || (rules["211"] ? `${rules["211"]}+` : "");
+  program.gpaC = program.gpaC || (rules.non_double_first_class ? `${rules.non_double_first_class}+` : "");
+  program.overview = program.overview || (program.requirementQuote ? `申请侧重点：${program.requirementQuote}` : "");
+  program.backgroundRequirement = program.backgroundRequirement || program.requirementQuote || "";
+  program.dataVerifiedAt = program.dataVerifiedAt || program.verifiedAt || "";
+});
+const UNIFIED_PROGRAM_COUNT = CATALOGUE_PROGRAMS.length + CATALOG.programs.filter((program) => !program.wechatKey).length;
+const UNIFIED_PROGRAM_UNIVERSITY_COUNT = new Set([
+  ...CATALOGUE_PROGRAMS.map((program) => program.universityId),
+  ...CATALOG.programs.filter((program) => !program.wechatKey).map((program) => program.universityId)
+]).size;
 const CASE_OUTCOME_LABELS = {
   offer: "录取 Offer", conditional_offer: "有条件录取", waitlist: "候补 Waitlist", reject: "拒信 Reject"
 };
@@ -1618,7 +1674,7 @@ const programSearchText = (program, university) => [
 ].filter(Boolean).join(" ").toLowerCase();
 const catalogueSourceLabel = (program) => String(program.sourceType || "").startsWith("wechat") ? "小程序公开目录 · 要求以官网为准" : "官方目录收录 · 要求待核验";
 const catalogueIelts = (program) => String(program.ieltsDetail || program.ielts || "").split("|")[0].match(/\d+(?:\.\d+)?/)?.[0] || "";
-const catalogueStatus = (program) => /暂停|停办|停招|已关闭|无招生/.test(program.status || "") ? "暂停招生" : "目录";
+const catalogueStatus = (program) => /暂停|停办|停招|已关闭|无招生/.test(program.status || "") ? "暂停招生" : /正常|在招|开放/.test(program.status || "") ? "正常招生" : program.status ? String(program.status).slice(0, 6) : "正常招生";
 const programDeadline = (program) => (program.rounds || []).map((round) => round.deadline).filter(Boolean).sort()[0] || "";
 const programBudgetWan = (program) => program.estTotalRmbPerYear == null ? null : program.estTotalRmbPerYear / 10000;
 const CATALOG_TODAY = new Date("2026-12-08T00:00:00+08:00").getTime();
@@ -1658,7 +1714,7 @@ const filteredJobCatalog = () => {
 const filteredProgramCatalog = () => {
   const state = catalogState.abroad;
   const query = state.q.trim().toLowerCase();
-  return CATALOG.programs.map((program) => ({
+  return CATALOG.programs.filter((program) => !program.wechatKey).map((program) => ({
     program,
     university: UNIVERSITY_BY_ID.get(program.universityId)
   })).filter(({ program, university }) => {
@@ -1711,13 +1767,14 @@ const programCatalogRow = (program, university) => {
   </button>`;
 };
 const unifiedProgramRow = (program, university) => {
-  if (PROGRAM_BY_ID.has(program.id)) return programCatalogRow(program, university);
   const school = university?.nameZh || program.schoolZh || "学校待补充";
   const ielts = catalogueIelts(program);
   const discipline = ABROAD_DISCIPLINE_LABELS[program.discipline] || program.discipline || "方向待核验";
+  const duration = program.duration || (program.durationMonths ? `${program.durationMonths} 个月` : "学制待核验");
+  const tuition = program.tuition || (program.tuitionCurrency && program.tuitionAmount ? `${program.tuitionCurrency} ${Number(program.tuitionAmount).toLocaleString("en-US")}` : "学费待核验");
   return `<button class="module-row program-card catalogue-program-card" type="button" aria-haspopup="dialog" data-program-id="${escapeHtml(program.id)}" aria-label="查看 ${escapeHtml(school)} ${escapeHtml(program.titleZh || program.titleEn)}">
     <span class="entity-logo monogram"><b>${escapeHtml(school.slice(0, 1))}</b></span>
-    <div class="module-row-main"><b>${escapeHtml(program.titleZh || program.titleEn)}</b><span>${escapeHtml(school)} · ${escapeHtml(discipline)}</span><small>${countryLabel(university?.countryCode)} · ${escapeHtml(program.tuition || "学费待核验")} · ${escapeHtml(program.duration || "学制待核验")}${ielts ? ` · IELTS ${escapeHtml(ielts)}` : ""} · 小程序公开目录</small></div>
+    <div class="module-row-main"><b>${escapeHtml(program.titleZh || program.titleEn)}</b><span>${escapeHtml(school)} · ${escapeHtml(discipline)}</span><small>${escapeHtml(program.country || countryLabel(university?.countryCode))} · ${escapeHtml(tuition)} · ${escapeHtml(duration)}${ielts ? ` · IELTS ${escapeHtml(ielts)}` : ""}</small></div>
     <em>${escapeHtml(catalogueStatus(program))}</em><span class="row-action" aria-hidden="true"><i data-lucide="arrow-up-right"></i></span>
   </button>`;
 };
@@ -2126,8 +2183,8 @@ function renderModulePage(page) {
         </section>
         <aside class="module-aside program-route-aside">
           <span class="aside-kicker">CATALOG STATUS</span>
-          <div class="big-progress"><b>${CATALOG.programs.length + CATALOGUE_PROGRAMS.length}</b><span>全部项目条目</span></div>
-          <div class="info-rows compact"><div><span>已验证</span><b>${CATALOG.programs.length} 项</b></div><div><span>目录收录</span><b>${CATALOGUE_PROGRAMS.length} 项</b></div><div><span>真实案例</span><b>${CATALOG.cases.length} 条</b></div><div><span>对比</span><b>${state.compare.size} / 4 项</b></div><div><span>清单</span><b>${state.saved.size} 项</b></div></div>
+          <div class="big-progress"><b>${UNIFIED_PROGRAM_COUNT}</b><span>全部项目</span></div>
+          <div class="info-rows compact"><div><span>覆盖院校</span><b>${UNIFIED_PROGRAM_UNIVERSITY_COUNT} 所</b></div><div><span>真实案例</span><b>${CATALOG.cases.length} 条</b></div><div><span>对比</span><b>${state.compare.size} / 4 项</b></div><div><span>清单</span><b>${state.saved.size} 项</b></div></div>
         </aside>
       </div>`;
     }
@@ -3191,7 +3248,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const examples = (matches.length ? matches : CATALOG.programs.slice(0, 3).map((program) => ({ program, university: UNIVERSITY_BY_ID.get(program.universityId) })))
         .map(({ program, university }) => `· ${university?.nameZh || ""}｜${program.titleZh}｜${programBudgetWan(program) == null ? "预算待核验" : `约 ¥${programBudgetWan(program).toFixed(1)}万/年`}`);
       return {
-        text: `留学库现有 ${CATALOG.programs.length + CATALOGUE_PROGRAMS.length} 个项目、${new Set(CATALOGUE_PROGRAMS.map((program) => program.universityId)).size + CATALOG.universities.length} 所学校和 ${CATALOG.cases.length} 条录取/拒信案例。\n${examples.join("\n")}`,
+        text: `留学库现有 ${UNIFIED_PROGRAM_COUNT} 个项目、${UNIFIED_PROGRAM_UNIVERSITY_COUNT} 所学校和 ${CATALOG.cases.length} 条录取/拒信案例。\n${examples.join("\n")}`,
         actions: [{ label: "打开留学库", page: "abroad" }]
       };
     }
@@ -3217,7 +3274,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const summaries = {
       jobs: `岗位库现有 ${CATALOG.jobs.length} 个岗位，可切换推荐、列表、校招日历和投递看板。`,
-      abroad: `留学库现有 ${CATALOG.programs.length + CATALOGUE_PROGRAMS.length} 个项目、${CATALOG.cases.length} 条案例，可筛选、对比和生成文书提纲。`,
+      abroad: `留学库现有 ${UNIFIED_PROGRAM_COUNT} 个项目、${CATALOG.cases.length} 条案例，可筛选、对比和生成文书提纲。`,
       profile: "这里用于建立客观档案，支持导入简历、编辑和保存。",
       evidence: "经历工坊可以把原始经历整理为可核验成果。",
       paths: "路径诊断可以同时关注留学、就业、保研和考研。"
@@ -3283,7 +3340,7 @@ document.addEventListener("DOMContentLoaded", () => {
       savedCount: catalogState.jobs.saved.size
     },
     abroad: {
-      programs: CATALOG.programs.length + CATALOGUE_PROGRAMS.length,
+      programs: UNIFIED_PROGRAM_COUNT,
       universities: new Set([
         ...CATALOG.programs.map((program) => program.universityId),
         ...CATALOGUE_PROGRAMS.map((program) => program.universityId)
@@ -3520,84 +3577,14 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>`;
     } else if (programRecord) {
       catalogState.abroad.selected = programRecord.id;
-      const university = CATALOG.universities.find((item) => item.id === programRecord.universityId);
+      const university = UNIVERSITY_BY_ID.get(programRecord.universityId) || CATALOG.universities.find((item) => item.id === programRecord.universityId);
       const isCatalogEntry = !PROGRAM_BY_ID.has(programRecord.id);
-      const officialLink = programRecord.oldOfficialLink || programRecord.officialUrl;
-      const costEstimate = programCostEstimate(programRecord);
-      const depositPolicy = SCHOOL_DEPOSIT_POLICIES[programRecord.catalogSchoolId];
-      const depositRange = SCHOOL_DEPOSIT_RANGES[programRecord.catalogSchoolId];
-      const rollingTip = SCHOOL_ROLLING_TIPS[programRecord.catalogSchoolId];
-      const scoreNote = SCHOOL_SCORE_NOTES[programRecord.catalogSchoolId];
-      const daysLeft = deadlineDaysLeft(programRecord.deadline);
-      courseProgramKey = isCatalogEntry ? `${programRecord.catalogSchoolId}:${programRecord.catalogProgramId}` : "";
+      const verifiedId = programRecord.verifiedId || (!isCatalogEntry ? programRecord.id : "");
+      courseProgramKey = programRecord.wechatKey || (isCatalogEntry ? `${programRecord.catalogSchoolId}:${programRecord.catalogProgramId}` : "");
       detailDrawer.dataset.kind = "program";
       detailKicker.textContent = "项目详情";
-      detailTitle.textContent = university?.nameZh || "学校待补充";
-      detailContent.innerHTML = `
-        <div class="detail-summary">
-          <span class="entity-logo crest ${UNIVERSITY_CRESTS[university?.nameZh] ? "" : "monogram"}">${UNIVERSITY_CRESTS[university?.nameZh] ? `<img src="${UNIVERSITY_CRESTS[university.nameZh]}" alt="${escapeHtml(university.nameZh)}">` : `<b>${escapeHtml((university?.nameZh || "项").slice(0, 1))}</b>`}</span>
-          <div><span>${escapeHtml(programRecord.titleEn)}</span><b>${escapeHtml(programRecord.titleZh || programRecord.titleEn)}</b></div>
-          <em>${isCatalogEntry ? "目录收录" : "已核验项目"}</em>
-        </div>
-        <div class="detail-facts">
-          <div><span>国家 / 地区</span><b>${countryLabel(university?.countryCode)}</b></div>
-          <div><span>学院</span><b>${escapeHtml(programRecord.facultyName || "待核验")}</b></div>
-          <div><span>学制</span><b>${isCatalogEntry ? escapeHtml(programRecord.duration || "待核验") : `${programRecord.durationMonths || "—"} 个月`}</b></div>
-          <div><span>语言要求</span><b>${isCatalogEntry ? escapeHtml(programRecord.ieltsDetail || programRecord.ielts || "待核验") : `IELTS ${programRecord.ieltsOverall || "待核验"} · TOEFL ${programRecord.toeflOverall || "待核验"}`}</b></div>
-          <div><span>最近截止</span><b>${escapeHtml(programRecord.deadline || "待核验")}</b></div>
-          ${isCatalogEntry ? `<div><span>申请状态</span><b>${escapeHtml(programRecord.status || "待核验")}</b></div>` : ""}
-          ${isCatalogEntry && programRecord.intakes?.length ? `<div><span>入学季</span><b>${escapeHtml(programRecord.intakes.map((item) => item === "fall" ? "秋季" : item === "spring" ? "春季" : item).join(" / "))}</b></div>` : ""}
-        </div>
-        ${isCatalogEntry ? `
-        <section class="detail-section"><h3>培养目标</h3><p>${escapeHtml(programRecord.overview || "该项目培养目标暂未收录，可打开学校官网查看院系说明。")}</p></section>
-        <section class="detail-section">
-          <h3>录取均分参考</h3>
-          <div class="admission-threshold-grid">
-            <div><span>985 院校</span><b>${escapeHtml(programRecord.gpaA || "待核验")}</b></div>
-            <div><span>211 院校</span><b>${escapeHtml(programRecord.gpaB || "待核验")}</b></div>
-            <div><span>双非院校</span><b>${escapeHtml(programRecord.gpaC || "待核验")}</b></div>
-            <div><span>IELTS</span><b>${escapeHtml(programRecord.ieltsDetail || programRecord.ielts || "待核验")}</b></div>
-          </div>
-          ${programRecord.gpaNote ? `<p class="admission-threshold-note">${escapeHtml(programRecord.gpaNote)}</p>` : ""}
-          ${scoreNote ? `<div class="detail-warning"><b>${escapeHtml(scoreNote.title)}</b><p>${escapeHtml(scoreNote.text)}</p></div>` : ""}
-        </section>` : ""}
-        ${isCatalogEntry && programRecord.backgroundRequirement ? `<section class="detail-section"><h3>专业背景要求</h3><p>${escapeHtml(programRecord.backgroundRequirement)}</p></section>` : ""}
-        ${isCatalogEntry && programRecord.recommendationLetters ? `<section class="detail-section"><h3>推荐信要求</h3><p>${escapeHtml(programRecord.recommendationLetters)}</p></section>` : ""}
-        ${isCatalogEntry && programRecord.mediumOfInstruction ? `<section class="detail-section"><h3>授课语言</h3><p>${escapeHtml(programRecord.mediumOfInstruction)}</p></section>` : ""}
-        ${isCatalogEntry && programRecord.extensionConditions ? `<section class="detail-section"><h3>学制延长说明</h3><p>${escapeHtml(programRecord.extensionConditions)}</p></section>` : ""}
-        ${isCatalogEntry && programRecord.offerTimeline ? `<section class="detail-section"><h3>放榜节奏</h3><p>${escapeHtml(programRecord.offerTimeline)}</p></section>` : ""}
-        ${isCatalogEntry && programRecord.directions?.length ? `<section class="detail-section"><h3>专业方向</h3><div class="chip-row">${programRecord.directions.map((item) => `<span class="skill-chip">${escapeHtml(item)}</span>`).join("")}</div></section>` : ""}
-        ${isCatalogEntry ? `<section class="detail-section">
-          <h3>申请节奏与放榜雷达</h3>
-          <div class="deadline-status"><span>申请期</span><b>${escapeHtml(programRecord.deadline || "以官网公布为准")}${daysLeft != null ? `<em>距截止还剩 ${daysLeft} 天</em>` : ""}</b></div>
-          ${rollingTip ? `<div class="detail-warning"><b>${escapeHtml(rollingTip.title)}</b><p>${escapeHtml(rollingTip.text)}</p></div>` : ""}
-        </section>
-        <section class="detail-section" data-program-course-section>
-          <h3>课程与培养方案</h3>
-          <p class="course-loading">正在载入课程结构...</p>
-        </section>` : ""}
-        ${!isCatalogEntry ? `<section class="detail-section"><h3>核心课程</h3><p>${escapeHtml((programRecord.coreModules || []).join(" · ") || "官方课程列表待补充")}</p></section>` : ""}
-        <section class="detail-section"><h3>就读成本预估</h3>
-          ${isCatalogEntry && costEstimate ? `<div class="cost-breakdown">
-            <div class="cost-row"><span>学费 · 固定支出</span><div><b>HK$ ${costEstimate.tuition.toLocaleString("zh-CN")}</b><small>≈ ${(costEstimate.tuition * 0.86 / 10000).toFixed(1)} 万元 RMB</small></div></div>
-            ${costEstimate.applicationFee ? `<div class="cost-row"><span>申请费 · 每项目</span><div><b>HK$ ${costEstimate.applicationFee.toLocaleString("zh-CN")}</b><small>≈ ${(costEstimate.applicationFee * 0.86).toLocaleString("zh-CN", { maximumFractionDigits: 0 })} 元 RMB</small></div></div>` : ""}
-            <div class="cost-row"><span>生活费（含住宿）</span><div><b>HK$ 8,000 - 12,000 / 月</b><small>年约 ${costEstimate.livingMin.toLocaleString("zh-CN")} - ${costEstimate.livingMax.toLocaleString("zh-CN")} HKD</small></div></div>
-            <div class="cost-row cost-row-total"><span>总计预估</span><b>≈ ${costEstimate.totalMin} - ${costEstimate.totalMax} 万元 RMB</b></div>
-          </div>` : `<p>${escapeHtml(programRecord.tuition || "学费待核验")}${programRecord.applicationFee ? ` · 申请费 ${escapeHtml(programRecord.applicationFee)}` : ""}</p>`}
-          ${isCatalogEntry && programRecord.deposit ? `<div class="deposit-detail"><span>留位费</span><b>${escapeHtml(programRecord.deposit)}</b>${programRecord.depositTerm ? `<small>期限：${escapeHtml(programRecord.depositTerm)}</small>` : ""}</div>` : ""}
-          ${depositPolicy ? `<p class="admission-threshold-note">转移口径：${escapeHtml(depositPolicy)}</p>` : ""}
-          ${depositRange ? `<p class="admission-threshold-note">同校参考区间：${escapeHtml(depositRange.range)}${depositRange.note ? `（${escapeHtml(depositRange.note)}）` : ""}</p>` : ""}
-          ${isCatalogEntry && programRecord.tuitionNote ? `<p class="admission-threshold-note">${escapeHtml(programRecord.tuitionNote)}</p>` : ""}
-        </section>
-        ${isCatalogEntry && programRecord.cscseMajor ? `<section class="detail-section"><h3>留服认证参考</h3><p>${escapeHtml(programRecord.cscseMajor)}</p></section>` : ""}
-        ${isCatalogEntry ? `<section class="detail-section"><h3>数据核验</h3><p>${escapeHtml(programRecord.dataVerifiedAt || programRecord.verifiedAt || "待核验")} · 小程序公开目录</p></section>` : ""}
-        <div class="drawer-actions">
-          ${officialLink ? `<a class="button primary drawer-primary" href="${escapeHtml(officialLink)}" target="_blank" rel="noopener">打开项目官网</a>` : ""}
-          ${!isCatalogEntry ? `<button class="button" type="button" data-program-compare="${escapeHtml(programRecord.id)}" aria-pressed="${catalogState.abroad.compare.has(programRecord.id)}">${catalogState.abroad.compare.has(programRecord.id) ? "移出对比" : "加入对比"}</button>
-          <button class="button" type="button" data-program-save="${escapeHtml(programRecord.id)}" aria-pressed="${catalogState.abroad.saved.has(programRecord.id)}">${catalogState.abroad.saved.has(programRecord.id) ? "移出清单" : "加入清单"}</button>` : ""}
-          <button class="button" type="button" data-close-drawer>关闭</button>
-        </div>`;
-      if (isCatalogEntry) detailContent.innerHTML = catalogProgramDetailMarkup(programRecord, university);
+      detailTitle.textContent = university?.nameZh || programRecord.schoolZh || "学校待补充";
+      detailContent.innerHTML = catalogProgramDetailMarkup(programRecord, university, { verifiedId });
     } else if (caseRecord) {
       const program = ALL_PROGRAM_BY_ID.get(caseRecord.programId);
       const university = program ? UNIVERSITY_BY_ID.get(program.universityId) : null;
@@ -3671,6 +3658,11 @@ document.addEventListener("DOMContentLoaded", () => {
       else loadWechatCourses().then(renderCourses);
       if (wechatPortraitsData) renderPortrait(wechatPortraitsData);
       else loadWechatPortraits().then(renderPortrait);
+    } else {
+      const section = detailContent.querySelector("[data-program-course-section]");
+      if (section && programRecord?.coreModules?.length) {
+        section.innerHTML = renderProgramCourseGroups([{ t: "核心课程", c: programRecord.coreModules }]);
+      }
     }
     if (window.lucide) window.lucide.createIcons();
     detailDrawer.querySelectorAll("svg.lucide").forEach((icon) => icon.setAttribute("aria-hidden", "true"));
