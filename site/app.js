@@ -12,7 +12,6 @@ const PAGE_META = {
   roadmap: "我的成长路线",
   intel: "实战情报",
   conflict: "冲突海图",
-  capabilities: "完整能力中心",
   tech: "引擎与技术"
 };
 
@@ -87,21 +86,11 @@ const roadmapDone = new Set();
 const examTargets = ["", "", ""];
 let selectedTargetJobId = "";
 const VISUAL_STATE_KEY = "course-compass-visual-v1";
+const VISUAL_HISTORY_KEY = "course-compass-history-v1";
 const LEGACY_STATE_KEY = "course-compass-v1";
-const CAPABILITY_MODULES = [
-  ["profile", "档案工作台"],
-  ["evidence", "经历工坊"],
-  ["preview", "档案预览"],
-  ["jobs", "岗位完整库"],
-  ["roadmap", "成长路线"],
-  ["abroad", "留学选校"],
-  ["comps", "竞赛库"],
-  ["paths", "路径与诊断"],
-  ["intel", "实战情报"],
-  ["conflict", "冲突海图"],
-  ["tech", "技术透明"]
-];
-let capabilityHubModule = "profile";
+let nativeVault = null;
+let nativeVaultWrite = Promise.resolve();
+let nativeEngineStateShadow = null;
 
 const EVIDENCE_TYPES = ["课程作业", "项目", "实习实践", "竞赛", "科研", "其他"];
 const EVIDENCE_SCENARIOS = [
@@ -208,6 +197,7 @@ let evidenceBusy = false;
 let evidenceResultSaved = false;
 let evidenceAttachedFile = "";
 let evidenceTimer = 0;
+let evidenceEngine = "rule";
 
 const WECHAT_RAW = window.CC_WECHAT_RAW || { schools: [], schoolIds: [], facultyIds: [], rows: [], cases: [] };
 const WECHAT_PROGRAM_DETAILS = window.CC_WECHAT_PROGRAM_DETAILS || {};
@@ -820,6 +810,8 @@ const catalogProgramDetailMarkup = (program, university, options = {}) => {
       ${program.gpaNote || scoreNote ? `<details class="program-disclosure"><summary>查看均分口径与校级门槛</summary>${program.gpaNote ? `<p>${escapeHtml(program.gpaNote)}</p>` : ""}${scoreNote ? `<p><b>${escapeHtml(scoreNote.title)}</b>${escapeHtml(scoreNote.text)}</p>` : ""}</details>` : ""}
     </section>
 
+    ${nativeAbroadAdvancedMarkup(program)}
+
     <section class="program-section">
       ${programSectionHead("calendar-clock", "申请节奏与放榜雷达", "APPLICATION TIMELINE")}
       <div class="application-timeline">
@@ -1043,8 +1035,8 @@ const catalogState = {
   jobs: {
     page: 1, view: "list", q: "", category: "all", type: "all", city: "all", company: "all",
     degree: "all", industry: "all", source: "all", salary: "all", graduation: "all",
-    status: "all", companyType: "all", sort: "latest", advancedOpen: false,
-    filtersOpen: false, saved: new Set()
+    status: "all", companyType: "all", direction: "all", sort: "latest", advancedOpen: false,
+    filtersOpen: false, saved: new Set(), compare: new Set()
   },
   abroad: {
     page: 1, cataloguePage: 1, tab: "programs", q: "", region: [], university: [], discipline: "all", budget: "all",
@@ -1053,6 +1045,7 @@ const catalogState = {
     filtersOpen: false, compare: new Set(), saved: new Set(), selected: ""
   }
 };
+const competitionState = { q: "", category: "all", major: "all", path: "all" };
 const SKILL_NAME_BY_ID = new Map((CATALOG.skills || []).map((skill) => [skill.id, skill.name]));
 const UNIVERSITY_BY_ID = new Map((CATALOG.universities || []).map((university) => [university.id, university]));
 const PROGRAM_BY_ID = new Map((CATALOG.programs || []).map((program) => [program.id, program]));
@@ -1074,6 +1067,19 @@ const writeStoredJson = (key, value) => {
   } catch {
     return false;
   }
+};
+const readVisualHistory = () => {
+  const history = readStoredJson(VISUAL_HISTORY_KEY);
+  return Array.isArray(history) ? history : [];
+};
+const pushVisualHistory = (label = "确认归档") => {
+  const history = readVisualHistory();
+  history.unshift({
+    at: new Date().toISOString(),
+    label,
+    state: collectVisualState()
+  });
+  writeStoredJson(VISUAL_HISTORY_KEY, history.slice(0, 10));
 };
 const readProfileFormSnapshot = () => {
   const form = document.querySelector("[data-profile-form]");
@@ -1132,6 +1138,7 @@ const collectVisualState = () => {
     roadmapDone: [...roadmapDone],
     targetJobId: selectedTargetJobId,
     jobsSaved: [...catalogState.jobs.saved],
+    jobsCompare: [...catalogState.jobs.compare],
     abroadSaved: [...catalogState.abroad.saved],
     abroadCompare: [...catalogState.abroad.compare],
     resumeProfileHints: resumeProfileHints ? { ...resumeProfileHints } : null,
@@ -1179,6 +1186,7 @@ const applyVisualSnapshot = (snapshot = {}) => {
   (snapshot.roadmapDone || []).forEach((id) => roadmapDone.add(id));
   selectedTargetJobId = snapshot.targetJobId && CATALOG.jobs.some((job) => job.id === snapshot.targetJobId) ? snapshot.targetJobId : "";
   catalogState.jobs.saved = new Set((snapshot.jobsSaved || []).filter((id) => CATALOG.jobs.some((job) => job.id === id)));
+  catalogState.jobs.compare = new Set((snapshot.jobsCompare || []).filter((id) => CATALOG.jobs.some((job) => job.id === id)));
   const abroadIds = new Set([...PROGRAM_BY_ID.keys(), ...CATALOGUE_PROGRAMS.map((program) => program.id)]);
   catalogState.abroad.saved = new Set((snapshot.abroadSaved || []).filter((id) => abroadIds.has(id)));
   catalogState.abroad.compare = new Set((snapshot.abroadCompare || []).filter((id) => abroadIds.has(id)));
@@ -1222,7 +1230,7 @@ const visualSnapshotFromLegacy = (legacy = {}) => {
       rawText: String(item.originalText || `${title}\n${action}`).slice(0, 3000),
       artifactUrl: item.artifactUrl || "",
       verified,
-      source: "完整能力工作台",
+      source: "历史档案迁移",
       suggestedSkills: Array.isArray(item.suggestedSkills) ? item.suggestedSkills : [],
       updatedAt: item.updatedAt || new Date().toISOString()
     });
@@ -1241,7 +1249,7 @@ const visualSnapshotFromLegacy = (legacy = {}) => {
     profileConfirmed: Boolean(legacy.confirmed),
     evidenceSaved: evidence.some((item) => item.verified),
     evidence,
-    courses: (p.courses || []).map((course) => ({ ...course, status: course.status || "已通过", source: "完整能力工作台" })),
+    courses: (p.courses || []).map((course) => ({ ...course, status: course.status || "已通过", source: "历史档案迁移" })),
     skills: (p.selfSkills || []).map((id) => ({ id, name: SKILL_NAME_BY_ID.get(id) || id })).filter((item) => item.id),
     selectedPaths: selectedPathsFromLegacy,
     primaryPath: primaryPathFromLegacy,
@@ -1249,6 +1257,7 @@ const visualSnapshotFromLegacy = (legacy = {}) => {
     roadmapDone: (legacy.actionPlan || []).filter((item) => item.done && item.id).map((item) => item.id),
     targetJobId: Array.isArray(legacy.jobs?.targetReqIds) ? legacy.jobs.targetReqIds[0] || "" : "",
     jobsSaved: Array.isArray(legacy.jobs?.savedIds) ? legacy.jobs.savedIds : [],
+    jobsCompare: Array.isArray(legacy.jobs?.compareIds) ? legacy.jobs.compareIds : [],
     abroadSaved: Array.isArray(legacy.abroadPrefs?.savedIds) ? legacy.abroadPrefs.savedIds : [],
     abroadCompare: Array.isArray(legacy.abroadCompare) ? legacy.abroadCompare : [],
     resumeProfileHints: null,
@@ -1264,7 +1273,31 @@ const hydrateVisualState = () => {
 };
 const saveVisualState = () => {
   if (typeof localStorage === "undefined") return false;
+  if (nativeVault?.id && nativeVault?.cryptoKey) {
+    persistNativeVault();
+    return true;
+  }
   return writeStoredJson(VISUAL_STATE_KEY, collectVisualState());
+};
+const encodeNativeBytes = (bytes) => {
+  let text = "";
+  for (let index = 0; index < bytes.length; index += 16384) text += String.fromCharCode(...bytes.subarray(index, index + 16384));
+  return btoa(text);
+};
+const decodeNativeBytes = (value) => Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+const persistNativeVault = () => {
+  if (!nativeVault?.id || !nativeVault?.cryptoKey) return Promise.resolve();
+  const text = JSON.stringify(collectVisualState());
+  nativeVaultWrite = nativeVaultWrite.then(async () => {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, nativeVault.cryptoKey, new TextEncoder().encode(text));
+    localStorage.setItem(`cc.profile.${nativeVault.id}`, JSON.stringify({
+      generation: nativeVault.generation,
+      iv: encodeNativeBytes(iv),
+      data: encodeNativeBytes(new Uint8Array(encrypted))
+    }));
+  }).catch(() => {});
+  return nativeVaultWrite;
 };
 const writeLegacyStateFromVisual = () => {
   const snapshot = collectVisualState();
@@ -1318,6 +1351,7 @@ const writeLegacyStateFromVisual = () => {
     jobs: {
       ...(existing.jobs || {}),
       savedIds: snapshot.jobsSaved,
+      compareIds: snapshot.jobsCompare,
       targetReqIds: snapshot.targetJobId ? [snapshot.targetJobId] : (existing.jobs?.targetReqIds || [])
     },
     abroadPrefs: {
@@ -1325,6 +1359,10 @@ const writeLegacyStateFromVisual = () => {
       savedIds: snapshot.abroadSaved
     }
   };
+  if (nativeVault?.id) {
+    nativeEngineStateShadow = next;
+    return true;
+  }
   return writeStoredJson(LEGACY_STATE_KEY, next);
 };
 const mergeLegacyStateIntoVisual = () => {
@@ -1353,6 +1391,78 @@ const mergeLegacyStateIntoVisual = () => {
   saveVisualState();
   return true;
 };
+const engineStateFromVisual = () => {
+  if (nativeVault?.id && nativeEngineStateShadow) return nativeEngineStateShadow;
+  writeLegacyStateFromVisual();
+  return readStoredJson(LEGACY_STATE_KEY) || {};
+};
+const engineProfileFromVisual = () => {
+  if (!window.CC?.ccProfileFromState) return null;
+  const state = engineStateFromVisual();
+  return window.CC.ccProfileFromState(state);
+};
+const engineJobMatch = (jobId) => {
+  if (!window.CC || !jobId) return null;
+  const req = window.CC.REQ_BY_ID?.get?.(jobId);
+  const profile = engineProfileFromVisual();
+  if (!req || !profile) return null;
+  const match = window.CC.forwardMatch(profile, [req]).all[0] || null;
+  return match ? { req, profile, match, field: window.CC.fieldMatchOf(profile, req, match) } : null;
+};
+const engineAbroadMatch = (programId) => {
+  if (!window.CC || !programId) return null;
+  const program = (window.CC.DATA?.studyAbroad?.programs || []).find((item) => item.id === programId);
+  if (!program || !window.CC.evaluateAbroadProgram) return null;
+  const legacy = engineStateFromVisual();
+  const profile = engineProfileFromVisual();
+  const evidence = profile?.evidences || [];
+  const effectiveProfile = {
+    ...(legacy.profile || {}),
+    completedCourseIds: profile?.completedCourseIds || [],
+    evidences: evidence
+  };
+  const cases = window.CC.DATA?.studyAbroad?.cases || [];
+  const result = window.CC.evaluateAbroadProgram(effectiveProfile, legacy.abroadPrefs || {}, program, new Date(), cases);
+  return { program, result, profile: effectiveProfile };
+};
+const streamEngineLlm = async (endpoint, payload) => {
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...payload, stream: true }),
+    signal: AbortSignal.timeout(95000)
+  });
+  if (!response.ok) throw new Error(`HTTP_${response.status}`);
+  const reader = response.body?.getReader();
+  if (!reader) return response.json();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let donePayload = null;
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() || "";
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      const event = JSON.parse(line);
+      if (event.type === "done") donePayload = event;
+      else if (event.type === "error") throw new Error(event.error || "STREAM_ERROR");
+    }
+  }
+  if (!donePayload) throw new Error("INCOMPLETE_STREAM");
+  return donePayload;
+};
+const plainAiText = (value = "") => String(value || "")
+  .replace(/```[a-z]*|```/gi, "")
+  .replace(/\*\*([^*]+)\*\*/g, "$1")
+  .replace(/`([^`]+)`/g, "$1")
+  .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+  .replace(/^\s*[-*•]\s+/gm, "")
+  .replace(/\s+[-*•]\s+/g, "\n")
+  .replace(/^\s*\d+[.)、]\s+/gm, "")
+  .trim();
 const universityOptionsForRegion = (regions = []) => {
   const selectedRegions = new Set(Array.isArray(regions) ? regions : regions && regions !== "all" ? [regions] : []);
   const options = new Map();
@@ -2443,6 +2553,7 @@ const evidenceInsightMarkup = () => {
       <em class="${evidenceResultSaved ? "is-saved" : ""}">${evidenceResultSaved ? "已写入档案" : "尚未写入档案"}</em>
     </div>
     <h3>${escapeHtml(draft.title || result.title)}</h3>
+    ${result.aiFraming ? `<p class="evidence-ai-framing">${escapeHtml(result.aiFraming)}</p>` : ""}
     <div class="evidence-insight-facts">
       <div><span>适用方向</span><b>${escapeHtml(result.roles)}</b></div>
       <div><span>识别能力</span><div class="evidence-skill-list">${skills.map((skill) => `<span class="skill-chip">${escapeHtml(skill)}</span>`).join("")}</div></div>
@@ -2541,6 +2652,11 @@ const evidenceWorkshopMarkup = () => {
             ${EVIDENCE_SCENARIOS.map((scenario) => `<button class="evidence-scenario-chip ${evidenceScenarioId === scenario.id ? "active" : ""}" type="button" data-evidence-scenario="${scenario.id}" aria-pressed="${evidenceScenarioId === scenario.id}">${escapeHtml(scenario.chip)}</button>`).join("")}
           </div>
         </div>
+        <div class="evidence-engine-options" role="radiogroup" aria-label="经历分析方式">
+          <span>分析方式</span>
+          <label><input type="radio" name="evidence-engine" value="rule" data-evidence-engine ${evidenceEngine === "rule" ? "checked" : ""}><b>规则识别</b><small>本地即时</small></label>
+          <label><input type="radio" name="evidence-engine" value="qwen" data-evidence-engine ${evidenceEngine === "qwen" ? "checked" : ""}><b>AI 深度整理</b><small>本机服务可用时</small></label>
+        </div>
         <button class="button primary full evidence-generate-button" type="button" data-action="evidence-generate" ${evidenceBusy ? "disabled" : ""}>
           ${evidenceBusy ? "正在识别与整理…" : "识别并生成包装草稿"} <i data-lucide="${evidenceBusy ? "sparkles" : "wand-sparkles"}"></i>
         </button>
@@ -2600,6 +2716,7 @@ const filteredJobCatalog = () => {
   const query = state.q.trim().toLowerCase();
   const rows = CATALOG.jobs.filter((job) => {
     if (state.category !== "all" && job.category !== state.category) return false;
+    if (state.direction !== "all" && window.CC?.jobFamilyOf?.(job)?.directionId !== state.direction) return false;
     if (state.type !== "all" && jobTypeBucket(job) !== state.type) return false;
     if (state.city !== "all" && !(job.locations || []).includes(state.city)) return false;
     if (state.company !== "all" && job.org !== state.company) return false;
@@ -2659,10 +2776,14 @@ const jobCatalogRow = (job, matchNote = "") => {
   const logo = JOB_LOGOS[job.org];
   const location = job.locations?.[0] || "地点待定";
   const skills = jobSkillNames(job).slice(0, 4);
+  const computedNote = matchNote || (!profileIsReset ? (() => {
+    const result = engineJobMatch(job.id);
+    return result ? `匹配 ${Math.round(Number(result.match.matchScore) || 0)}` : "";
+  })() : "");
   return `<button class="module-row job-card" type="button" aria-haspopup="dialog" data-job-id="${escapeHtml(job.id)}" aria-label="查看 ${escapeHtml(job.org)} ${escapeHtml(job.title)}">
     <span class="entity-logo ${logo ? "" : "monogram"}">${logo ? `<img src="${logo}" alt="${escapeHtml(job.org)}">` : `<b>${escapeHtml(job.org.slice(0, 1))}</b>`}</span>
     <div class="module-row-main"><b>${escapeHtml(job.title)}</b><span>${escapeHtml(job.org)} · ${escapeHtml(location)} · ${escapeHtml(job.recruitmentType || "招聘")} · ${escapeHtml(jobSalary(job))}</span><small>${escapeHtml(job.industry || job.category || "行业待核验")} · ${jobDegree(job)}${skills.length ? ` · ${escapeHtml(skills.join(" / "))}` : ""}</small></div>
-    <em>${escapeHtml(matchNote || (profileIsReset ? "待匹配" : "查看"))}</em><span class="row-action" aria-hidden="true"><i data-lucide="arrow-up-right"></i></span>
+    <em>${escapeHtml(computedNote || (profileIsReset ? "待匹配" : "查看"))}</em><span class="row-action" aria-hidden="true"><i data-lucide="arrow-up-right"></i></span>
   </button>`;
 };
 
@@ -3427,6 +3548,7 @@ const roadmapMarkup = () => {
       }).join("")}
       ${key === "exam" ? examTargetsMarkup() : ""}
       ${key === "job" ? jobGrowthResourcesMarkup(context) : ""}
+      ${key === "job" ? nativeRoadmapJobPanel() : ""}
     </section>`;
   }).join("");
   const tasks = routes.flatMap((key) => roadmapTasksFor(key, getPathScenario(key)));
@@ -3465,23 +3587,515 @@ const normalizeSelectedPathsForContext = () => {
   return available;
 };
 
-const capabilityHubMarkup = () => {
-  const active = CAPABILITY_MODULES.some(([key]) => key === capabilityHubModule) ? capabilityHubModule : "profile";
+const nativeProfileExtrasMarkup = () => {
+  const legacy = engineStateFromVisual();
+  const profile = legacy.profile || {};
+  const slots = ["工作日白天", "工作日晚上", "周六白天", "周日白天", "周末晚上"];
+  const selectedSlots = new Set(profile.availableSlots || []);
+  const schedules = Array.isArray(profile.schedules) ? profile.schedules : [];
   return `
-    <div class="module-page capability-hub-page">
-      ${moduleHeader("COMPLETE CAPABILITY SUITE", "完整能力中心", "保留当前页面设计的同时，可在这里使用原仓库的进阶匹配、工作台、数据核验和跨模块联动。")}
-      <div class="capability-hub-tabs" role="tablist" aria-label="完整能力模块">
-        ${CAPABILITY_MODULES.map(([key, label]) => `<button class="capability-hub-tab ${active === key ? "active" : ""}" type="button" role="tab" aria-selected="${active === key}" data-capability-tab="${key}">${escapeHtml(label)}</button>`).join("")}
+    <div class="profile-advanced-grid">
+      <section class="module-panel profile-academic-card">
+        <div class="panel-top"><div><span>ACADEMIC RECORD</span><h2>学业信息</h2></div></div>
+        <div class="form-grid">
+          <label>百分制均分<input type="number" min="0" max="100" step="0.1" data-engine-profile-field="gpa" value="${profile.gpa ?? ""}" placeholder="例如 86.5"></label>
+          <label>专业排名<input type="number" min="1" step="1" data-engine-profile-field="rank" value="${profile.rank ?? ""}" placeholder="例如 12"></label>
+          <label>专业总人数<input type="number" min="1" step="1" data-engine-profile-field="rankTotal" value="${profile.rankTotal ?? ""}" placeholder="例如 120"></label>
+        </div>
+        <p class="form-note"><i data-lucide="shield-check"></i><span>均分与排名只用于资格判断、留学梯度和简历匹配，不填时会明确标为待核验。</span></p>
+      </section>
+      <section class="module-panel profile-schedule-card">
+        <div class="panel-top"><div><span>TIME BUDGET</span><h2>时间与日程</h2></div><span class="status-pill">${Number(profile.weeklyHours || 8)}h/周</span></div>
+        <div class="profile-time-preferences">
+          <label>可实习窗口<select data-engine-profile-field="intern">${["未确定", "寒假", "暑假", "寒暑假均可"].map((item) => `<option ${profile.intern === item ? "selected" : ""}>${item}</option>`).join("")}</select></label>
+          <div class="profile-slot-field"><span>可用时段</span><div class="chip-row">${slots.map((slot) => `<label class="slot-choice"><input type="checkbox" data-engine-slot value="${slot}" ${selectedSlots.has(slot) ? "checked" : ""}><span>${slot}</span></label>`).join("")}</div></div>
+        </div>
+        <div class="profile-schedule-list">
+          ${schedules.length ? schedules.map((item, index) => `<div class="profile-schedule-item"><span><b>${escapeHtml(item.category || "固定安排")} · ${escapeHtml(item.title || "")}</b><small>${escapeHtml(item.startDate || "近期")} → ${escapeHtml(item.endDate || "待定")}${item.slots ? ` · ${escapeHtml(item.slots)}` : ""} · ${Number(item.weeklyHours) || 0}h/周</small></span><button type="button" class="icon-button" data-remove-schedule="${index}" aria-label="删除日程"><i data-lucide="x"></i></button></div>`).join("") : `<p class="profile-choice-empty">还没有固定日程，可在下方直接添加课程、考试、实习或竞赛安排。</p>`}
+        </div>
+        <form class="schedule-add-form" data-schedule-form>
+          <label>类型<select name="category"><option>课程</option><option>考试</option><option>实习</option><option>其他固定安排</option></select></label>
+          <label class="schedule-title-field">安排名称<input name="title" required placeholder="例如 期末集中考试 / 暑期实习"></label>
+          <label>开始<input name="startDate" type="date"></label>
+          <label>结束<input name="endDate" type="date"></label>
+          <label class="schedule-slots-field">占用时段<input name="slots" placeholder="例如 周一至周四白天"></label>
+          <label>每周小时<input name="weeklyHours" type="number" min="0" max="60" value="8"></label>
+          <button class="button primary" type="submit"><i data-lucide="plus"></i>添加日程</button>
+        </form>
+      </section>
+    </div>
+    <section class="module-panel profile-tools-panel">
+      <div><span>PROFILE TOOLS</span><b>档案记录与安全</b></div>
+      <div class="profile-tools-row">
+        <button class="button" type="button" data-action="profile-history"><i data-lucide="history"></i>历史档案</button>
+        <button class="button" type="button" data-action="profile-export"><i data-lucide="download"></i>导出 JSON</button>
+        <button class="button" type="button" data-action="profile-import"><i data-lucide="upload"></i>导入恢复</button>
+        <input type="file" accept=".json,application/json" data-profile-import hidden>
+        <button class="button" type="button" data-action="profile-account"><i data-lucide="lock-keyhole"></i>本机加密账号</button>
       </div>
-      <div class="capability-hub-stage">
-        <iframe class="capability-hub-frame" data-capability-frame title="完整能力工作台" loading="lazy"></iframe>
-        <div class="capability-hub-loading" data-capability-loading role="status"><i aria-hidden="true"></i><span>正在加载完整能力工作台…</span></div>
+    </section>`;
+};
+
+const nativeJobOverviewMarkup = () => {
+  if (!window.CC?.careerAtlas) return "";
+  const legacy = engineStateFromVisual();
+  const preferences = legacy.jobs?.preferences || {};
+  const profile = engineProfileFromVisual();
+  const jobs = window.CC.allRequirements().filter((job) => job.kind === "job");
+  const atlas = window.CC.careerAtlas(profile, jobs, legacy.profile?.courses || [], new Date());
+  return `<div class="native-job-overview">
+    <section class="module-panel">
+      <div class="panel-top"><div><span>CAREER ATLAS</span><h2>职业方向图谱</h2></div><span class="status-pill">${atlas.filter((item) => !item.excluded).length} 个方向</span></div>
+      <div class="career-atlas-grid">${atlas.map((item) => {
+        const primary = preferences.primaryDirectionId === item.id;
+        const secondary = (preferences.secondaryDirectionIds || []).includes(item.id);
+        return `<article class="career-direction-card ${item.excluded ? "is-excluded" : ""} ${primary ? "is-primary" : ""}">
+          <div><span>${item.related ? "与你相关" : item.domain || "职业方向"}</span><b>${escapeHtml(item.name)}</b><small>${Number(item.count || 0)} 个真实岗位${item.score != null ? ` · 路径适配 ${item.score}` : ""}${item.reason ? ` · ${escapeHtml(item.reason)}` : ""}</small></div>
+          <div class="career-direction-actions">
+            <button type="button" class="${primary ? "active" : ""}" data-job-direction-role="primary" data-direction-id="${escapeHtml(item.id)}">主方向</button>
+            <button type="button" class="${secondary ? "active" : ""}" data-job-direction-role="secondary" data-direction-id="${escapeHtml(item.id)}">次方向</button>
+            <button type="button" class="${item.excluded ? "active" : ""}" data-job-direction-role="excluded" data-direction-id="${escapeHtml(item.id)}">暂不考虑</button>
+            <button type="button" data-job-direction-filter="${escapeHtml(item.id)}" ${item.excluded ? "disabled" : ""}>看岗位</button>
+          </div>
+          <p>${(item.families || []).slice(0, 4).map((family) => escapeHtml(family.name)).join(" / ")}</p>
+        </article>`;
+      }).join("")}</div>
+    </section>
+    <section class="module-panel">
+      <div class="panel-top"><div><span>JOB PREFERENCES</span><h2>求职偏好</h2></div></div>
+      <form class="native-prefs-form" data-native-job-preferences>
+        <label>目标城市<input name="cities" value="${escapeHtml((preferences.cities || []).join("、"))}" placeholder="上海、苏州、杭州"></label>
+        <label>期望月薪下限<input name="salaryMin" type="number" min="0" step="500" value="${preferences.salaryMin ?? ""}" placeholder="例如 8000"></label>
+        <label>其他意向<input name="otherDirection" value="${escapeHtml(preferences.otherDirection || "")}" placeholder="例如 AI 产品 / 嵌入式"></label>
+        <fieldset><legend>招聘方式</legend>${[["campus", "校招"], ["intern", "实习"], ["social", "社招"]].map(([key, label]) => `<label><input type="checkbox" name="jobTypes" value="${key}" ${(preferences.jobTypes || []).includes(key) ? "checked" : ""}>${label}</label>`).join("")}</fieldset>
+        <label class="preference-toggle"><input type="checkbox" name="personalized" ${legacy.jobs?.personalized !== false ? "checked" : ""}>使用档案做个性化匹配</label>
+        <button class="button primary" type="submit"><i data-lucide="check"></i>保存偏好</button>
+      </form>
+    </section>
+  </div>`;
+};
+
+const nativeJobDetailMarkup = (jobRecord) => {
+  const result = engineJobMatch(jobRecord.id);
+  if (!result || !result.field) return "";
+  const { match, field, req } = result;
+  const tier = window.CC.TIER_META?.[match.tier] || { label: "匹配待核验" };
+  const eligibility = match.eligibility || { status: "UNKNOWN", checks: [] };
+  const checked = (eligibility.checks || []).map((check) => `<span class="${check.status === "PASS" ? "ok" : check.status === "FAIL" ? "bad" : "pending"}">${check.status === "PASS" ? "✓" : check.status === "FAIL" ? "✗" : "○"} ${escapeHtml(check.label)}</span>`).join("");
+  const fieldLabels = {
+    degree: "学历门槛", identity: "类型与届别", direction: "方向与专业", location: "城市与办公",
+    coreSkills: "核心硬技能", evidence: "成果与作品", schedule: "排期与投入", compensation: "薪资与福利"
+  };
+  return `<section class="detail-section native-job-match">
+    <div class="panel-top"><div><span>EIGHT-DIMENSION MATCH</span><h3>八维岗位匹配</h3></div><span class="status-pill green">${escapeHtml(tier.label)} · ${Math.round(Number(match.matchScore) || 0)} 分</span></div>
+    <p class="native-match-headline">${escapeHtml(field.headline || "")}</p>
+    <div class="eight-dim-grid">${field.fields.map((item) => `<div class="eight-dim-item ${escapeHtml(item.status)}"><span>${escapeHtml(fieldLabels[item.key] || item.key)} · ${escapeHtml(window.CC.FIELD_STATUS_META?.[item.status]?.label || "")}</span><b>${escapeHtml(item.jobValue)}</b><small>${escapeHtml(item.profileValue)}</small></div>`).join("")}</div>
+    <div class="eligibility-row"><b>资格判断 · ${escapeHtml(window.CC.ELIGIBILITY_LABEL?.[eligibility.status] || "待核验")}</b><div>${checked || "<span>暂无明确硬门槛</span>"}</div></div>
+    ${(field.missingCore || []).length ? `<div class="native-gap-row"><b>优先补齐</b>${field.missingCore.slice(0, 6).map((item) => `<span class="skill-chip">${escapeHtml(item.name)}</span>`).join("")}</div>` : `<p class="native-gap-row">核心硬技能没有明显缺口。</p>`}
+    <div class="native-job-actions-line">
+      <button class="button compact ${selectedTargetJobId === jobRecord.id ? "primary" : ""}" type="button" data-target-job="${escapeHtml(jobRecord.id)}">${selectedTargetJobId === jobRecord.id ? "✓ 当前目标岗位" : "设为反推目标"}</button>
+      <button class="button compact" type="button" data-ai-job-explain="${escapeHtml(jobRecord.id)}"><i data-lucide="sparkles"></i>AI 解释匹配</button>
+      ${jobRecord.id ? `<button class="button compact" type="button" data-download-practice="${escapeHtml(jobRecord.id)}"><i data-lucide="download"></i>导出练习计划</button>` : ""}
+      <button class="button compact" type="button" data-job-compare="${escapeHtml(jobRecord.id)}" aria-pressed="${catalogState.jobs.compare.has(jobRecord.id)}">${catalogState.jobs.compare.has(jobRecord.id) ? "移出对比" : "加入岗位对比"}</button>
+      <button class="button compact" type="button" data-job-resume="${escapeHtml(jobRecord.id)}"><i data-lucide="file-text"></i>定向简历预览</button>
+    </div>
+    <div class="native-ai-result" data-ai-job-result="${escapeHtml(jobRecord.id)}"></div>
+  </section>`;
+};
+
+const nativePracticeMarkup = (jobRecord) => {
+  const result = engineJobMatch(jobRecord.id);
+  if (!result) return "";
+  const plan = window.CC.jobPracticePlan?.(result.req, result.profile, { mode: "smoke", focus: "any" });
+  return `<section class="detail-section native-practice-section">
+    <h3>项目与面试准备</h3>
+    ${plan?.selected ? `<div class="practice-project-card"><span>${escapeHtml(plan.selected.license || "开源项目")} · ${escapeHtml(plan.mode === "smoke" ? "最小跑通" : plan.mode === "review" ? "只读代码" : "本地改造")}</span><b><a href="${escapeHtml(plan.selected.url)}" target="_blank" rel="noopener">${escapeHtml(plan.selected.title || plan.selected.repo)} ↗</a></b><p>${escapeHtml(plan.selected.baseline || plan.selected.change || "")}</p><small>${escapeHtml(plan.selected.proof || "")}</small></div>` : "<p class=\"muted\">当前岗位暂无合适的实战项目。</p>"}
+    ${(plan?.steps || []).length ? `<ol class="practice-steps">${plan.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>` : ""}
+    <form class="practice-path-form" data-practice-path-form>
+      <label>检查自己的练习项目目录 <small>每行粘贴一个相对路径</small><textarea name="paths" rows="3" placeholder="README.md&#10;src/main.py&#10;tests/test_app.py"></textarea></label>
+      <button class="button compact primary" type="submit"><i data-lucide="folder-search"></i>检查目录结构</button>
+      <div data-practice-path-result></div>
+    </form>
+  </section>`;
+};
+
+const nativeJobSourcesMarkup = () => {
+  const legacy = engineStateFromVisual();
+  const leads = legacy.jobs?.personalLeads || [];
+  return `<details class="module-panel native-job-sources">
+    <summary><span><b>更多岗位来源与手动线索</b><small>实时企业官网、全量校招仓、全网检索与手动线索</small></span><i data-lucide="chevron-down"></i></summary>
+    <div class="native-sources-grid">
+      <section><h3>手动岗位线索</h3><form data-job-lead-form class="native-mini-form"><textarea name="leads" rows="3" placeholder="岗位名称　投递网址，每行一条"></textarea><button class="button compact" type="submit">添加到本机</button></form>${leads.length ? `<div class="source-lead-list">${leads.map((lead, index) => `<span><a href="${escapeHtml(lead.url)}" target="_blank" rel="noopener">${escapeHtml(lead.title)} ↗</a><button type="button" data-remove-job-lead="${index}">移除</button></span>`).join("")}</div>` : ""}</section>
+      <section><h3>全量校招仓</h3><form data-job-warehouse-form class="native-mini-form"><input name="q" placeholder="岗位 / 技能关键词"><input name="city" placeholder="城市（选填）"><button class="button compact primary" type="submit">检索岗位</button></form><div data-job-warehouse-results class="native-source-results"></div></section>
+      <section><h3>全网公开校招</h3><form data-job-web-form class="native-mini-form"><input name="query" required placeholder="例如 嵌入式 实习 / 法务 校招"><button class="button compact primary" type="submit">实时搜岗</button></form><div data-job-web-results class="native-source-results"></div></section>
+    </div>
+  </details>`;
+};
+
+const nativeJobCompareMarkup = () => {
+  const jobs = [...catalogState.jobs.compare].map((id) => CATALOG.jobs.find((job) => job.id === id)).filter(Boolean);
+  if (!jobs.length) return "";
+  const matches = new Map(jobs.map((job) => [job.id, engineJobMatch(job.id)]));
+  const rows = [
+    ["企业", (job) => job.org],
+    ["岗位", (job) => job.title],
+    ["匹配分", (job) => {
+      const score = matches.get(job.id)?.match.matchScore;
+      return score != null ? `${Math.round(score)} 分` : "待核验";
+    }],
+    ["资格状态", (job) => window.CC.ELIGIBILITY_LABEL?.[matches.get(job.id)?.match.eligibility.status] || "待核验"],
+    ["地点", (job) => (job.locations || []).slice(0, 3).join(" / ") || "待核验"],
+    ["招聘类型", (job) => job.recruitmentType || "待核验"],
+    ["薪资", (job) => jobSalary(job)]
+  ];
+  return `<section class="module-panel native-job-compare">
+    <div class="panel-top"><div><span>JOB COMPARE</span><h2>岗位横向对比</h2></div><span class="status-pill">${jobs.length} 个岗位</span></div>
+    <div class="compare-table" style="--compare-count:${jobs.length}">
+      <div class="compare-row compare-head"><span>对比项</span>${jobs.map((job) => `<b>${escapeHtml(job.org)}</b>`).join("")}</div>
+      ${rows.map(([label, getter]) => `<div class="compare-row"><span>${label}</span>${jobs.map((job) => `<div>${escapeHtml(getter(job) || "待核验")}</div>`).join("")}</div>`).join("")}
+      <div class="compare-row"><span>操作</span>${jobs.map((job) => `<div><button type="button" class="button compact" data-job-compare="${escapeHtml(job.id)}">移出对比</button><button type="button" class="button compact" data-open-job-detail="${escapeHtml(job.id)}">查看详情</button></div>`).join("")}</div>
+    </div>
+  </section>`;
+};
+
+const nativeSavedFunnelMarkup = (savedJobs) => {
+  const legacy = engineStateFromVisual();
+  const applications = legacy.jobs?.applications || {};
+  const stages = [
+    ["considering", "待准备"], ["applied", "已投递"], ["interview", "笔面试"],
+    ["offer", "Offer"], ["rejected", "复盘归档"]
+  ];
+  const postmortems = legacy.jobs?.postmortems || [];
+  return `<section class="module-panel application-funnel-panel">
+    <div class="panel-top"><div><span>APPLICATION FUNNEL</span><h2>投递进度与面试复盘</h2></div><span class="status-pill ${savedJobs.length ? "green" : ""}">追踪 ${savedJobs.length} 个岗位</span></div>
+    <div class="application-funnel">${stages.map(([key, label]) => {
+      const jobs = savedJobs.filter((job) => (applications[job.id]?.status || "considering") === key);
+      return `<section class="application-stage"><h3>${label}<span>${jobs.length}</span></h3><div>${jobs.map((job) => `<article class="application-card"><button type="button" data-open-job-detail="${escapeHtml(job.id)}">${escapeHtml(job.org)} · ${escapeHtml(job.title)}</button><select data-application-status="${escapeHtml(job.id)}" aria-label="投递状态">${stages.map(([value, text]) => `<option value="${value}" ${(applications[job.id]?.status || "considering") === value ? "selected" : ""}>${text}</option>`).join("")}</select></article>`).join("") || `<p>暂无</p>`}</div></section>`;
+    }).join("")}</div>
+    <div class="postmortem-panel">
+      <div><span>INTERVIEW REVIEW</span><h3>面试卡壳题反推短板</h3><p>把面试官追问但没答好的原题贴进来，自动提取技能并加入成长路线。</p></div>
+      <form data-postmortem-form class="native-mini-form"><input name="company" required placeholder="企业 / 岗位"><textarea name="question" required rows="2" placeholder="例如 被追问 Redis 缓存穿透、Kafka 消息幂等和 Docker 网络模式"></textarea><button class="button primary compact" type="submit">提取短板</button></form>
+      ${postmortems.length ? `<div class="postmortem-list">${postmortems.slice().reverse().map((item, index) => `<div><b>${escapeHtml(item.company)}</b><span>${escapeHtml(item.question)}</span><div>${(item.skillIds || []).map((skillId) => `<button type="button" class="skill-chip" data-job-search-skill="${escapeHtml(window.CC.skillName?.(skillId) || skillId)}">补齐 ${escapeHtml(window.CC.skillName?.(skillId) || skillId)}</button>`).join("")}</div><button type="button" data-remove-postmortem="${postmortems.length - 1 - index}">移除</button></div>`).join("")}</div>` : ""}
+    </div>
+  </section>`;
+};
+
+const nativeCompetitionsMarkup = () => {
+  const catalog = window.CC?.COMPETITION_CATALOG || [];
+  if (!catalog.length) return "";
+  const legacy = engineStateFromVisual();
+  const targetIds = new Set(legacy.comps?.targetIds || []);
+  const profile = engineProfileFromVisual();
+  const analyze = Boolean(profile && (profile.majorRaw || profile.completedCourseIds?.length || profile.evidences?.length));
+  const status = analyze ? window.CC.skillStatusMap(profile) : null;
+  const categories = [...new Set(catalog.map((item) => item.category).filter(Boolean))].sort();
+  const families = [...(window.CC.MAJOR_FAMILIES || [])];
+  const paths = [["job", "就业"], ["baoyan", "保研"], ["abroad", "留学"], ["civil_service", "考公"]];
+  const query = competitionState.q.trim().toLowerCase();
+  const filtered = catalog.filter((comp) => {
+    if (competitionState.category !== "all" && comp.category !== competitionState.category) return false;
+    if (competitionState.major !== "all" && !(comp.majors || []).includes(competitionState.major)) return false;
+    if (competitionState.path !== "all" && !(comp.paths || []).includes(competitionState.path)) return false;
+    if (!query) return true;
+    return [comp.title, comp.org, comp.category, ...(comp.skills || []).map((item) => window.CC.skillName?.(item.skillId) || item.skillId), ...(comp.hardGate?.otherGates || [])]
+      .filter(Boolean).join(" ").toLowerCase().includes(query);
+  });
+  const targets = catalog.filter((comp) => targetIds.has(comp.id));
+  const coverageFor = (comp) => analyze && status && window.CC.coverageOf ? window.CC.coverageOf(status, comp) : null;
+  return `<div class="native-competitions">
+    <section class="module-panel competition-targets-panel">
+      <div class="panel-top"><div><span>MY TARGETS</span><h2>我的竞赛目标</h2></div><span class="status-pill ${targets.length ? "green" : ""}">${targets.length} 项</span></div>
+      ${targets.length ? `<div class="competition-target-list">${targets.map((comp) => {
+        const cov = coverageFor(comp);
+        const missing = cov?.missingSkillIds || [];
+        return `<article class="competition-target-card"><div><b>${escapeHtml(comp.title)}</b><small>${analyze && cov ? `技能覆盖 ${Math.round(cov.weightedCoverage * 100)}%${missing.length ? ` · 待补 ${missing.slice(0, 3).map((id) => escapeHtml(window.CC.skillName?.(id) || id)).join("、")}` : " · 核心技能已覆盖"}` : "建立档案后计算技能覆盖"}</small></div><button type="button" data-target-competition="${escapeHtml(comp.id)}">取消目标</button></article>`;
+      }).join("")}</div>` : `<p class="profile-choice-empty">还没有竞赛目标，从下方 97 项竞赛里选择一个即可开始沉淀备赛节点。</p>`}
+    </section>
+    <div class="competition-filters catalog-filters" data-comp-filters>
+      <label class="catalog-search">搜索<input type="search" data-comp-search value="${escapeHtml(competitionState.q)}" placeholder="搜索竞赛名称、主办方或能力"></label>
+      <label>适用专业<select data-comp-major><option value="all">全部专业</option>${families.map((item) => `<option value="${escapeHtml(item.id)}" ${competitionState.major === item.id ? "selected" : ""}>${escapeHtml(item.shortName || item.name || item.id)}</option>`).join("")}</select></label>
+      <div class="competition-filter-chips"><button type="button" class="filter-chip ${competitionState.category === "all" ? "active" : ""}" data-comp-filter="all">全部类别</button>${categories.map((category) => `<button type="button" class="filter-chip ${competitionState.category === category ? "active" : ""}" data-comp-filter="${escapeHtml(category)}">${escapeHtml(category)}</button>`).join("")}</div>
+      <div class="competition-filter-chips"><button type="button" class="filter-chip ${competitionState.path === "all" ? "active" : ""}" data-comp-path="all">全部路径</button>${paths.map(([key, label]) => `<button type="button" class="filter-chip ${competitionState.path === key ? "active" : ""}" data-comp-path="${key}">${label}</button>`).join("")}<span class="toolbar-spacer"></span><span class="muted">${filtered.length} / ${catalog.length} 项</span></div>
+    </div>
+    <div class="competition-grid">
+      ${filtered.map((comp) => {
+        const cov = coverageFor(comp);
+        const pct = cov ? Math.round(cov.weightedCoverage * 100) : null;
+        const pathNames = (comp.paths || []).map((key) => paths.find(([id]) => id === key)?.[1]).filter(Boolean);
+        const url = comp.citation?.sourceUrl || "";
+        return `<article class="competition-card" data-comp-category="${escapeHtml(comp.category || "")}">
+          <span>${escapeHtml(comp.category || "竞赛")} · ${escapeHtml(comp.org || "主办方待核验")}</span>
+          <h3>${escapeHtml(comp.title)}</h3>
+          <p>${(comp.skills || []).slice(0, 4).map((item) => escapeHtml(window.CC.skillName?.(item.skillId) || item.skillId)).join(" / ")}</p>
+          <div class="competition-card-meta"><b>${pathNames.length ? escapeHtml(pathNames.join(" / ")) : "通用能力"}</b><em>${pct != null ? `技能覆盖 ${pct}%` : "建档后匹配"}</em></div>
+          <div class="competition-card-actions"><button type="button" class="${targetIds.has(comp.id) ? "active" : ""}" data-target-competition="${escapeHtml(comp.id)}">${targetIds.has(comp.id) ? "✓ 已设目标" : "设为竞赛目标"}</button>${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">官网 / 目录 ↗</a>` : ""}</div>
+        </article>`;
+      }).join("") || `<div class="catalog-empty">当前筛选条件下没有竞赛，试试放宽类别、专业或路径。</div>`}
+    </div>
+  </div>`;
+};
+
+const nativeRoadmapJobPanel = () => {
+  if (!window.CC?.computeGaps || !window.CC?.roadmapTasksOf) return "";
+  const job = selectedTargetJob() || recommendJobs(1).items[0]?.job;
+  if (!job) return "";
+  const req = window.CC.REQ_BY_ID?.get?.(job.id);
+  const profile = engineProfileFromVisual();
+  if (!req || !profile) return "";
+  const status = window.CC.skillStatusMap(profile);
+  const coverage = window.CC.coverageOf(status, req);
+  const percent = Math.round(coverage.weightedCoverage * 100);
+  const gaps = window.CC.computeGaps(profile, [req.id]);
+  const tasks = window.CC.roadmapTasksOf(gaps, {}, profile).slice(0, 4);
+  const legacy = engineStateFromVisual();
+  const submissions = legacy.jobs?.roadmapSubmissions || {};
+  const compPicks = window.CC.recommendCompetitionsForJob?.(req, profile, 3) || [];
+  return `<section class="module-panel native-roadmap-panel">
+    <div class="panel-top"><div><span>ROLE-BASED ROADMAP</span><h2>围绕 ${escapeHtml(job.org)} · ${escapeHtml(job.title)} 的能力路线</h2></div><span class="status-pill green">岗位覆盖 ${percent}%</span></div>
+    <p class="native-roadmap-copy">路线从该岗位的真实 JD 技能要求反推，共 ${gaps.length} 项缺口；提交作品链接后计入进度，并同步回档案证据。${selectedTargetJob() ? "" : "当前使用系统推荐的匹配岗位，可在岗位详情设为目标岗位。"}</p>
+    <div class="native-roadmap-tasks">
+      ${tasks.length ? tasks.map((task, index) => {
+        const done = roadmapDone.has(task.id) || submissions[task.id]?.complete;
+        const resource = task.resource;
+        const artifactUrl = submissions[task.id]?.artifactUrl || "";
+        return `<details class="native-roadmap-task ${done ? "done" : ""}" ${index === 0 ? "open" : ""}>
+          <summary><span><b>${escapeHtml(task.title)}</b><small>${escapeHtml(task.skillName)}${task.schedule ? ` · ${[...new Set(task.schedule.weeks)].join("–")} 周` : ""} · 约 ${(task.hours || []).join("–")} 小时</small></span><em>${done ? "已完成" : task.hours?.[1] <= Number(profile.weeklyHours || 8) * 2 ? "优先开始" : "可排期"}</em></summary>
+          <div class="native-roadmap-task-body">
+            ${(task.missingPrerequisites || []).length ? `<p class="task-warning">先补基础：${task.missingPrerequisites.map(escapeHtml).join("、")}</p>` : ""}
+            <ol>${(task.steps || []).map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>
+            <p><b>交付物</b> · ${escapeHtml(task.deliverable || "")}</p>
+            <ul>${(task.criteria || []).map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>
+            ${resource ? `<p><a href="${escapeHtml(resource[1])}" target="_blank" rel="noopener">${escapeHtml(resource[0])} ↗</a></p>` : ""}
+            <form class="roadmap-submit-form" data-roadmap-submit-task="${escapeHtml(task.id)}" data-task-title="${escapeHtml(task.title)}">
+              <label>作品链接<input name="artifactUrl" type="url" value="${escapeHtml(artifactUrl)}" placeholder="https://github.com/..." required></label>
+              <label>验收说明<textarea name="note" rows="2" placeholder="写明实测结果、关键文件或演示位置">${escapeHtml(submissions[task.id]?.note || "")}</textarea></label>
+              <button class="button compact primary" type="submit">${done ? "更新作品记录" : "提交作品并完成"}</button>
+            </form>
+          </div>
+        </details>`;
+      }).join("") : `<p class="profile-choice-empty">当前岗位核心技能均已有证据，可以继续补强高阶作品或冲刺更高匹配岗位。</p>`}
+    </div>
+    <details class="native-roadmap-research">
+      <summary>拓展检索 · 开源项目、论文与岗位样本</summary>
+      <div>
+        ${(tasks[0]?.skillName || req.skills?.[0]?.skillId) ? `<a href="https://github.com/search?q=${encodeURIComponent(`${tasks[0]?.skillName || window.CC.skillName?.(req.skills[0].skillId)} 实战 项目`)}&type=repositories" target="_blank" rel="noopener">在 GitHub 检索相关开源项目 ↗</a><a href="https://api.crossref.org/works?query.title=${encodeURIComponent(tasks[0]?.skillName || window.CC.skillName?.(req.skills[0].skillId) || "")}&rows=5" target="_blank" rel="noopener">在 Crossref 检索论文方向 ↗</a>` : ""}
+        <span>岗位样本需求 · 当前岗位需要的核心能力</span>
+        <div>${(req.skills || []).sort((a, b) => Number(b.weight) - Number(a.weight)).slice(0, 8).map((item) => `<span class="skill-chip">${escapeHtml(window.CC.skillName?.(item.skillId) || item.skillId)} · ${Math.round(Number(item.weight || 0) * 100)}%</span>`).join("")}</div>
       </div>
-    </div>`;
+    </details>
+    ${compPicks.length ? `<div class="native-roadmap-competitions"><b>对应该岗位的赛事参考</b><div>${compPicks.map(({ comp }) => `<article><span>${escapeHtml(comp.category || "竞赛")}</span><strong>${escapeHtml(comp.title)}</strong><button type="button" data-target-competition="${escapeHtml(comp.id)}">设为竞赛目标</button></article>`).join("")}</div></div>` : ""}
+    <div class="native-roadmap-ai"><button class="button compact" type="button" data-ai-growth-plan="${escapeHtml(job.id)}"><i data-lucide="sparkles"></i>AI 定制两周自研计划</button><div data-ai-growth-result="${escapeHtml(job.id)}"></div></div>
+  </section>`;
+};
+
+const nativeAbroadAdvancedMarkup = (program) => {
+  const match = engineAbroadMatch(program.id);
+  if (!match) {
+    return `<section class="program-section"><div class="program-advanced-note"><b>数据口径</b><span>该项目来自小程序公开目录，缺少完整分层均分与课表级先修字段；这里不生成伪精确资格分，请以官网要求为准。</span></div></section>`;
+  }
+  const { program: legacyProgram, result, profile } = match;
+  const bandLabels = { reach: "冲刺", match: "稳妥", safety: "保底参考", blocked: "资格受限" };
+  const eligibilityLabels = { PASS: "条件已满足", CONDITIONAL: "条件待补", FAIL: "资格受限", UNKNOWN: "待核实" };
+  const prerequisites = {
+    math_calculus: "微积分", math_linear_algebra: "线性代数", math_prob_stat: "概率与统计", prog_basic: "编程基础",
+    cs_core: "计算机核心课程", ee_control_core: "电路与控制", econ_fin_core: "经济与金融", research_methods: "研究方法",
+    law_core: "法学核心课程", med_bio_core: "生物与医学基础", arch_design_core: "建筑与设计基础", chem_mat_core: "化学与材料基础"
+  };
+  const cases = window.CC.similarAbroadCases(profile, window.CC.DATA?.studyAbroad?.cases || [], { programId: program.id, offerLimit: 2, cautionLimit: 2 });
+  const outline = window.CC.buildAbroadOutline?.(profile, legacyProgram)?.markdown || "";
+  const milestones = window.CC.buildAbroadMilestones?.(legacyProgram) || [];
+  const caseCard = (item) => `<article class="similar-case-card ${["offer", "conditional_offer"].includes(item.outcome) ? "is-ok" : "is-warn"}"><span>${escapeHtml(item.outcome === "offer" ? "录取 Offer" : item.outcome === "conditional_offer" ? "有条件录取" : item.outcome === "waitlist" ? "候补" : "拒信")} · 相似度 ${Number(item.similarity || 0)}%</span><b>${escapeHtml(item.undergradSchoolTag || "背景未披露")}</b><small>${item.gpaPercent != null ? `GPA ${escapeHtml(item.gpaPercent)}` : escapeHtml(item.gpaRawText || "GPA 未披露")}${item.langText ? ` · ${escapeHtml(item.langText)}` : ""}</small></article>`;
+  return `<section class="program-section native-abroad-advanced">
+    ${programSectionHead("scan-search", "完整资格诊断", "ELIGIBILITY AUDIT")}
+    <div class="abroad-eligibility-grid">
+      <div><span>参考梯度</span><b>${escapeHtml(bandLabels[result.band] || result.band)} · ${Number(result.score || 0)} 分</b><small>${escapeHtml(eligibilityLabels[result.eligibility?.status] || "待核实")}</small></div>
+      <div><span>当前梯度均分线</span><b>${result.minimum != null ? `≥ ${escapeHtml(result.minimum)}` : "待核实"}</b><small>${result.median != null ? `同梯度录取中位 ${escapeHtml(result.median)}` : "暂无同梯度中位样本"}</small></div>
+      <div><span>语言政策</span><b>${escapeHtml(program.ielts || program.ieltsDetail || "待核实")}</b><small>${escapeHtml(window.CC.abroadRoundStatus?.(legacyProgram)?.status === "open" ? "当前申请轮开放中" : "以官网申请季为准")}</small></div>
+    </div>
+    ${(result.eligibility?.reasons || []).length ? `<ul class="abroad-audit-reasons">${result.eligibility.reasons.map((reason) => `<li>${escapeHtml(reason)}</li>`).join("")}</ul>` : `<p class="program-muted">已知学历、均分、先修与语言信息未发现明确阻断条件。</p>`}
+    <h4 class="native-subheading">课表级先修核对</h4>
+    ${(result.audit?.rows || []).length ? `<div class="prereq-audit-list">${result.audit.rows.map((row) => `<div class="${row.completed.length ? "ok" : row.inProgress.length ? "pending" : "bad"}"><b>${escapeHtml(prerequisites[row.tag] || row.tag)}</b><span>${row.completed.length ? `已修：${row.completed.map(escapeHtml).join("、")}` : row.inProgress.length ? `在修：${row.inProgress.map(escapeHtml).join("、")}` : "档案中未找到对应课程"}</span></div>`).join("")}</div>` : `<p class="program-muted">该项目未设置可核对的课程标签，建议跨专业申请时核对官网学分要求。</p>`}
+    ${milestones.length ? `<h4 class="native-subheading">申请节点</h4><div class="abroad-milestone-row">${milestones.map((item) => `<span><b>${escapeHtml(item.title)}</b><small>${escapeHtml(item.detail || "")}${item.deadline ? ` · ${escapeHtml(item.deadline)}` : ""}</small></span>`).join("")}</div>` : ""}
+    <h4 class="native-subheading">相似录取与拒信案例</h4>
+    <div class="similar-cases-grid">${[...(cases.offers || []), ...(cases.cautions || [])].map(caseCard).join("") || `<p class="program-muted">该项目暂无可匹配的相似背景案例。</p>`}</div>
+    <div class="outline-preview-actions"><b>基于当前档案的文书提纲</b><div><button class="button compact" type="button" data-ai-abroad-outline="${escapeHtml(program.id)}"><i data-lucide="sparkles"></i>AI 润色</button><button class="button compact" type="button" data-copy-abroad-outline="${escapeHtml(program.id)}">复制 Markdown</button><button class="button compact" type="button" data-export-abroad-outline="${escapeHtml(program.id)}">导出 .md</button></div></div>
+    <details class="program-disclosure"><summary>查看文书提纲预览</summary><pre class="native-outline-preview">${escapeHtml(outline || "暂未生成提纲")}</pre></details>
+    <div class="native-ai-result" data-ai-abroad-result="${escapeHtml(program.id)}"></div>
+  </section>`;
+};
+
+const nativeAbroadLiveLookupMarkup = () => `<details class="module-panel native-abroad-lookup">
+  <summary><span><b>实时查全球高校官网</b><small>直接检索高校招生章程与公开学术页面</small></span><i data-lucide="chevron-down"></i></summary>
+  <form class="native-mini-form" data-abroad-live-lookup><input name="query" placeholder="例如 UCL MSc Robotics / HKU LLM / ETH Data Science" required><button class="button compact primary" type="submit">检索官网</button></form>
+  <div class="native-source-results" data-abroad-lookup-results></div>
+</details>`;
+
+const nativePathInsightsMarkup = (selectedKeys) => {
+  const legacy = engineStateFromVisual();
+  const profile = engineProfileFromVisual();
+  const pathMap = { abroad: "abroad", job: "job", baoyan: "baoyan", exam: "kaoyan" };
+  const compPicks = [];
+  selectedKeys.forEach((key) => {
+    const picks = window.CC?.recommendCompetitionsForPath?.(pathMap[key], profile, 3) || [];
+    picks.forEach((item) => {
+      const comp = item.comp || item;
+      if (comp && !compPicks.some((existing) => existing.id === comp.id)) compPicks.push(comp);
+    });
+  });
+  const actions = [];
+  const targetJob = selectedTargetJob();
+  if (targetJob) {
+    const req = window.CC.REQ_BY_ID?.get?.(targetJob.id);
+    const gaps = req ? window.CC.computeGaps(profile, [req.id]) : [];
+    window.CC.roadmapTasksOf?.(gaps, {}, profile).slice(0, 2).forEach((task) => actions.push({ id: `path-job:${task.id}`, title: task.title, detail: `${targetJob.org} · ${targetJob.title} · 约 ${(task.hours || []).join("–")} 小时`, tag: "就业" }));
+  }
+  const abroadStages = legacy.abroadPrefs?.stages || {};
+  const savedAbroad = new Set(legacy.abroadPrefs?.savedIds || []);
+  (window.CC.DATA?.studyAbroad?.programs || []).filter((item) => savedAbroad.has(item.id)).slice(0, 3).forEach((program) => {
+    const stage = abroadStages[program.id] || "planning";
+    const milestone = window.CC.buildAbroadMilestones?.(program)?.[0];
+    actions.push({ id: `path-abroad:${program.id}`, title: `${program.titleZh} · ${stage === "planning" ? "选校定项" : stage === "materials" ? "准备文书" : stage === "language" ? "语言备考" : stage === "submitted" ? "等待审理" : stage === "offer" ? "确认录取" : "留位/签证"}`, detail: milestone?.detail || "以项目官网申请节点为准", tag: "留学" });
+  });
+  const compTargets = (legacy.comps?.targetIds || []).slice(0, 3);
+  compTargets.forEach((id) => {
+    const comp = window.CC.COMP_BY_ID?.get?.(id);
+    if (comp) actions.push({ id: `path-comp:${comp.id}`, title: `准备 ${comp.title}`, detail: `目标赛事 · ${comp.category || "高认可竞赛"}`, tag: "竞赛" });
+  });
+  if (!actions.length && !compPicks.length) return "";
+  return `<div class="native-path-extras">
+    ${actions.length ? `<section class="module-panel path-action-panel"><div class="panel-top"><div><span>ACTION PLAN</span><h2>跨模块行动清单</h2></div><span class="status-pill">${actions.length} 项</span></div><div class="path-action-list">${actions.map((action) => `<label class="roadmap-task ${roadmapDone.has(action.id) ? "done" : ""}"><input type="checkbox" data-roadmap-task="${escapeHtml(action.id)}" ${roadmapDone.has(action.id) ? "checked" : ""}><span><b>${escapeHtml(action.title)}</b><small>${escapeHtml(action.detail)}</small></span><em>${escapeHtml(action.tag)}</em></label>`).join("")}</div></section>` : ""}
+    ${compPicks.length ? `<section class="module-panel path-competition-panel"><div class="panel-top"><div><span>COMPETITION MATCH</span><h2>与当前路径匹配的竞赛</h2></div><button class="button compact" data-page="comps" type="button">全部 97 项竞赛</button></div><div class="path-competition-grid">${compPicks.slice(0, 6).map((comp) => `<article><span>${escapeHtml(comp.category || "竞赛")}</span><b>${escapeHtml(comp.title)}</b><p>${(comp.bonusEvidenceTypes || []).slice(0, 2).map(escapeHtml).join(" · ")}</p><button type="button" data-target-competition="${escapeHtml(comp.id)}">设为竞赛目标</button></article>`).join("")}</div></section>` : ""}
+  </div>`;
+};
+
+const nativeIntelMarkup = () => {
+  const items = window.CC?.DATA?.experienceIntel?.items || [];
+  const legacy = engineStateFromVisual();
+  const readIds = new Set(legacy.intelRead || []);
+  const savedIds = new Set(legacy.intelSaved || []);
+  const dismissedIds = new Set(legacy.intelDismissed || []);
+  const helpfulIds = new Set(legacy.intelPrefs?.helpfulIds || []);
+  const ranked = window.CC?.rankExperienceIntel
+    ? window.CC.rankExperienceIntel(engineProfileFromVisual() || {}, (legacy.paths || []).map((key) => ({ baoyan: "baoyan", kaoyan: "kaoyan", liuxue: "abroad", jiuye: "job" }[key])).filter(Boolean), items, { readIds: [...readIds], dismissedIds: [...dismissedIds] })
+    : items;
+  const visible = (Array.isArray(ranked) ? ranked : items).filter((item) => !dismissedIds.has(item.id || item.expId || item.item?.id));
+  const normalized = visible.map((entry) => entry.item || entry.experience || entry).filter(Boolean);
+  const top = normalized.slice(0, 2);
+  return `<div class="native-intel">
+    ${top.length ? `<section class="module-panel intel-digest-panel"><div class="panel-top"><div><span>WEEKLY DIGEST</span><h2>本周最值得看的经验</h2></div><span class="status-pill green">${normalized.length} 条匹配</span></div><div class="intel-digest-grid">${top.map((item) => `<article><span>${escapeHtml(item.platformLabel || "公开经验")} · 匹配 ${Number(item.guidanceScore || 0.8) * 100 > 100 ? 100 : Math.round(Number(item.guidanceScore || 0.8) * 100)}</span><b>${escapeHtml(item.title || "")}</b><p>${escapeHtml(item.tldr || "")}</p></article>`).join("")}</div></section>` : ""}
+    <div class="native-intel-list">${normalized.map((item) => {
+      const id = item.id || item.expId || "";
+      const tags = new Set(["本周行动"]);
+      if ((item.pitfalls || []).length) tags.add("避坑");
+      if ((item.authorBaseline?.startingState || "") && item.authorBaseline.startingState !== "unknown") tags.add("同起点");
+      if ((item.interviewQuestions || []).length) tags.add("倒计时");
+      return `<article class="intel-card native-intel-card ${readIds.has(id) ? "is-read" : ""}" data-intel-id="${escapeHtml(id)}" data-intel-tags="${escapeHtml([...tags].join(" "))}">
+        <span class="entity-logo monogram"><b>${escapeHtml((item.platformLabel || "经").slice(0, 1))}</b></span>
+        <div><span>${escapeHtml(item.platformLabel || "实战情报")} · 匹配 ${Number(item.guidanceScore || 0.8) * 100 > 100 ? 100 : Math.round(Number(item.guidanceScore || 0.8) * 100)} · ${escapeHtml(item.citation?.publishedAt || "")}</span><h3>${escapeHtml(item.title || "")}</h3><p>${escapeHtml(item.tldr || "")}</p><div class="chip-row">${(item.mappedSkillIds || []).slice(0, 3).map((skillId) => `<span class="skill-chip">${escapeHtml(window.CC.skillName?.(skillId) || skillId)}</span>`).join("")}</div><div class="intel-card-actions"><button type="button" data-intel-save="${escapeHtml(id)}">${savedIds.has(id) ? "已收藏" : "收藏"}</button><button type="button" data-intel-dismiss="${escapeHtml(id)}">忽略</button><button type="button" data-intel-helpful="${escapeHtml(id)}">${helpfulIds.has(id) ? "有帮助 ✓" : "有帮助"}</button>${item.actionTask?.title ? `<button type="button" class="primary" data-intel-adopt="${escapeHtml(id)}">采纳行动</button>` : ""}</div></div>
+        <button class="row-action" data-intel-open aria-label="查看详情"><i data-lucide="arrow-up-right"></i></button>
+      </article>`;
+    }).join("")}</div>
+  </div>`;
+};
+
+const nativeConflictMarkup = () => {
+  const now = new Date();
+  const base = new Date(now.getFullYear(), now.getMonth(), 1);
+  const months = Array.from({ length: 7 }, (_, index) => new Date(base.getFullYear(), base.getMonth() + index, 1));
+  const legacy = engineStateFromVisual();
+  const profile = legacy.profile || {};
+  const laneMap = new Map();
+  const addItem = (lane, key, item) => {
+    if (!laneMap.has(lane)) laneMap.set(lane, []);
+    laneMap.get(lane).push({ ...item, key });
+  };
+  const monthOffset = (value) => {
+    if (!value) return null;
+    const match = String(value).match(/(20\d{2})[.\-/年]\s*(\d{1,2})/);
+    if (!match) return null;
+    return (Number(match[1]) - base.getFullYear()) * 12 + (Number(match[2]) - 1 - base.getMonth());
+  };
+  const barPosition = (startValue, endValue = startValue) => {
+    const start = monthOffset(startValue);
+    if (start == null || start < 0 || start >= months.length) return null;
+    const end = Math.max(start, monthOffset(endValue) ?? start) + 1;
+    const width = Math.max(14, Math.min(100 - (start / months.length) * 100, ((end - start) / months.length) * 100));
+    return `left:${(start / months.length) * 100}%;width:${width}%`;
+  };
+  selectedPaths.forEach((key) => {
+    const scenario = getPathScenario(key);
+    const label = scenario.label;
+    const windowMatch = String(scenario.window || "").match(/(20\d{2}).*?(\d{1,2})/);
+    const startValue = windowMatch ? `${windowMatch[1]}-${String(windowMatch[2]).padStart(2, "0")}-01` : "";
+    const style = barPosition(startValue, startValue);
+    addItem(label, `path:${key}`, { title: scenario.event, detail: scenario.window, style });
+  });
+  (profile.schedules || []).forEach((schedule) => {
+    const style = barPosition(schedule.startDate, schedule.endDate);
+    addItem("固定日程", `schedule:${schedule.id}`, { title: schedule.title, detail: `${schedule.startDate || "近期"} → ${schedule.endDate || "待定"} · ${Number(schedule.weeklyHours) || 0}h/周`, style });
+  });
+  const savedAbroad = new Set(legacy.abroadPrefs?.savedIds || []);
+  (window.CC?.DATA?.studyAbroad?.programs || []).filter((program) => savedAbroad.has(program.id)).slice(0, 5).forEach((program) => {
+    (window.CC.buildAbroadMilestones?.(program) || []).slice(0, 2).forEach((milestone) => {
+      const style = barPosition(milestone.deadline, milestone.deadline);
+      addItem("留学", `abroad:${milestone.id}`, { title: milestone.title, detail: milestone.detail || milestone.deadline, style });
+    });
+  });
+  (legacy.comps?.targetIds || []).slice(0, 5).forEach((compId) => {
+    const program = window.CC?.COMP_BY_ID?.get?.(compId);
+    if (!program) return;
+    (window.CC.buildCompetitionMilestones?.([compId]) || []).forEach((milestone) => {
+      const style = barPosition(milestone.deadline, milestone.deadline);
+      addItem("竞赛", `comp:${compId}:${milestone.id}`, { title: milestone.title || program.title, detail: milestone.deadline || milestone.detail || "报名节点", style });
+    });
+  });
+  const fixedHours = (profile.schedules || []).reduce((sum, item) => sum + Number(item.weeklyHours || 0), 0);
+  const weeklyHours = Number(profile.weeklyHours || 8);
+  const loadPct = weeklyHours ? Math.min(100, Math.round(fixedHours / weeklyHours * 100)) : 0;
+  const missing = ["school", "major", "grade", "gpa", "rank", "rankTotal", "weeklyHours"].filter((key) => profile[key] == null || profile[key] === "");
+  const monthLabels = months.map((date) => `${date.getMonth() + 1}月`);
+  return `<div class="native-conflict">
+    <section class="module-panel conflict-panel dynamic-conflict-panel">
+      <div class="conflict-months"><span>路线 / 月份</span>${monthLabels.map((label) => `<b>${label}</b>`).join("")}</div>
+      ${laneMap.size ? [...laneMap.entries()].map(([lane, items], laneIndex) => `<div class="conflict-lane"><div class="lane-name"><i class="${["green", "amber", "violet", "blue"][laneIndex % 4]}"></i>${escapeHtml(lane)}</div><div class="lane-track">${items.map((item) => `<span class="bar ${["green", "amber", "violet", "blue"][laneIndex % 4]}" ${item.style ? `style="${item.style}"` : `style="left:4%;width:18%"`} title="${escapeHtml(item.detail || "")}">${escapeHtml(item.title)}</span>`).join("")}</div></div>`).join("") : `<div class="catalog-empty"><p>还没有可放入时间轴的节点。先在路径与诊断选择路线，或添加固定日程、留学清单和竞赛目标。</p></div>`}
+    </section>
+    <div class="native-conflict-grid">
+      <section class="module-panel weekly-load-panel">
+        <div class="panel-top"><div><span>WEEKLY LOAD</span><h2>每周计划负荷</h2></div><span class="status-pill ${loadPct > 100 ? "amber" : "green"}">${fixedHours} / ${weeklyHours} 小时</span></div>
+        <div class="native-load-bar"><i style="width:${loadPct}%"></i></div>
+        <p>${loadPct > 100 ? "固定日程已超过每周可投入时间，需要先减少安排或延长准备周期。" : loadPct > 75 ? "固定日程接近上限，新增任务前需要留出缓冲。" : "当前固定日程仍在可投入时间范围内。"}</p>
+        ${fixedHours > weeklyHours ? `<div class="conflict-alert"><i data-lucide="triangle-alert"></i><span><b>负荷冲突</b><small>固定日程已超出可投入时间 ${fixedHours - weeklyHours} 小时/周。</small></span></div>` : ""}
+      </section>
+      <section class="module-panel uncertainty-panel">
+        <div class="panel-top"><div><span>UNCERTAINTY</span><h2>待补信息与冲突口径</h2></div></div>
+        ${missing.length ? `<p>以下信息未填写，会影响日期、资格或负荷判断：</p><div class="chip-row">${missing.map((key) => `<span class="skill-chip">${escapeHtml({ school: "学校", major: "专业", grade: "年级", gpa: "均分", rank: "排名", rankTotal: "总人数", weeklyHours: "每周时间" }[key] || key)}</span>`).join("")}</div>` : `<p>当前关键信息已齐全，冲突节点会随档案、申请阶段和竞赛目标自动更新。</p>`}
+        <p class="native-conflict-note">日期若来自官网或公开目录，会标注来源口径；估算节点只用于安排准备顺序，不代表官方截止日。</p>
+      </section>
+    </div>
+  </div>`;
+};
+
+const nativeTechDetailsMarkup = () => {
+  const weights = window.CC?.MATCH_WEIGHTS || {};
+  const weightText = Object.entries(weights).map(([key, value]) => `${key} ${Math.round(Number(value) * 100)}%`).join(" · ");
+  const counts = {
+    jobs: CATALOG.jobs.length,
+    courses: window.CC?.DATA?.courses?.length || PROFILE_LIBRARY_COURSES.length,
+    skills: CATALOG.skills.length
+  };
+  return `<section class="module-panel native-tech-details">
+    <div class="panel-top"><div><span>FULL TECHNICAL NOTES</span><h2>系统说明</h2></div><span class="status-pill">可追溯</span></div>
+    <details><summary><b>① 数据流水线</b><small>采集 · 清洗 · 归一化 · 证据核验 · 匹配 · 路线 · 反馈</small></summary><p>岗位与经验数据经过来源登记、正文提纯、技能归一化、硬门槛抽取和快照时间标记后进入匹配层；用户确认的经历和课程只作为本人档案证据，系统把规则结果与解释层分开。</p></details>
+    <details><summary><b>② 数据 Schema</b><small>${counts.jobs} 个岗位 · ${counts.courses} 门课程 · ${counts.skills} 项技能</small></summary><p>核心表包括 skills、courses、jobs、evidence、competition、program、case 与 action_plan。岗位保存技能权重、硬门槛、招聘类型、地点、来源和观测时间；经历保存角色、动作、材料链接和本人核验状态。</p></details>
+    <details><summary><b>③ 匹配与资格口径</b><small>八维字段 · 硬门槛三态 · 证据优先</small></summary><p>${escapeHtml(weightText || "技能 · 项目 · 实习 · 方向 · 城市 · 类型 · 薪资 · 作品")}。资格结果分为符合、待核验、未满足；缺失数据明确标注，不把缺失当成不符合，也不输出虚假精确概率。</p></details>
+    <details><summary><b>④ API 契约</b><small>岗位、留学、情报、AI 与本机账号接口</small></summary><p><code>/api/employment/llm/*</code> 负责经历分析、岗位解释、成长方案与文书润色；<code>/api/employment/warehouse/search</code> 负责全量岗位检索；<code>/api/employment/live/*</code> 负责官网与全网来源；<code>/api/abroad/*</code> 负责项目、实时查证和文书；本机账号使用 <code>/api/register</code>、<code>/api/login</code>、<code>/api/session</code> 与 <code>/api/profile/delete</code>。</p></details>
+    <details><summary><b>⑤ 隐私与安全</b><small>脱敏、加密存储、最小采集</small></summary><p>姓名、手机号、邮箱和证件号在经历文本中自动脱敏；本机账号使用 AES-GCM 在浏览器中加密隔离保存；公开版本不要求上传原始简历到公网。</p></details>
+    <details><summary><b>⑥ 技术与运行</b><small>静态页面 + 本机服务 + 自动降级</small></summary><p>产品主体为静态 HTML/CSS/JS，可在 GitHub Pages 直接运行；本地服务负责需要密钥或联网的 AI 与实时来源接口。后端不可用时，页面保留浏览、筛选、规则匹配、经历推导和本地保存。</p></details>
+    <details><summary><b>⑦ 评测与演进</b><small>契约测试 · 端到端 · 可复现快照</small></summary><p>仓库保留了 employment、study abroad、experience intel 的合约测试和可复现快照；前端能力冒烟测试覆盖档案同步、岗位图谱、97 项竞赛、留学子视图和静态降级。后续扩展继续遵循“来源可追溯、缺失不臆造、用户确认才入库”。</p></details>
+  </section>`;
 };
 
 function renderModulePage(page) {
-  if (page === "capabilities") return capabilityHubMarkup();
   const draftCourseCount = profileDraft?.courses?.length || 0;
   const draftSkillCount = profileDraft?.skills?.length || 0;
   const previewAchievements = profileIsReset ? [] : allEvidenceRecords();
@@ -3536,6 +4150,7 @@ function renderModulePage(page) {
           <button class="button primary full" type="button" data-action="save-profile">保存并进入课程 <i data-lucide="arrow-right"></i></button>
         </aside>
       </div>
+      ${nativeProfileExtrasMarkup()}
     </div>`;
 
   if (page === "courses") return `
@@ -3647,6 +4262,7 @@ function renderModulePage(page) {
           </section>
           <aside class="module-aside"><span class="aside-kicker">NEXT 90 DAYS</span><div data-path-timeline>${pathTimelineMarkup(selected)}</div></aside>
         </div>
+        ${nativePathInsightsMarkup(selected)}
       </div>`;
   }
 
@@ -3678,8 +4294,9 @@ function renderModulePage(page) {
         </section>
         <section class="module-panel">
           <div class="panel-top"><div><span>RECENT JOBS</span><h2>最近收录岗位</h2></div><span class="status-pill green">${CATALOG.jobs.length} 个总数</span></div>
-          ${topJobs.map(jobCatalogRow).join("")}
+          ${topJobs.map((job) => jobCatalogRow(job)).join("")}
         </section>
+        ${nativeJobOverviewMarkup()}
       </div>`;
     } else if (state.view === "calendar") {
       const calendar = [...CATALOG.campusCalendar].sort((a, b) => String(a.applyEnd || "9999").localeCompare(String(b.applyEnd || "9999"))).slice(0, 24);
@@ -3696,10 +4313,12 @@ function renderModulePage(page) {
       const groups = [
         ["campus", "校招 / 应届"], ["intern", "实习"], ["social", "社招 / 其他"]
       ];
-      panel = `<section class="module-panel">
+      panel = `${nativeSavedFunnelMarkup(savedJobs)}
+      <details class="module-panel saved-type-breakdown">
+        <summary>按招聘类型查看 <small>保留原来的校招 / 实习 / 社招分组</small></summary>
         <div class="panel-top"><div><span>APPLICATION BOARD</span><h2>我的投递看板</h2></div><span class="status-pill ${savedJobs.length ? "green" : ""}">${savedJobs.length} 个收藏岗位</span></div>
-        ${savedJobs.length ? `<div class="catalog-kanban">${groups.map(([key, label]) => `<section><h3>${label} <span>${savedJobs.filter((job) => key === "social" ? !["campus", "intern"].includes(jobTypeBucket(job)) : jobTypeBucket(job) === key).length}</span></h3><div>${savedJobs.filter((job) => key === "social" ? !["campus", "intern"].includes(jobTypeBucket(job)) : jobTypeBucket(job) === key).map(jobCatalogRow).join("") || `<p>暂无岗位</p>`}</div></section>`).join("")}</div>` : `<div class="catalog-empty"><p>还没有收藏岗位。</p><button class="button primary" data-job-view="list">去岗位列表挑选</button></div>`}
-      </section>`;
+        ${savedJobs.length ? `<div class="catalog-kanban">${groups.map(([key, label]) => `<section><h3>${label} <span>${savedJobs.filter((job) => key === "social" ? !["campus", "intern"].includes(jobTypeBucket(job)) : jobTypeBucket(job) === key).length}</span></h3><div>${savedJobs.filter((job) => key === "social" ? !["campus", "intern"].includes(jobTypeBucket(job)) : jobTypeBucket(job) === key).map((job) => jobCatalogRow(job)).join("") || `<p>暂无岗位</p>`}</div></section>`).join("")}</div>` : `<div class="catalog-empty"><p>还没有收藏岗位。</p><button class="button primary" data-job-view="list">去岗位列表挑选</button></div>`}
+      </details>`;
     } else {
       const filtered = filteredJobCatalog();
       const totalPages = Math.max(1, Math.ceil(filtered.length / CATALOG_PAGE_SIZE));
@@ -3715,9 +4334,11 @@ function renderModulePage(page) {
             <label>学历<select name="degree">${selectOptions(degrees, state.degree, "全部学历")}</select></label>
             <div class="catalog-filter-actions"><button class="button primary" type="submit">应用筛选</button><button class="button" type="button" data-reset-job-filters>清空条件</button></div>
           </form>
-          <div class="toolbar catalog-quickfilters"><button class="filter-chip ${state.category === "all" ? "active" : ""}" data-job-category="all">全部岗位</button>${categories.slice(0, 10).map((category) => `<button class="filter-chip ${state.category === category ? "active" : ""}" data-job-category="${escapeHtml(category)}">${escapeHtml(category)}</button>`).join("")}<span class="toolbar-spacer"></span><span class="muted">${filtered.length} 个结果</span></div>
+          <div class="toolbar catalog-quickfilters"><button class="filter-chip ${state.category === "all" ? "active" : ""}" data-job-category="all">全部岗位</button>${categories.slice(0, 10).map((category) => `<button class="filter-chip ${state.category === category ? "active" : ""}" data-job-category="${escapeHtml(category)}">${escapeHtml(category)}</button>`).join("")}${state.direction !== "all" ? `<button class="filter-chip active" type="button" data-job-direction-clear>清除方向筛选</button>` : ""}<span class="toolbar-spacer"></span><span class="muted">${filtered.length} 个结果</span></div>
+          ${nativeJobCompareMarkup()}
+          ${nativeJobSourcesMarkup()}
           <div class="panel-top"><div><span>JOB LIBRARY</span><h2>岗位列表</h2></div><span class="status-pill green" data-catalog-count>${filtered.length} 个岗位</span></div>
-          ${filtered.slice(start, end).map(jobCatalogRow).join("") || `<div class="catalog-empty">当前筛选条件下没有岗位。</div>`}
+          ${filtered.slice(start, end).map((job) => jobCatalogRow(job)).join("") || `<div class="catalog-empty">当前筛选条件下没有岗位。</div>`}
           ${catalogPager("jobs", state.page, totalPages, start, end, filtered.length)}
         </section>
         <aside class="module-aside">
@@ -3836,7 +4457,7 @@ function renderModulePage(page) {
           <div class="panel-top"><div><span>STATEMENT OUTLINE</span><h2>${escapeHtml(university?.nameZh || "")} · ${escapeHtml(program.titleZh || program.titleEn)}</h2></div><span class="status-pill">结构化提纲</span></div>
           <div class="detail-facts"><div><span>项目方向</span><b>${escapeHtml(ABROAD_DISCIPLINE_LABELS[program.discipline] || program.discipline)}</b></div><div><span>语言政策</span><b>${escapeHtml(ABROAD_LANGUAGE_LABELS[program.langPolicy] || program.langPolicy)}</b></div><div><span>核心课程</span><b>${escapeHtml((program.coreModules || []).slice(0, 4).join(" / "))}</b></div><div><span>申请原文</span><b>${escapeHtml(program.requirementQuote || "待核验")}</b></div></div>
           <section class="detail-section"><h3>建议结构</h3><p>1. 为什么选择这个方向；2. 课程、项目与证据如何支撑先修要求；3. 为什么选择该项目与核心课程；4. 职业目标与毕业后规划。</p></section>
-          <button class="button primary" data-abroad-tab="programs">返回项目库继续挑选</button>
+          <div class="drawer-actions"><button class="button" data-copy-abroad-outline="${escapeHtml(program.id)}">复制 Markdown</button><button class="button" data-export-abroad-outline="${escapeHtml(program.id)}">导出 .md</button><button class="button primary" data-abroad-tab="programs">返回项目库继续挑选</button></div>
         </section>` : `<div class="module-panel empty-state"><h2>先从项目库选择一个项目</h2><button class="button primary" data-abroad-tab="programs">打开项目库</button></div>`;
       } else {
         if (state.tab === "compare" && items.length) {
@@ -3849,6 +4470,12 @@ function renderModulePage(page) {
             ["IELTS", ({ program }) => `总分 ${program.ieltsOverall || "—"} / 小分 ${program.ieltsSubMin || "—"}`],
             ["语言政策", ({ program }) => ABROAD_LANGUAGE_LABELS[program.langPolicy] || program.langPolicy],
             ["先修要求", ({ program }) => ABROAD_PREREQ_LABELS[program.prereqMode] || program.prereqMode],
+            ["资格诊断", ({ program }) => {
+              const audit = engineAbroadMatch(program.id)?.result;
+              if (!audit) return "该项目完整先修/分层字段待核验";
+              const band = { reach: "冲刺", match: "稳妥", safety: "保底", blocked: "受限" }[audit.band] || audit.band;
+              return `${band} · ${Number(audit.score || 0)} 分 · ${audit.eligibility?.status || "UNKNOWN"}`;
+            }],
             ["最近截止", ({ program }) => programDeadline(program) || "待核验"],
             ["核心课程", ({ program }) => (program.coreModules || []).slice(0, 4).join(" / ") || "待核验"]
           ];
@@ -3862,9 +4489,11 @@ function renderModulePage(page) {
             <div class="compare-actions"><button class="button" data-abroad-tab="programs">继续添加项目</button></div>
           </section>`;
         } else {
+          const legacyAbroad = engineStateFromVisual().abroadPrefs || {};
+          const stages = [["planning", "选校定项"], ["materials", "文书与推荐信"], ["language", "语言备考"], ["submitted", "已网申"], ["offer", "已录取"], ["decision", "留位/签证"]];
           panel = `<section class="module-panel">
             <div class="panel-top"><div><span>${state.tab === "compare" ? "COMPARE" : "SHORTLIST"}</span><h2>${state.tab === "compare" ? "横向对比项目" : "我的冲稳保清单"}</h2></div><span class="status-pill">${items.length} 个项目</span></div>
-            ${items.length ? items.map(({ program, university }) => programCatalogRow(program, university)).join("") : `<div class="catalog-empty"><p>${state.tab === "compare" ? "还没有加入对比的项目。" : "还没有加入选校清单的项目。"}</p><button class="button primary" data-abroad-tab="programs">去项目库挑选</button></div>`}
+            ${items.length ? items.map(({ program, university }) => `<article class="shortlist-item">${programCatalogRow(program, university)}<div class="shortlist-stage"><span>申请阶段</span><select data-abroad-stage="${escapeHtml(program.id)}">${stages.map(([value, label]) => `<option value="${value}" ${(legacyAbroad.stages?.[program.id] || "planning") === value ? "selected" : ""}>${label}</option>`).join("")}</select></div></article>`).join("") : `<div class="catalog-empty"><p>${state.tab === "compare" ? "还没有加入对比的项目。" : "还没有加入选校清单的项目。"}</p><button class="button primary" data-abroad-tab="programs">去项目库挑选</button></div>`}
           </section>`;
         }
       }
@@ -3884,6 +4513,7 @@ function renderModulePage(page) {
             <label>IELTS 要求<select name="ielts">${selectOptions([["6", "≤ 6.0"], ["6.5", "≤ 6.5"], ["7", "≤ 7.0"], ["7.5", "≤ 7.5"]], state.ielts, "不限雅思")}</select></label>
             <div class="catalog-filter-actions abroad-filter-actions"><button class="button primary" type="submit">应用筛选</button><button class="button" type="button" data-reset-abroad-filters>清空条件</button></div>
           </form>
+          ${nativeAbroadLiveLookupMarkup()}
           <div class="panel-top"><div><span>PROGRAM LIBRARY</span><h2>全部项目</h2></div><span class="status-pill" data-catalog-count>${unifiedPrograms.length} 个项目</span></div>
           ${unifiedPrograms.slice(start, end).map(({ program, university }) => unifiedProgramRow(program, university)).join("") || `<div class="catalog-empty">当前筛选条件下没有项目。</div>`}
           ${catalogPager("abroad", state.page, totalPages, start, end, unifiedPrograms.length)}
@@ -3908,19 +4538,8 @@ function renderModulePage(page) {
   if (page === "comps") return `
     <div class="module-page">
       ${libraryCategoryTabs("comps")}
-      ${moduleHeader("COMPETITION LIBRARY", "竞赛库", "按专业方向搜索竞赛，查看报名窗口、认可度与可复用成果。")}
-      <div class="catalog-filters competition-filters" data-comp-filters>
-        <label class="catalog-search">搜索<input type="search" data-comp-search placeholder="搜索竞赛名称或专业方向"></label>
-        <div class="competition-filter-chips"><button class="filter-chip active" type="button" data-comp-filter="all" aria-pressed="true">全部</button><button class="filter-chip" type="button" data-comp-filter="创新创业" aria-pressed="false">创新创业</button><button class="filter-chip" type="button" data-comp-filter="学术科技" aria-pressed="false">学术科技</button><button class="filter-chip" type="button" data-comp-filter="软件设计" aria-pressed="false">软件设计</button><button class="filter-chip" type="button" data-comp-filter="语言文化" aria-pressed="false">语言文化</button></div>
-      </div>
-      <div class="competition-grid">
-        <article class="competition-card" data-comp-category="创新创业"><span>创新创业 · 团队</span><h3>全国大学生创新创业训练计划年会展示</h3><p>项目立项、成果展示与学术表达都可沉淀为保研 / 留学证据。</p><div><b>报名 2027.03</b><em>高认可</em></div></article>
-        <article class="competition-card" data-comp-category="学术科技"><span>学术科技 · 个人 / 团队</span><h3>全国大学生市场调查与分析大赛</h3><p>调研设计、数据分析和报告撰写，匹配商科与社科方向。</p><div><b>报名 2027.01</b><em>匹配 89</em></div></article>
-        <article class="competition-card" data-comp-category="软件设计"><span>软件设计 · 团队</span><h3>中国大学生服务外包创新创业大赛</h3><p>适合有产品、前端、后端或数据能力的跨专业组合。</p><div><b>报名 2027.03</b><em>项目型</em></div></article>
-        <article class="competition-card" data-comp-category="语言文化"><span>语言文化 · 个人</span><h3>中华经典诵写讲大赛</h3><p>专业相关度高，可作为教学、传播与人文方向的能力证据。</p><div><b>校赛 2026.12</b><em>专业对口</em></div></article>
-        <article class="competition-card" data-comp-category="创新创业"><span>创新创业 · 团队</span><h3>全国大学生广告艺术大赛</h3><p>适合内容、品牌、传播与设计方向，作品可直接进入作品集。</p><div><b>报名 2027.04</b><em>作品型</em></div></article>
-        <article class="competition-card" data-comp-category="学术科技"><span>学术科技 · 团队</span><h3>全国大学生统计建模大赛</h3><p>需要统计与数据能力，适合补一项跨专业分析证据。</p><div><b>报名 2027.03</b><em>能力型</em></div></article>
-      </div>
+      ${moduleHeader("COMPETITION LIBRARY", "竞赛库", "97 项竞赛统一管理：按专业、路径和能力要求筛选，设为目标后进入成长路线与冲突海图。")}
+      ${nativeCompetitionsMarkup()}
     </div>`;
 
   if (page === "roadmap") {
@@ -3939,8 +4558,10 @@ function renderModulePage(page) {
 
   if (page === "intel") return `
     <div class="module-page">
-      ${moduleHeader("EXPERIENCE INTELLIGENCE", "实战情报", "按与你相似的起点过滤经验、窗口和避坑信息。来源、日期和证据都要可追溯。")}
+      ${moduleHeader("EXPERIENCE INTELLIGENCE", "实战情报", "按与你相似的起点过滤经验、窗口和避坑信息。来源、日期和证据都要可追溯，可收藏、采纳并导入面试复盘。")}
       <div class="toolbar"><button class="filter-chip active" data-intel-filter="all">全部</button><button class="filter-chip" data-intel-filter="同起点">同起点</button><button class="filter-chip" data-intel-filter="本周行动">本周行动</button><button class="filter-chip" data-intel-filter="避坑">避坑</button><button class="filter-chip" data-intel-filter="倒计时">倒计时</button></div>
+      ${nativeIntelMarkup()}
+      <div class="intel-section-head"><span>MORE SOURCES</span><b>更多收录情报</b></div>
       <div class="intel-layout">
         <article class="intel-card" data-intel-tags="同起点 倒计时 避坑"><img src="assets/zhihu-preview.png" alt="知乎"><div><span>知乎 · 匹配 89 · 2026-12-06</span><h3>双非经管如何避开备考与秋招冲突</h3><p>先确定目标院校和投递窗口，再用同一份项目证据服务留学、考研复试与就业。</p><div class="chip-row"><span class="skill-chip">时间规划</span><span class="skill-chip">同起点</span></div></div><button class="row-action" data-intel-open><i data-lucide="arrow-up-right"></i></button></article>
         <article class="intel-card" data-intel-tags="本周行动 避坑"><img src="assets/nowcoder-preview.png" alt="牛客"><div><span>牛客 · 匹配 84 · 2026-12-05</span><h3>商业分析实习一面复盘：SQL 与业务归因怎么问</h3><p>面试官连续追问留存下降、渠道归因与取数口径，先把分析过程讲清楚比堆工具更重要。</p><div class="chip-row"><span class="skill-chip">SQL</span><span class="skill-chip">面试题</span></div></div><button class="row-action" data-intel-open><i data-lucide="arrow-up-right"></i></button></article>
@@ -3950,15 +4571,8 @@ function renderModulePage(page) {
 
   if (page === "conflict") return `
     <div class="module-page">
-      ${moduleHeader("SCHEDULE CONFLICT", "冲突海图", "把课程、考试、申请和投递窗口放到同一张时间轴上，提前识别撞期。")}
-      <section class="module-panel conflict-panel">
-        <div class="conflict-months"><span>路线 / 月份</span><b>12月</b><b>1月</b><b>2月</b><b>3月</b><b>4月</b><b>5月</b><b>6月</b></div>
-        <div class="conflict-lane"><div class="lane-name"><i class="green"></i>保研</div><div class="lane-track"><span class="bar green" style="left:2%;width:16%">准备材料</span><span class="bar green" style="left:42%;width:22%">夏令营</span></div></div>
-        <div class="conflict-lane"><div class="lane-name"><i class="amber"></i>考研</div><div class="lane-track"><span class="bar amber" style="left:5%;width:42%">基础复习</span></div></div>
-        <div class="conflict-lane"><div class="lane-name"><i class="violet"></i>留学</div><div class="lane-track"><span class="bar violet" style="left:10%;width:24%">语言考试</span><span class="bar violet" style="left:53%;width:32%">文书 + 材料</span></div></div>
-        <div class="conflict-lane"><div class="lane-name"><i class="blue"></i>就业</div><div class="lane-track"><span class="bar blue" style="left:34%;width:24%">暑期实习</span><span class="bar blue" style="left:66%;width:24%">提前批</span></div></div>
-        <div class="conflict-alert"><i data-lucide="triangle-alert"></i><span><b>预计冲突：2027 年 3–4 月</b><small>暑期实习投递与考研强化阶段重叠，建议把项目证据准备前移到 2 月。</small></span></div>
-      </section>
+      ${moduleHeader("SCHEDULE CONFLICT", "冲突海图", "把课程、考试、实习、申请和竞赛节点放到同一张时间轴上，自动识别撞期和每周负荷。")}
+      ${nativeConflictMarkup()}
     </div>`;
 
   if (page === "tech") return `
@@ -3968,6 +4582,7 @@ function renderModulePage(page) {
         <section class="module-panel"><div class="panel-top"><div><span>DATA SOURCES</span><h2>数据来源</h2></div><span class="status-pill green">4 / 4 在线</span></div><div class="source-list"><div><img src="assets/github.svg" alt="GitHub"><span><b>GitHub 开源经验仓</b><small>最近更新 2026-12-07 · 185 条</small></span><em>在线</em></div><div><img src="assets/zhihu-preview.png" alt="知乎"><span><b>知乎公开经验</b><small>最近更新 2026-12-06 · 32 条</small></span><em>在线</em></div><div><img src="assets/nowcoder-preview.png" alt="牛客"><span><b>牛客面试与岗位信息</b><small>最近更新 2026-12-05 · 71 条</small></span><em>在线</em></div></div></section>
         <section class="module-panel"><div class="panel-top"><div><span>MATCHING LOGIC</span><h2>匹配口径</h2></div></div><div class="info-rows"><div><span>档案权重</span><b>课程 / 技能 / 成果</b></div><div><span>岗位门槛</span><b>学历 / 届别 / 技能 / 城市</b></div><div><span>缺失数据</span><b>显示“待核验”，不生成伪精确结论</b></div><div><span>更新时间</span><b>2026-12-08 09:30</b></div></div></section>
       </div>
+      ${nativeTechDetailsMarkup()}
     </div>`;
 
   return "";
@@ -5003,96 +5618,83 @@ document.addEventListener("DOMContentLoaded", () => {
   const copilotConversation = [];
 
   const currentPageKey = () => location.hash.slice(1) || "home";
-  const capabilityModuleForPage = (page = currentPageKey()) => {
-    const map = {
-      profile: "profile", courses: "profile", skills: "profile",
-      evidence: "evidence", preview: "preview", jobs: "jobs",
-      roadmap: "roadmap", abroad: "abroad", comps: "comps",
-      paths: "paths", intel: "intel", conflict: "conflict",
-      tech: "tech", capabilities: capabilityHubModule
-    };
-    return map[page] || "profile";
-  };
-  const capabilityEntryLabel = (page = currentPageKey()) => ({
-    profile: "完整档案工作台",
-    evidence: "高级经历分析",
-    preview: "完整能力预览",
-    jobs: "完整岗位工作台",
-    roadmap: "完整成长路线",
-    abroad: "完整选校工作台",
-    comps: "97 项完整竞赛库",
-    paths: "完整路径诊断",
-    intel: "完整实战情报",
-    conflict: "动态冲突海图",
-    tech: "完整技术说明"
-  }[page] || "完整能力");
-  const syncCapabilityTabs = () => {
-    moduleView.querySelectorAll("[data-capability-tab]").forEach((tab) => {
-      const active = tab.dataset.capabilityTab === capabilityHubModule;
-      tab.classList.toggle("active", active);
-      tab.setAttribute("aria-selected", String(active));
-    });
-  };
-  const injectCapabilityHubStyles = (doc) => {
-    if (!doc || doc.getElementById("cc-capability-hub-embed")) return;
-    const style = doc.createElement("style");
-    style.id = "cc-capability-hub-embed";
-    style.textContent = `
-      #sidebar,#topbar,#hamburger,#vault-error{display:none!important}
-      #app{display:block!important}
-      #main{display:block!important}
-      #view{padding:18px 24px 44px!important;max-width:none!important}
-      body{background:#f6f4ec!important}
-      .cc-resume-modal{max-width:min(920px,calc(100vw - 36px))!important;max-height:calc(100vh - 54px)!important;overflow:auto!important}
-    `;
-    doc.head.appendChild(style);
-  };
-  const switchCapabilityFrame = (module = capabilityHubModule) => {
-    const frame = moduleView.querySelector("[data-capability-frame]");
-    const doc = frame?.contentDocument;
-    if (!doc || doc.location.href === "about:blank") return;
-    injectCapabilityHubStyles(doc);
-    const button = doc.querySelector(`[data-action="nav"][data-module="${module}"]`)
-      || (module === "profile" ? doc.querySelector('[data-action="nav"][data-module="dash"]') : null);
-    if (button) button.click();
-    if (module === "jobs") doc.querySelector('[data-action="cc-quick"]')?.click();
-    try {
-      frame.contentWindow?.scrollTo({ top: 0, behavior: "instant" });
-      doc.querySelector("#view")?.scrollTo({ top: 0, behavior: "instant" });
-    } catch {}
-  };
-  const mountCapabilityHub = () => {
-    const frame = moduleView.querySelector("[data-capability-frame]");
-    if (!frame) return;
-    const loading = moduleView.querySelector("[data-capability-loading]");
-    const finishLoad = () => {
-      if (!frame.contentDocument || frame.contentDocument.location.href === "about:blank") return;
-      injectCapabilityHubStyles(frame.contentDocument);
-      switchCapabilityFrame(capabilityHubModule);
-      if (loading) loading.hidden = true;
-    };
-    if (frame.dataset.loaded === "true" && frame.contentDocument?.readyState === "complete") {
-      finishLoad();
-      return;
+  const nativeAccountDialog = () => document.querySelector("#native-account-dialog");
+  const nativeAccountApi = async (route, body) => {
+    const headers = { Authorization: `Bearer ${sessionStorage.getItem("cc.session") || ""}` };
+    const options = { headers, cache: "no-store" };
+    if (body !== undefined) {
+      options.method = "POST";
+      headers["Content-Type"] = "application/json";
+      options.body = JSON.stringify(body);
     }
-    if (frame.dataset.loaded === "pending") return;
-    writeLegacyStateFromVisual();
-    frame.dataset.loaded = "pending";
-    frame.onload = () => {
-      frame.dataset.loaded = "true";
-      finishLoad();
-    };
-    frame.src = "full-capabilities.html?embedded=1";
+    const response = await fetch(`/api/${route}`, options);
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "本机账号服务暂不可用");
+    return result;
   };
-  const openCapabilityHub = (module = "auto") => {
-    if (document.querySelector("[data-profile-form]")) currentProfileFormValues = readProfileFormSnapshot();
-    writeLegacyStateFromVisual();
-    capabilityHubModule = module && module !== "auto" && CAPABILITY_MODULES.some(([key]) => key === module)
-      ? module
-      : capabilityModuleForPage(currentPageKey());
+  const updateNativeAccountDialog = (message = "") => {
+    const dialog = nativeAccountDialog();
+    if (!dialog) return;
+    const active = Boolean(nativeVault?.id);
+    const form = dialog.querySelector("[data-native-account-form]");
+    const activeBox = dialog.querySelector("[data-native-account-active]");
+    const name = dialog.querySelector("[data-native-account-name]");
+    const status = dialog.querySelector("[data-native-account-status]");
+    if (form) form.hidden = active;
+    if (activeBox) activeBox.hidden = !active;
+    if (name) name.textContent = active ? `已登录：${nativeVault.name || nativeVault.id}` : "";
+    if (status && message) status.textContent = message;
+  };
+  const enterNativeAccount = async (info, restoreStored = true) => {
+    const rawBytes = Uint8Array.from(info.key.match(/../g), (part) => parseInt(part, 16));
+    const cryptoKey = await crypto.subtle.importKey("raw", rawBytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+    let restored = null;
+    const envelope = readStoredJson(`cc.profile.${info.id}`);
+    if (restoreStored && envelope?.generation === info.generation && envelope.iv && envelope.data) {
+      try {
+        const decrypted = await crypto.subtle.decrypt(
+          { name: "AES-GCM", iv: decodeNativeBytes(envelope.iv) },
+          cryptoKey,
+          decodeNativeBytes(envelope.data)
+        );
+        restored = JSON.parse(new TextDecoder().decode(decrypted));
+      } catch {}
+    }
+    const shadow = engineStateFromVisual();
+    nativeVault = { id: info.id, name: info.name || "", generation: info.generation, cryptoKey };
+    nativeEngineStateShadow = shadow;
+    if (restored) {
+      applyVisualSnapshot(restored);
+      writeLegacyStateFromVisual();
+    }
     saveVisualState();
-    if (location.hash === "#capabilities") setPage("capabilities");
-    else location.hash = "capabilities";
+    try {
+      localStorage.removeItem(VISUAL_STATE_KEY);
+      localStorage.removeItem(LEGACY_STATE_KEY);
+    } catch {}
+    updateNativeAccountDialog(`已通过本机账号 ${info.name || info.id} 加密保存。`);
+  };
+  const restoreNativeAccountSession = async () => {
+    if (!sessionStorage.getItem("cc.session") || !location.hostname.match(/^(?:127\.0\.0\.1|localhost|\[::1\])$/)) return;
+    try {
+      await enterNativeAccount(await nativeAccountApi("session"), true);
+    } catch {
+      sessionStorage.removeItem("cc.session");
+    }
+  };
+  const openNativeAccountDialog = async () => {
+    const dialog = nativeAccountDialog();
+    if (!dialog) return;
+    updateNativeAccountDialog();
+    if (!dialog.open) dialog.showModal();
+    if (!nativeVault?.id && sessionStorage.getItem("cc.session")) {
+      try {
+        await enterNativeAccount(await nativeAccountApi("session"), true);
+        updateNativeAccountDialog("已恢复本机加密账号会话。");
+      } catch {
+        sessionStorage.removeItem("cc.session");
+      }
+    }
   };
   const copilotPageLabel = () => PAGE_META[currentPageKey()] || "海图首页";
   const copilotFocusable = () => [...copilotPanel.querySelectorAll("button:not([disabled]), textarea:not([disabled]), a[href]")];
@@ -5540,6 +6142,12 @@ document.addEventListener("DOMContentLoaded", () => {
     if (jobRecord) {
       const logoPath = JOB_LOGOS[jobRecord.org];
       const skills = (jobRecord.skills || []).slice(0, 10);
+      const matchInfo = engineJobMatch(jobRecord.id);
+      const badgeText = matchInfo
+        ? `${window.CC.TIER_META?.[matchInfo.match.tier]?.label || "匹配"} · ${Math.round(Number(matchInfo.match.matchScore) || 0)}`
+        : (profileIsReset ? "待匹配" : "公开岗位");
+      const legacyJobs = engineStateFromVisual().jobs || {};
+      const applicationStatus = legacyJobs.applications?.[jobRecord.id]?.status || "considering";
       detailDrawer.dataset.kind = "job";
       detailKicker.textContent = "岗位详情";
       detailTitle.textContent = jobRecord.org;
@@ -5547,7 +6155,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="detail-summary">
           <span class="entity-logo ${logoPath ? "" : "monogram"}">${logoPath ? `<img src="${logoPath}" alt="${escapeHtml(jobRecord.org)}">` : `<b>${escapeHtml(jobRecord.org.slice(0, 1))}</b>`}</span>
           <div><span>${escapeHtml(jobRecord.title)}</span><b>${escapeHtml(jobRecord.org)}</b></div>
-          <em>${profileIsReset ? "待匹配" : "公开岗位"}</em>
+          <em>${escapeHtml(badgeText)}</em>
         </div>
         <div class="detail-facts">
           <div><span>招聘类型</span><b>${escapeHtml(jobRecord.recruitmentType || "待核验")}</b></div>
@@ -5555,12 +6163,15 @@ document.addEventListener("DOMContentLoaded", () => {
           <div><span>工作地点</span><b>${escapeHtml((jobRecord.locations || []).join(" / ") || "地点待定")}</b></div>
           <div><span>截止时间</span><b>${escapeHtml(jobRecord.deadline || "以官方发布为准")}</b></div>
         </div>
-        <section class="detail-section"><h3>岗位描述</h3><p class="detail-jd">${escapeHtml(jobRecord.jd || description)}</p></section>
+        ${nativeJobDetailMarkup(jobRecord)}
+        <section class="detail-section"><h3>招聘原文</h3><p class="detail-jd">${escapeHtml(jobRecord.jdText || jobRecord.jd || description)}</p></section>
         ${skills.length ? `<section class="detail-section"><h3>相关技能</h3><div class="chip-row">${skills.map((skill) => `<span class="skill-chip">${escapeHtml(skill)}</span>`).join("")}</div></section>` : ""}
+        ${nativePracticeMarkup(jobRecord)}
         <section class="detail-section"><h3>来源</h3><p>${escapeHtml(jobRecord.source || "公开岗位目录")} · ${escapeHtml(jobRecord.published || "")}</p></section>
         <div class="drawer-actions">
           ${jobRecord.url ? `<a class="button primary drawer-primary" href="${escapeHtml(jobRecord.url)}" target="_blank" rel="noopener">打开岗位原文</a>` : ""}
           <button class="button" type="button" data-job-save="${escapeHtml(jobRecord.id)}" aria-pressed="${catalogState.jobs.saved.has(jobRecord.id)}">${catalogState.jobs.saved.has(jobRecord.id) ? "移出收藏" : "收藏岗位"}</button>
+          <label class="drawer-application-status">投递状态<select data-application-status="${escapeHtml(jobRecord.id)}">${[["considering", "待准备"], ["applied", "已投递"], ["interview", "笔面试"], ["offer", "Offer"], ["rejected", "复盘归档"]].map(([value, label]) => `<option value="${value}" ${applicationStatus === value ? "selected" : ""}>${label}</option>`).join("")}</select></label>
           <button class="button" type="button" data-close-drawer>关闭</button>
         </div>`;
     } else if (universityRecord) {
@@ -5697,7 +6308,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const homeView = document.querySelector('[data-view="home"]');
   const moduleView = document.querySelector("#module-view");
   const pageTitle = document.querySelector("#page-title");
-  let activePage = "home";
   const libraryMenus = [...document.querySelectorAll("[data-library-menu]")];
   const closeLibraryMenu = (menu) => {
     if (!menu) return;
@@ -5731,7 +6341,6 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   const setPage = (requested) => {
     const page = Object.hasOwn(PAGE_META, requested) ? requested : "home";
-    if (activePage === "capabilities" && page !== "capabilities") mergeLegacyStateIntoVisual();
     if (page === "abroad") {
       loadWechatCourses();
       loadWechatPortraits();
@@ -5748,7 +6357,7 @@ document.addEventListener("DOMContentLoaded", () => {
       home: "home", profile: "profile", courses: "profile", skills: "profile", evidence: "profile", preview: "profile",
       jobs: "opportunities", abroad: "opportunities", comps: "opportunities",
       paths: "opportunities", roadmap: "planning", intel: "planning", conflict: "planning",
-      tech: "transparency", capabilities: "transparency"
+      tech: "transparency"
     };
     document.querySelectorAll("[data-library-nav]").forEach((item) => {
       const active = item.dataset.libraryNav === libraryNavGroups[page];
@@ -5768,19 +6377,6 @@ document.addEventListener("DOMContentLoaded", () => {
     moduleView?.classList.toggle("active", !isHome);
     if (moduleView && !isHome) {
       moduleView.innerHTML = renderModulePage(page);
-      if (page !== "capabilities") {
-        const header = moduleView.querySelector(".module-header");
-        if (header) {
-          let actions = header.querySelector(".module-header-actions");
-          if (!actions) {
-            actions = document.createElement("div");
-            actions.className = "module-header-actions";
-            header.appendChild(actions);
-          }
-          actions.insertAdjacentHTML("beforeend", `<button class="button capability-hub-entry" type="button" data-open-capabilities="${capabilityModuleForPage(page)}"><i data-lucide="layout-dashboard"></i>${capabilityEntryLabel(page)}</button>`);
-        }
-      }
-      if (page === "capabilities") mountCapabilityHub();
     }
     const activeView = isHome ? homeView : moduleView;
     if (activeView && !reduceMotion) {
@@ -5878,7 +6474,6 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
     if (page === "paths") syncPathSelection();
-    activePage = page;
     saveVisualState();
     document.querySelector(".experience-modules")?.removeAttribute("open");
     setMenu(false);
@@ -6011,8 +6606,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   };
 
-  const resetProfile = () => {
-    const confirmed = window.confirm("重置档案会清空基础信息、课程、技能和经历记录，且无法撤销。路径偏好将保留。确定重置吗？");
+  const resetProfile = (options = {}) => {
+    const confirmed = options.skipConfirm || window.confirm("重置档案会清空基础信息、课程、技能和经历记录，且无法撤销。路径偏好将保留。确定重置吗？");
     if (!confirmed) return;
     profileIsReset = true;
     profileDraft = null;
@@ -6048,6 +6643,7 @@ document.addEventListener("DOMContentLoaded", () => {
     examTargets.fill("");
     try {
       localStorage.removeItem(VISUAL_STATE_KEY);
+      localStorage.removeItem(VISUAL_HISTORY_KEY);
       localStorage.removeItem(LEGACY_STATE_KEY);
     } catch {}
     clearProfileDisplay();
@@ -6072,19 +6668,120 @@ document.addEventListener("DOMContentLoaded", () => {
       if (details !== activeCatalogMultiSelect) details.open = false;
     });
 
-    const openCapabilityButton = event.target.closest("[data-open-capabilities]");
-    if (openCapabilityButton) {
-      event.preventDefault();
-      openCapabilityHub(openCapabilityButton.dataset.openCapabilities || "auto");
+    const removeSchedule = event.target.closest("[data-remove-schedule]");
+    if (removeSchedule) {
+      const formValues = readProfileFormSnapshot();
+      writeLegacyStateFromVisual();
+      const legacy = readStoredJson(LEGACY_STATE_KEY) || {};
+      legacy.profile = legacy.profile || {};
+      legacy.profile.schedules = Array.isArray(legacy.profile.schedules) ? legacy.profile.schedules : [];
+      legacy.profile.schedules.splice(Number(removeSchedule.dataset.removeSchedule), 1);
+      writeStoredJson(LEGACY_STATE_KEY, legacy);
+      if (formValues) {
+        resumeProfileHints = { ...formValues, __savedDraft: true };
+        resumeFormPending = true;
+      }
+      setPage("profile");
+      showToast("已删除固定日程。");
       return;
     }
-    const capabilityTab = event.target.closest("[data-capability-tab]");
-    if (capabilityTab) {
-      const nextModule = capabilityTab.dataset.capabilityTab;
-      if (!CAPABILITY_MODULES.some(([key]) => key === nextModule)) return;
-      capabilityHubModule = nextModule;
-      syncCapabilityTabs();
-      switchCapabilityFrame(nextModule);
+
+    const restoreHistory = event.target.closest("[data-restore-history]");
+    if (restoreHistory) {
+      const entry = readVisualHistory()[Number(restoreHistory.dataset.restoreHistory)];
+      if (!entry?.state) return;
+      applyVisualSnapshot(entry.state);
+      writeLegacyStateFromVisual();
+      saveVisualState();
+      closeDetailDrawer();
+      setPage(currentPageKey() === "preview" ? "preview" : "profile");
+      showToast(`已恢复 ${new Date(entry.at).toLocaleString("zh-CN", { hour12: false })} 的档案版本。`);
+      return;
+    }
+
+    const profileHistory = event.target.closest("[data-action='profile-history']");
+    if (profileHistory) {
+      const history = readVisualHistory();
+      detailDrawer.dataset.kind = "history";
+      detailKicker.textContent = "历史档案";
+      detailTitle.textContent = `历史版本 · ${history.length}`;
+      detailContent.innerHTML = history.length
+        ? `<p class="drawer-lead">每次确认归档会保存一个版本，可随时恢复，最多保留最近 10 个版本。</p><div class="history-list">${history.map((entry, index) => `<button class="history-row" type="button" data-restore-history="${index}"><span><b>${new Date(entry.at).toLocaleString("zh-CN", { hour12: false })}</b><small>${escapeHtml(entry.state?.basics?.school || "未填写学校")} · ${escapeHtml(entry.state?.basics?.major || "未填写专业")} · ${Number(entry.state?.courses?.length || 0)} 门课程 · ${Number(entry.state?.evidence?.length || 0)} 段经历</small></span><em>恢复</em></button>`).join("")}</div>`
+        : `<div class="catalog-empty"><p>还没有归档版本。在档案预览点击“确认归档”后会生成第一个版本。</p></div>`;
+      detailDrawer.hidden = false;
+      drawerScrim.hidden = false;
+      document.body.classList.add("drawer-open");
+      if (window.lucide) window.lucide.createIcons();
+      return;
+    }
+
+    const profileExport = event.target.closest("[data-action='profile-export']");
+    if (profileExport) {
+      const payload = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        visual: collectVisualState(),
+        engine: engineStateFromVisual()
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `course-compass-profile-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      showToast("档案 JSON 已导出。");
+      return;
+    }
+
+    const profileImport = event.target.closest("[data-action='profile-import']");
+    if (profileImport) {
+      moduleView.querySelector("[data-profile-import]")?.click();
+      return;
+    }
+
+    const profileAccount = event.target.closest("[data-action='profile-account']");
+    if (profileAccount) {
+      openNativeAccountDialog();
+      return;
+    }
+
+    const accountClose = event.target.closest("[data-action='account-close']");
+    if (accountClose) {
+      nativeAccountDialog()?.close();
+      return;
+    }
+
+    const accountLogout = event.target.closest("[data-action='account-logout']");
+    if (accountLogout) {
+      void (async () => {
+        try { await nativeAccountApi("logout", {}); } catch {}
+        await nativeVaultWrite;
+        sessionStorage.removeItem("cc.session");
+        nativeVault = null;
+        nativeEngineStateShadow = null;
+        nativeAccountDialog()?.close();
+        saveVisualState();
+        showToast("已退出本机加密账号。");
+      })();
+      return;
+    }
+
+    const accountDelete = event.target.closest("[data-action='account-delete']");
+    if (accountDelete) {
+      if (!nativeVault?.id || !window.confirm("删除本机账号中的档案且无法撤销，确定继续吗？")) return;
+      void (async () => {
+        const id = nativeVault.id;
+        try { await nativeAccountApi("profile/delete", { generation: nativeVault.generation }); } catch {}
+        localStorage.removeItem(`cc.profile.${id}`);
+        sessionStorage.removeItem("cc.session");
+        nativeVault = null;
+        nativeEngineStateShadow = null;
+        nativeAccountDialog()?.close();
+        resetProfile({ skipConfirm: true });
+        showToast("本机账号档案已删除并清空。");
+      })();
       return;
     }
 
@@ -6474,6 +7171,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (confirmProfile) {
       profileConfirmed = true;
       profileDirty = false;
+      pushVisualHistory("确认归档");
+      writeLegacyStateFromVisual();
       location.hash = "paths";
       return;
     }
@@ -6534,6 +7233,43 @@ document.addEventListener("DOMContentLoaded", () => {
       evidenceResultSaved = false;
       clearTimeout(evidenceTimer);
       syncEvidenceStage();
+      if (evidenceEngine === "qwen") {
+        void (async () => {
+          try {
+            const base = buildEvidenceAnalysis(text, { type: manualType });
+            const target = selectedTargetJob();
+            const done = await streamEngineLlm("/api/employment/llm/evidence-analyze", {
+              excerpt: text,
+              major: profileBasics?.major || profileDraft?.major || "",
+              targetHint: target ? `${target.title}（${target.org || ""}）` : ""
+            });
+            const result = done.result || {};
+            if (result.framing) base.aiFraming = plainAiText(result.framing);
+            if (Array.isArray(result.bullets) && result.bullets.length) base.bullets = result.bullets.map(plainAiText).filter(Boolean);
+            if (Array.isArray(result.gaps) && result.gaps.length) base.gaps = result.gaps.map(plainAiText).filter(Boolean);
+            if (result.insight) base.hidden = plainAiText(result.insight);
+            base.engine = "qwen";
+            evidenceResult = base;
+            evidenceDraft = buildEvidenceDraft(base);
+            evidenceBusy = false;
+            evidenceResultSaved = false;
+            syncEvidenceStage();
+            showToast("AI 已生成建议草稿，请核对后确认入库。");
+          } catch {
+            const fallback = buildEvidenceAnalysis(text, { type: manualType });
+            evidenceResult = fallback;
+            evidenceDraft = buildEvidenceDraft(fallback);
+            evidenceBusy = false;
+            evidenceResultSaved = false;
+            syncEvidenceStage();
+            showToast("AI 服务暂不可用，已自动改用规则识别完成。");
+          }
+          if (location.hash === "#evidence") {
+            moduleView.querySelector("#evidence-editor")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        })();
+        return;
+      }
       evidenceTimer = window.setTimeout(() => {
         evidenceResult = buildEvidenceAnalysis(text, { type: manualType });
         evidenceDraft = buildEvidenceDraft(evidenceResult);
@@ -6571,12 +7307,36 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const compFilter = event.target.closest("[data-comp-filter]");
     if (compFilter) {
+      competitionState.category = compFilter.dataset.compFilter || "all";
       compFilter.closest(".competition-filter-chips")?.querySelectorAll("[data-comp-filter]").forEach((chip) => {
         const active = chip === compFilter;
         chip.classList.toggle("active", active);
         chip.setAttribute("aria-pressed", String(active));
       });
       applyCompetitionFilters();
+      return;
+    }
+
+    const compPath = event.target.closest("[data-comp-path]");
+    if (compPath) {
+      competitionState.path = compPath.dataset.compPath || "all";
+      setPage("comps");
+      return;
+    }
+
+    const targetCompetition = event.target.closest("[data-target-competition]");
+    if (targetCompetition) {
+      const id = targetCompetition.dataset.targetCompetition;
+      writeLegacyStateFromVisual();
+      const legacy = readStoredJson(LEGACY_STATE_KEY) || {};
+      legacy.comps = legacy.comps || {};
+      const ids = new Set(legacy.comps.targetIds || []);
+      if (ids.has(id)) ids.delete(id); else ids.add(id);
+      legacy.comps.targetIds = [...ids];
+      writeStoredJson(LEGACY_STATE_KEY, legacy);
+      if (nativeVault?.id) nativeEngineStateShadow = legacy;
+      setPage("comps");
+      showToast(ids.has(id) ? "已设为竞赛目标。" : "已取消竞赛目标。");
       return;
     }
 
@@ -6587,6 +7347,90 @@ document.addEventListener("DOMContentLoaded", () => {
       moduleView.querySelectorAll("[data-intel-tags]").forEach((card) => {
         card.hidden = value !== "all" && !card.dataset.intelTags.split(/\s+/).includes(value);
       });
+      return;
+    }
+
+    const toggleLegacyIntelList = (key, id) => {
+      writeLegacyStateFromVisual();
+      const legacy = readStoredJson(LEGACY_STATE_KEY) || {};
+      const list = new Set(legacy[key] || []);
+      if (list.has(id)) list.delete(id); else list.add(id);
+      legacy[key] = [...list];
+      writeStoredJson(LEGACY_STATE_KEY, legacy);
+      if (nativeVault?.id) nativeEngineStateShadow = legacy;
+      setPage("intel");
+    };
+    const intelSave = event.target.closest("[data-intel-save]");
+    if (intelSave) {
+      toggleLegacyIntelList("intelSaved", intelSave.dataset.intelSave);
+      showToast("实战情报收藏状态已更新。");
+      return;
+    }
+    const intelDismiss = event.target.closest("[data-intel-dismiss]");
+    if (intelDismiss) {
+      toggleLegacyIntelList("intelDismissed", intelDismiss.dataset.intelDismiss);
+      showToast("已更新情报过滤状态。");
+      return;
+    }
+    const intelHelpful = event.target.closest("[data-intel-helpful]");
+    if (intelHelpful) {
+      const id = intelHelpful.dataset.intelHelpful;
+      writeLegacyStateFromVisual();
+      const legacy = readStoredJson(LEGACY_STATE_KEY) || {};
+      legacy.intelPrefs = legacy.intelPrefs || { helpfulIds: [], tagWeights: {} };
+      const helpful = new Set(legacy.intelPrefs.helpfulIds || []);
+      if (helpful.has(id)) helpful.delete(id); else helpful.add(id);
+      legacy.intelPrefs.helpfulIds = [...helpful];
+      writeStoredJson(LEGACY_STATE_KEY, legacy);
+      if (nativeVault?.id) nativeEngineStateShadow = legacy;
+      setPage("intel");
+      return;
+    }
+    const intelAdopt = event.target.closest("[data-intel-adopt]");
+    if (intelAdopt) {
+      const item = (window.CC?.DATA?.experienceIntel?.items || []).find((entry) => entry.id === intelAdopt.dataset.intelAdopt);
+      if (!item) return;
+      const actionId = `intel-action:${item.id}`;
+      roadmapDone.add(actionId);
+      writeLegacyStateFromVisual();
+      const legacy = readStoredJson(LEGACY_STATE_KEY) || {};
+      legacy.actionPlan = Array.isArray(legacy.actionPlan) ? legacy.actionPlan : [];
+      if (!legacy.actionPlan.some((entry) => entry.id === actionId)) {
+        legacy.actionPlan.push({
+          id: actionId,
+          source: "exp_intel",
+          expId: item.id,
+          title: item.actionTask?.title || item.title,
+          detail: item.actionTask?.deliverable || item.tldr || "",
+          hours: item.actionTask?.estimatedHours || 1
+        });
+      }
+      writeStoredJson(LEGACY_STATE_KEY, legacy);
+      if (nativeVault?.id) nativeEngineStateShadow = legacy;
+      saveVisualState();
+      showToast("已采纳行动，可在路径诊断和成长路线继续处理。");
+      return;
+    }
+    const importIntelQuestions = event.target.closest("[data-intel-import-questions]");
+    if (importIntelQuestions) {
+      const item = (window.CC?.DATA?.experienceIntel?.items || []).find((entry) => entry.id === importIntelQuestions.dataset.intelImportQuestions);
+      if (!item) return;
+      writeLegacyStateFromVisual();
+      const legacy = readStoredJson(LEGACY_STATE_KEY) || {};
+      legacy.jobs = legacy.jobs || {};
+      legacy.jobs.postmortems = Array.isArray(legacy.jobs.postmortems) ? legacy.jobs.postmortems : [];
+      (item.interviewQuestions || []).forEach((question) => {
+        legacy.jobs.postmortems.push({
+          id: `pm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          company: item.platformLabel || "实战情报",
+          question,
+          skillIds: [...new Set((window.CC.extractSkillsFromText?.(question) || []).map((skill) => skill.skillId))].slice(0, 6),
+          recordedAt: new Date().toISOString()
+        });
+      });
+      writeStoredJson(LEGACY_STATE_KEY, legacy);
+      if (nativeVault?.id) nativeEngineStateShadow = legacy;
+      showToast("已将面试题收入岗位库的面试复盘。");
       return;
     }
 
@@ -6601,7 +7445,17 @@ document.addEventListener("DOMContentLoaded", () => {
       detailDrawer.dataset.kind = "intel";
       detailKicker.textContent = "实战情报";
       detailTitle.textContent = title;
-      detailContent.innerHTML = `
+      const intelId = card?.dataset.intelId || "";
+      const item = (window.CC?.DATA?.experienceIntel?.items || []).find((entry) => entry.id === intelId);
+      detailContent.innerHTML = item ? `
+        <div class="detail-section" style="margin-top:0;padding-top:0;border-top:0"><h3>核心结论</h3><p>${escapeHtml(item.tldr || body)}</p></div>
+        ${(item.keySteps || []).length ? `<section class="detail-section"><h3>可执行步骤</h3><ol class="native-detail-steps">${item.keySteps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol></section>` : ""}
+        ${(item.pitfalls || []).length ? `<section class="detail-section"><h3>避坑提醒</h3><ul class="native-detail-steps">${item.pitfalls.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ul></section>` : ""}
+        ${(item.interviewQuestions || []).length ? `<section class="detail-section"><h3>真实面试追问</h3><ul class="native-detail-steps">${item.interviewQuestions.map((question) => `<li>${escapeHtml(question)}</li>`).join("")}</ul><button class="button compact" type="button" data-intel-import-questions="${escapeHtml(item.id)}">收入面试复盘题库</button></section>` : ""}
+        ${item.actionTask?.title ? `<section class="detail-section"><h3>可采纳行动</h3><div class="practice-project-card"><span>${Number(item.actionTask.estimatedHours || 1)} 小时</span><b>${escapeHtml(item.actionTask.title)}</b><small>${escapeHtml(item.actionTask.deliverable || "")}</small></div><button class="button compact primary" type="button" data-intel-adopt="${escapeHtml(item.id)}">采纳到行动清单</button></section>` : ""}
+        <div class="detail-facts"><div><span>来源</span><b>${escapeHtml(item.platformLabel || source)}</b></div><div><span>核验日期</span><b>${escapeHtml(item.citation?.verifiedAt || item.citation?.publishedAt || "待核验")}</b></div></div>
+        ${item.citation?.sourceUrl ? `<div class="drawer-actions"><a class="button primary drawer-primary" href="${escapeHtml(item.citation.sourceUrl)}" target="_blank" rel="noopener">打开来源原文</a><button class="button" type="button" data-close-drawer>关闭</button></div>` : `<div class="drawer-actions"><button class="button" type="button" data-close-drawer>关闭</button></div>`}`
+        : `
         <div class="detail-section" style="margin-top:0;padding-top:0;border-top:0"><h3>内容摘要</h3><p>${escapeHtml(body)}</p></div>
         <div class="detail-facts"><div><span>来源</span><b>${escapeHtml(source)}</b></div><div><span>匹配依据</span><b>${escapeHtml(tags.join(" / ") || "公开目录")}</b></div></div>
         <div class="drawer-actions"><button class="button" type="button" data-close-drawer>关闭</button></div>`;
@@ -6637,6 +7491,302 @@ document.addEventListener("DOMContentLoaded", () => {
         setTimeout(() => filters?.classList.remove("filter-focus"), 900);
       });
       showToast("已打开完整筛选条件。");
+      return;
+    }
+
+    const directionRole = event.target.closest("[data-job-direction-role]");
+    if (directionRole) {
+      const directionId = directionRole.dataset.directionId;
+      const role = directionRole.dataset.jobDirectionRole;
+      writeLegacyStateFromVisual();
+      const legacy = readStoredJson(LEGACY_STATE_KEY) || {};
+      legacy.jobs = legacy.jobs || {};
+      legacy.jobs.preferences = legacy.jobs.preferences || { primaryDirectionId: null, secondaryDirectionIds: [], excludedDirectionIds: [] };
+      const prefs = legacy.jobs.preferences;
+      if (role === "primary") {
+        prefs.primaryDirectionId = prefs.primaryDirectionId === directionId ? null : directionId;
+        prefs.secondaryDirectionIds = (prefs.secondaryDirectionIds || []).filter((id) => id !== directionId);
+        prefs.excludedDirectionIds = (prefs.excludedDirectionIds || []).filter((id) => id !== directionId);
+      } else if (role === "secondary") {
+        const list = new Set(prefs.secondaryDirectionIds || []);
+        if (list.has(directionId)) list.delete(directionId); else list.add(directionId);
+        prefs.secondaryDirectionIds = [...list];
+        if (prefs.primaryDirectionId === directionId) prefs.primaryDirectionId = null;
+        prefs.excludedDirectionIds = (prefs.excludedDirectionIds || []).filter((id) => id !== directionId);
+      } else if (role === "excluded") {
+        const list = new Set(prefs.excludedDirectionIds || []);
+        if (list.has(directionId)) list.delete(directionId); else list.add(directionId);
+        prefs.excludedDirectionIds = [...list];
+        if (prefs.primaryDirectionId === directionId) prefs.primaryDirectionId = null;
+        prefs.secondaryDirectionIds = (prefs.secondaryDirectionIds || []).filter((id) => id !== directionId);
+      }
+      writeStoredJson(LEGACY_STATE_KEY, legacy);
+      setPage("jobs");
+      showToast("求职方向偏好已更新。");
+      return;
+    }
+
+    const directionFilter = event.target.closest("[data-job-direction-filter]");
+    if (directionFilter) {
+      catalogState.jobs.direction = directionFilter.dataset.jobDirectionFilter;
+      catalogState.jobs.view = "list";
+      catalogState.jobs.page = 1;
+      setPage("jobs");
+      return;
+    }
+    if (event.target.closest("[data-job-direction-clear]")) {
+      catalogState.jobs.direction = "all";
+      catalogState.jobs.page = 1;
+      setPage("jobs");
+      return;
+    }
+
+    const targetJob = event.target.closest("[data-target-job]");
+    if (targetJob) {
+      const jobId = targetJob.dataset.targetJob;
+      selectedTargetJobId = selectedTargetJobId === jobId ? "" : jobId;
+      writeLegacyStateFromVisual();
+      saveVisualState();
+      const job = CATALOG.jobs.find((item) => item.id === jobId);
+      targetJob.classList.toggle("primary", Boolean(selectedTargetJobId));
+      targetJob.textContent = selectedTargetJobId ? "✓ 当前目标岗位" : "设为反推目标";
+      showToast(selectedTargetJobId ? `已将 ${job?.org || ""} · ${job?.title || ""} 设为成长路线目标。` : "已取消目标岗位。");
+      return;
+    }
+
+    const jobCompare = event.target.closest("[data-job-compare]");
+    if (jobCompare) {
+      if (jobCompare.closest("#detail-content")) {
+        const id = jobCompare.dataset.jobCompare;
+        if (catalogState.jobs.compare.has(id)) catalogState.jobs.compare.delete(id);
+        else if (catalogState.jobs.compare.size >= 4) {
+          showToast("最多选择 4 个岗位进行横向对比。");
+          return;
+        } else catalogState.jobs.compare.add(id);
+        jobCompare.setAttribute("aria-pressed", String(catalogState.jobs.compare.has(id)));
+        jobCompare.textContent = catalogState.jobs.compare.has(id) ? "移出对比" : "加入岗位对比";
+        writeLegacyStateFromVisual();
+        saveVisualState();
+        showToast(catalogState.jobs.compare.has(id) ? "已加入岗位对比，关闭详情后可在岗位列表顶部查看。" : "已移出岗位对比。");
+      } else {
+        catalogState.jobs.compare.delete(jobCompare.dataset.jobCompare);
+        writeLegacyStateFromVisual();
+        saveVisualState();
+        setPage("jobs");
+      }
+      return;
+    }
+
+    const jobResume = event.target.closest("[data-job-resume]");
+    if (jobResume) {
+      const job = CATALOG.jobs.find((item) => item.id === jobResume.dataset.jobResume);
+      if (!job) return;
+      const basics = profileBasics || profileDraft || resumeProfileHints || readProfileFormSnapshot() || {};
+      const verified = evidenceItems.filter((item) => item.verified);
+      const evidence = (verified.length ? verified : evidenceItems).slice(0, 6);
+      const jobSkills = jobSkillNames(job).slice(0, 8);
+      const match = engineJobMatch(job.id);
+      const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${escapeHtml(job.org)} · ${escapeHtml(job.title)}｜定向简历</title><style>body{margin:0;background:#ecece7;font:13px/1.65 "Microsoft YaHei",sans-serif;color:#24352d}.sheet{box-sizing:border-box;width:210mm;min-height:297mm;margin:18px auto;padding:18mm 17mm;background:#fff;box-shadow:0 8px 30px #0002}h1{margin:0;font-size:24px}h2{margin:20px 0 8px;padding-bottom:5px;border-bottom:1px solid #b8c2ba;font-size:15px}p{margin:5px 0}.meta,.muted{color:#5e6f64}.skill{display:inline-block;margin:3px 5px 3px 0;padding:2px 7px;border:1px solid #bdc9c0;border-radius:99px}.item{margin:9px 0}.item b{font-size:13px}.print{position:fixed;right:22px;top:18px;padding:8px 14px;border:0;border-radius:6px;background:#235f4c;color:#fff;cursor:pointer}@media print{body{background:#fff}.sheet{margin:0;box-shadow:none}.print{display:none}}</style></head><body><button class="print" onclick="print()">打印 / 导出 PDF</button><main class="sheet"><h1>${escapeHtml(basics.school || "院校待填写")} · ${escapeHtml(basics.major || "专业待填写")}</h1><p class="meta">${escapeHtml(basics.grade || "")}${basics.graduation ? ` · ${escapeHtml(String(basics.graduation).slice(0, 4))} 届` : ""}${basics.degree ? ` · ${escapeHtml(basics.degree)}` : ""}${match ? ` · 岗位匹配 ${Math.round(match.match.matchScore)} 分` : ""}</p><p><b>目标岗位：</b>${escapeHtml(job.org)} · ${escapeHtml(job.title)}</p><h2>岗位核心能力</h2><p>${jobSkills.map((skill) => `<span class="skill">${escapeHtml(skill)}</span>`).join("")}</p><h2>与岗位相关的经历</h2>${evidence.map((item) => `<div class="item"><b>${escapeHtml(item.title)}</b>${item.role ? ` · ${escapeHtml(item.role)}` : ""}<p>${escapeHtml(item.action || item.rawText || "")}</p>${item.materialsText ? `<p class="muted">材料：${escapeHtml(item.materialsText)}</p>` : ""}</div>`).join("") || `<p class="muted">暂无已确认经历，请先在经历工坊补充真实项目或实习。</p>`}<h2>求职说明</h2><p class="muted">本简历仅整理已录入的真实档案与已核验经历，未确认的量化数据请手动补充；请勿虚构未发生的经历或成果。</p></main></body></html>`;
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const opened = window.open(url, "_blank");
+      if (!opened) {
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${job.org}-${job.title}-定向简历.html`.replace(/[\\/:*?"<>|]/g, "-");
+        link.click();
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      return;
+    }
+
+    const downloadPractice = event.target.closest("[data-download-practice]");
+    if (downloadPractice) {
+      const job = CATALOG.jobs.find((item) => item.id === downloadPractice.dataset.downloadPractice);
+      const result = engineJobMatch(job?.id);
+      const plan = result ? window.CC.jobPracticePlan?.(result.req, result.profile, { mode: "smoke", focus: "any" }) : null;
+      if (!job || !plan) return;
+      const lines = [
+        `# ${job.org} · ${job.title} 练习计划`,
+        "",
+        plan.selected ? `## 项目\n${plan.selected.title || plan.selected.repo}\n${plan.selected.url || ""}\n` : "",
+        "## 执行步骤", ...(plan.steps || []).map((step, index) => `${index + 1}. ${step}`),
+        "", "## 验收证据", plan.selected?.proof || "保留可复现链接、截图或测试结果。"
+      ];
+      const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `${job.org}-${job.title}-练习计划.md`.replace(/[\\/:*?"<>|]/g, "-");
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      return;
+    }
+
+    const openJobFromBoard = event.target.closest("[data-open-job-detail]");
+    if (openJobFromBoard) {
+      const synthetic = document.createElement("button");
+      synthetic.className = "module-row job-card";
+      synthetic.dataset.jobId = openJobFromBoard.dataset.openJobDetail;
+      openCatalogDetail(synthetic);
+      return;
+    }
+
+    const removePostmortem = event.target.closest("[data-remove-postmortem]");
+    if (removePostmortem) {
+      writeLegacyStateFromVisual();
+      const legacy = readStoredJson(LEGACY_STATE_KEY) || {};
+      legacy.jobs = legacy.jobs || {};
+      legacy.jobs.postmortems = Array.isArray(legacy.jobs.postmortems) ? legacy.jobs.postmortems : [];
+      legacy.jobs.postmortems.splice(Number(removePostmortem.dataset.removePostmortem), 1);
+      writeStoredJson(LEGACY_STATE_KEY, legacy);
+      setPage("jobs");
+      return;
+    }
+
+    const postmortemSkill = event.target.closest("[data-job-search-skill]");
+    if (postmortemSkill) {
+      catalogState.jobs.q = postmortemSkill.dataset.jobSearchSkill;
+      catalogState.jobs.view = "list";
+      catalogState.jobs.page = 1;
+      setPage("jobs");
+      return;
+    }
+
+    const removeJobLead = event.target.closest("[data-remove-job-lead]");
+    if (removeJobLead) {
+      writeLegacyStateFromVisual();
+      const legacy = readStoredJson(LEGACY_STATE_KEY) || {};
+      legacy.jobs = legacy.jobs || {};
+      legacy.jobs.personalLeads = Array.isArray(legacy.jobs.personalLeads) ? legacy.jobs.personalLeads : [];
+      legacy.jobs.personalLeads.splice(Number(removeJobLead.dataset.removeJobLead), 1);
+      writeStoredJson(LEGACY_STATE_KEY, legacy);
+      setPage("jobs");
+      return;
+    }
+
+    const aiJobExplain = event.target.closest("[data-ai-job-explain]");
+    if (aiJobExplain) {
+      const jobId = aiJobExplain.dataset.aiJobExplain;
+      const result = engineJobMatch(jobId);
+      const host = document.querySelector(`[data-ai-job-result="${CSS.escape(jobId)}"]`);
+      if (!result || !host) return;
+      host.innerHTML = `<p class="native-ai-loading"><span class="spinner"></span>正在生成岗位深度诊断…</p>`;
+      void (async () => {
+        try {
+          const done = await streamEngineLlm("/api/employment/llm/match-copilot", {
+            jobId: result.req.id,
+            title: result.req.title,
+            org: result.req.org || result.req.orgLabel || "",
+            jobType: result.req.jobType || result.req.recruitmentType || "",
+            locations: result.req.locations || [],
+            jdText: result.req.jdText || "",
+            fields: result.field.fields,
+            eligibilityStatus: window.CC.ELIGIBILITY_LABEL?.[result.match.eligibility.status],
+            matchScore: result.match.matchScore,
+            coveredSkills: result.match.coveredSkillIds.map((id) => window.CC.skillName?.(id) || id),
+            missingSkills: result.match.missingSkillIds.map((id) => window.CC.skillName?.(id) || id),
+            evidences: result.profile.evidences.slice(0, 5).map((item) => ({ title: item.title, summary: item.description, confirmed: item.verified })),
+            forceRefresh: false
+          });
+          const data = done.result || {};
+          const section = (title, items) => (Array.isArray(items) && items.length ? `<div><b>${escapeHtml(title)}</b><ul>${items.map((item) => `<li>${escapeHtml(plainAiText(item))}</li>`).join("")}</ul></div>` : "");
+          host.innerHTML = `<div class="native-ai-card"><h4>${escapeHtml(plainAiText(data.verdict || "AI 岗位诊断已完成"))}</h4><div class="native-ai-sections">${section("语义契合与隐含要求", data.semanticInsights)}${section("有据简历改写", data.resumeBullets)}${section("面试追问与抓手", data.interviewQuestions)}${section("两周冲刺动作", data.sprintActions)}</div><small>生成引擎：${escapeHtml(done.model || "AI")}</small></div>`;
+        } catch {
+          host.innerHTML = `<p class="native-ai-error">AI 暂不可用，上方八维规则匹配结果仍可正常参考。</p>`;
+        }
+      })();
+      return;
+    }
+
+    const aiGrowthPlan = event.target.closest("[data-ai-growth-plan]");
+    if (aiGrowthPlan) {
+      const jobId = aiGrowthPlan.dataset.aiGrowthPlan;
+      const job = CATALOG.jobs.find((item) => item.id === jobId);
+      const result = engineJobMatch(jobId);
+      const host = document.querySelector(`[data-ai-growth-result="${CSS.escape(jobId)}"]`);
+      if (!job || !result || !host) return;
+      host.innerHTML = `<p class="native-ai-loading"><span class="spinner"></span>正在定制两周自研计划…</p>`;
+      const focusSkill = result.field.missingCore?.[0] || result.field.coreSkills?.[0];
+      void (async () => {
+        try {
+          const done = await streamEngineLlm("/api/employment/llm/growth-plan", {
+            focusSkillName: focusSkill?.name || "岗位核心技能",
+            weeklyHours: Number(result.profile.weeklyHours || 8),
+            major: result.profile.majorRaw || "",
+            coveredSkills: result.field.coreSkills?.filter((item) => item.status !== "UNLEARNED").map((item) => item.name).slice(0, 8) || [],
+            targetJobs: [{
+              title: result.req.title,
+              org: result.req.org || "",
+              quotes: (window.CC.jobRequirementsOf?.(result.req) || []).filter((item) => item.skillId === focusSkill?.skillId && item.textSpan).map((item) => item.textSpan).slice(0, 3)
+            }],
+            forceRefresh: false
+          });
+          const data = done.result || {};
+          const list = (title, items) => (Array.isArray(items) && items.length ? `<div><b>${escapeHtml(title)}</b><ul>${items.map((item) => `<li>${escapeHtml(plainAiText(item))}</li>`).join("")}</ul></div>` : "");
+          host.innerHTML = `<div class="native-ai-card"><h4>${escapeHtml(plainAiText(data.positioning || "两周自研计划已生成"))}</h4><div class="native-ai-sections">${list("核心技术机理", data.knowledge)}${list("两周自研日程", data.projectPlan)}${list("作品集验收标准", data.acceptance)}</div><small>${escapeHtml(focusSkill?.name || "")} · ${escapeHtml(done.model || "AI")}</small></div>`;
+        } catch {
+          host.innerHTML = `<p class="native-ai-error">AI 暂不可用，可按上方项目步骤和验收标准继续完成。</p>`;
+        }
+      })();
+      return;
+    }
+
+    const aiAbroadOutline = event.target.closest("[data-ai-abroad-outline]");
+    if (aiAbroadOutline) {
+      const programId = aiAbroadOutline.dataset.aiAbroadOutline;
+      const match = engineAbroadMatch(programId);
+      const host = document.querySelector(`[data-ai-abroad-result="${CSS.escape(programId)}"]`);
+      if (!match || !host) return;
+      host.innerHTML = `<p class="native-ai-loading"><span class="spinner"></span>正在润色文书提纲…</p>`;
+      void (async () => {
+        try {
+          const legacy = engineStateFromVisual();
+          const response = await fetch("/api/abroad/llm/outline", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ programId, useCloud: true, profile: match.profile, abroadPrefs: legacy.abroadPrefs || {} }),
+            signal: AbortSignal.timeout(40000)
+          });
+          if (!response.ok) throw new Error("UNAVAILABLE");
+          const data = await response.json();
+          host.innerHTML = `<div class="native-ai-card"><h4>AI 润色文书提纲</h4><pre class="native-outline-preview">${escapeHtml(data.markdown || "")}</pre><small>${escapeHtml(data.model || data.mode || "规则提纲")}</small></div>`;
+        } catch {
+          host.innerHTML = `<p class="native-ai-error">AI 润色暂不可用，已保留本地有据提纲。</p>`;
+        }
+      })();
+      return;
+    }
+
+    const copyAbroadOutline = event.target.closest("[data-copy-abroad-outline]");
+    if (copyAbroadOutline) {
+      const match = engineAbroadMatch(copyAbroadOutline.dataset.copyAbroadOutline);
+      const markdown = match ? window.CC.buildAbroadOutline?.(match.profile, match.program)?.markdown || "" : "";
+      if (!markdown) {
+        showToast("该项目暂未生成完整文书提纲，请先补齐档案或参考项目建议结构。");
+        return;
+      }
+      navigator.clipboard?.writeText(markdown).then(() => showToast("文书提纲 Markdown 已复制。")).catch(() => showToast("浏览器未允许复制，请使用导出按钮。"));
+      return;
+    }
+
+    const exportAbroadOutline = event.target.closest("[data-export-abroad-outline]");
+    if (exportAbroadOutline) {
+      const match = engineAbroadMatch(exportAbroadOutline.dataset.exportAbroadOutline);
+      const markdown = match ? window.CC.buildAbroadOutline?.(match.profile, match.program)?.markdown || "" : "";
+      if (!markdown) {
+        showToast("该项目暂未生成完整文书提纲。");
+        return;
+      }
+      const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `${match.program.titleZh || "留学项目"}-文书提纲.md`.replace(/[\\/:*?"<>|]/g, "-");
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       return;
     }
 
@@ -6686,7 +7836,7 @@ document.addEventListener("DOMContentLoaded", () => {
       Object.assign(catalogState.jobs, {
         q: "", category: "all", type: "all", city: "all", company: "all", degree: "all",
         industry: "all", source: "all", salary: "all", graduation: "all", status: "all",
-        companyType: "all", sort: "latest", page: 1
+        companyType: "all", direction: "all", sort: "latest", page: 1
       });
       setPage("jobs");
       return;
@@ -6822,9 +7972,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const page = trigger.dataset.page;
     if (!Object.hasOwn(PAGE_META, page)) return;
-    if (page === "capabilities" && currentPageKey() !== "capabilities") {
-      capabilityHubModule = capabilityModuleForPage(currentPageKey());
-    }
     event.preventDefault();
     const nextHash = `#${page}`;
     if (location.hash === nextHash) setPage(page);
@@ -6832,6 +7979,246 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.addEventListener("submit", (event) => {
+    if (event.target.matches("[data-schedule-form]")) {
+      event.preventDefault();
+      const fields = new FormData(event.target);
+      const title = String(fields.get("title") || "").trim();
+      if (!title) return;
+      const formValues = readProfileFormSnapshot();
+      writeLegacyStateFromVisual();
+      const legacy = readStoredJson(LEGACY_STATE_KEY) || {};
+      legacy.profile = legacy.profile || {};
+      legacy.profile.schedules = Array.isArray(legacy.profile.schedules) ? legacy.profile.schedules : [];
+      legacy.profile.schedules.push({
+        id: `sch-${Date.now()}`,
+        category: String(fields.get("category") || "其他固定安排"),
+        title: title.slice(0, 80),
+        startDate: String(fields.get("startDate") || ""),
+        endDate: String(fields.get("endDate") || ""),
+        slots: String(fields.get("slots") || "").slice(0, 60),
+        weeklyHours: Math.max(0, Math.min(60, Number(fields.get("weeklyHours")) || 0))
+      });
+      writeStoredJson(LEGACY_STATE_KEY, legacy);
+      if (formValues) {
+        resumeProfileHints = { ...formValues, __savedDraft: true };
+        resumeFormPending = true;
+      }
+      setPage("profile");
+      showToast("已添加固定日程。");
+      return;
+    }
+
+    if (event.target.matches("[data-native-account-form]")) {
+      event.preventDefault();
+      const form = event.target;
+      const mode = event.submitter?.value === "register" ? "register" : "login";
+      const username = String(form.elements.username?.value || "").trim();
+      const password = String(form.elements.password?.value || "");
+      const status = nativeAccountDialog()?.querySelector("[data-native-account-status]");
+      if (!username || password.length < 6) {
+        if (status) status.textContent = "请输入账号名和至少 6 位密码。";
+        return;
+      }
+      if (!crypto?.subtle) {
+        if (status) status.textContent = "当前浏览器不支持 Web Crypto 安全存储。";
+        return;
+      }
+      void (async () => {
+        try {
+          const result = await nativeAccountApi(mode, { name: username, password });
+          sessionStorage.setItem("cc.session", result.token);
+          form.reset();
+          await enterNativeAccount(await nativeAccountApi("session"), mode === "login");
+          updateNativeAccountDialog(mode === "register" ? "已创建并绑定本机加密账号。" : "已登录并恢复加密档案。");
+          setPage(currentPageKey() || "profile");
+          showToast(mode === "register" ? "已创建本机加密账号。" : "已登录本机加密账号。");
+        } catch (error) {
+          if (status) status.textContent = error?.message || "本机账号操作失败。";
+        }
+      })();
+      return;
+    }
+
+    if (event.target.matches("[data-native-job-preferences]")) {
+      event.preventDefault();
+      const fields = new FormData(event.target);
+      writeLegacyStateFromVisual();
+      const legacy = readStoredJson(LEGACY_STATE_KEY) || {};
+      legacy.jobs = legacy.jobs || {};
+      legacy.jobs.preferences = {
+        ...(legacy.jobs.preferences || {}),
+        cities: String(fields.get("cities") || "").split(/[、,，/\s]+/).map((item) => item.trim()).filter(Boolean).slice(0, 20),
+        salaryMin: Number(fields.get("salaryMin")) || null,
+        otherDirection: String(fields.get("otherDirection") || "").trim().slice(0, 120),
+        jobTypes: fields.getAll("jobTypes").map(String)
+      };
+      legacy.jobs.personalized = fields.has("personalized");
+      writeStoredJson(LEGACY_STATE_KEY, legacy);
+      if (nativeVault?.id) nativeEngineStateShadow = legacy;
+      setPage("jobs");
+      showToast("求职偏好已保存，岗位匹配已重新计算。");
+      return;
+    }
+
+    if (event.target.matches("[data-practice-path-form]")) {
+      event.preventDefault();
+      const paths = String(new FormData(event.target).get("paths") || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      const host = event.target.querySelector("[data-practice-path-result]");
+      const groups = window.CC.inspectPracticePaths?.(paths) || [];
+      if (host) host.innerHTML = groups.length
+        ? `<div class="practice-path-groups">${groups.map((group) => `<div><b>${escapeHtml(group.label)}</b><span>${group.files.map((file) => `<code>${escapeHtml(file)}</code>`).join("")}</span></div>`).join("")}</div>`
+        : `<p class="muted">没有识别到关键文件。可以粘贴 README、入口文件、依赖文件或测试目录路径。</p>`;
+      return;
+    }
+
+    if (event.target.matches("[data-postmortem-form]")) {
+      event.preventDefault();
+      const fields = new FormData(event.target);
+      const company = String(fields.get("company") || "").trim();
+      const question = String(fields.get("question") || "").trim();
+      if (!company || !question) return;
+      const skillIds = [...new Set((window.CC.extractSkillsFromText?.(question) || []).map((item) => item.skillId))].slice(0, 8);
+      writeLegacyStateFromVisual();
+      const legacy = readStoredJson(LEGACY_STATE_KEY) || {};
+      legacy.jobs = legacy.jobs || {};
+      legacy.jobs.postmortems = Array.isArray(legacy.jobs.postmortems) ? legacy.jobs.postmortems : [];
+      legacy.jobs.postmortems.push({ id: `pm-${Date.now()}`, company, question, skillIds, recordedAt: new Date().toISOString() });
+      writeStoredJson(LEGACY_STATE_KEY, legacy);
+      if (nativeVault?.id) nativeEngineStateShadow = legacy;
+      setPage("jobs");
+      showToast(skillIds.length ? `已识别 ${skillIds.length} 项待补短板。` : "已记录本次面试复盘。");
+      return;
+    }
+
+    if (event.target.matches("[data-job-lead-form]")) {
+      event.preventDefault();
+      const raw = String(new FormData(event.target).get("leads") || "");
+      const parsed = raw.split(/\r?\n/).map((line) => {
+        const parts = line.trim().split(/\t+|\s{2,}/).map((item) => item.trim()).filter(Boolean);
+        const urlIndex = parts.findIndex((part) => /^https?:\/\//i.test(part));
+        if (urlIndex < 0) return null;
+        return { title: parts.slice(0, urlIndex).join(" ") || "手动岗位线索", url: parts[urlIndex] };
+      }).filter(Boolean);
+      if (!parsed.length) {
+        showToast("请每行填写岗位名称和投递网址。");
+        return;
+      }
+      writeLegacyStateFromVisual();
+      const legacy = readStoredJson(LEGACY_STATE_KEY) || {};
+      legacy.jobs = legacy.jobs || {};
+      const existing = Array.isArray(legacy.jobs.personalLeads) ? legacy.jobs.personalLeads : [];
+      const merged = [...existing, ...parsed].slice(0, 500);
+      legacy.jobs.personalLeads = [...new Map(merged.map((lead) => [lead.url, lead])).values()];
+      writeStoredJson(LEGACY_STATE_KEY, legacy);
+      if (nativeVault?.id) nativeEngineStateShadow = legacy;
+      setPage("jobs");
+      showToast(`已保存 ${parsed.length} 条岗位线索。`);
+      return;
+    }
+
+    if (event.target.matches("[data-job-warehouse-form]")) {
+      event.preventDefault();
+      const form = event.target;
+      const fields = new FormData(form);
+      const host = form.parentElement.querySelector("[data-job-warehouse-results]");
+      const params = new URLSearchParams({ q: String(fields.get("q") || ""), city: String(fields.get("city") || ""), limit: "20" });
+      if (host) host.innerHTML = `<p class="muted">正在检索全量岗位仓…</p>`;
+      void (async () => {
+        try {
+          const response = await fetch(`/api/employment/warehouse/search?${params}`);
+          if (!response.ok) throw new Error("UNAVAILABLE");
+          const data = await response.json();
+          const items = data.items || [];
+          if (host) host.innerHTML = items.length ? items.slice(0, 10).map((item) => `<a href="${escapeHtml(item.url || item.applyUrl || "#")}" target="_blank" rel="noopener"><b>${escapeHtml(item.title || "岗位")}</b><small>${escapeHtml(item.org || item.company || "")} · ${escapeHtml((item.locations || [item.city]).filter(Boolean).join(" / "))}</small></a>`).join("") : `<p class="muted">当前关键词没有命中岗位，可调整条件重试。</p>`;
+        } catch {
+          if (host) host.innerHTML = `<p class="muted">在线岗位仓暂不可用，静态版仍可浏览本地全部岗位。</p>`;
+        }
+      })();
+      return;
+    }
+
+    if (event.target.matches("[data-job-web-form]")) {
+      event.preventDefault();
+      const form = event.target;
+      const fields = new FormData(form);
+      const host = form.parentElement.querySelector("[data-job-web-results]");
+      const query = String(fields.get("query") || "").trim();
+      if (host) host.innerHTML = `<p class="muted">正在全网检索公开岗位…</p>`;
+      void (async () => {
+        try {
+          const response = await fetch("/api/employment/live/web-jobs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ query, city: "", jobType: "", major: profileBasics?.major || profileDraft?.major || "", limit: 8 })
+          });
+          if (!response.ok) throw new Error("UNAVAILABLE");
+          const data = await response.json();
+          const items = data.items || [];
+          if (host) host.innerHTML = items.length ? items.map((item) => `<a href="${escapeHtml(item.url || item.applyUrl || "#")}" target="_blank" rel="noopener"><b>${escapeHtml(item.title || "岗位")}</b><small>${escapeHtml(item.org || "")} · ${escapeHtml((item.locations || []).join(" / "))}</small></a>`).join("") : `<p class="muted">暂未检索到公开岗位。</p>`;
+        } catch {
+          if (host) host.innerHTML = `<p class="muted">全网检索暂不可用，可使用本地岗位库。</p>`;
+        }
+      })();
+      return;
+    }
+
+    if (event.target.matches("[data-roadmap-submit-task]")) {
+      event.preventDefault();
+      const taskId = event.target.dataset.roadmapSubmitTask;
+      const fields = new FormData(event.target);
+      const artifactUrl = String(fields.get("artifactUrl") || "").trim();
+      if (!/^https?:\/\//i.test(artifactUrl)) {
+        showToast("请填写有效的作品链接。");
+        return;
+      }
+      writeLegacyStateFromVisual();
+      const legacy = readStoredJson(LEGACY_STATE_KEY) || {};
+      legacy.jobs = legacy.jobs || {};
+      legacy.jobs.roadmapSubmissions = legacy.jobs.roadmapSubmissions || {};
+      legacy.jobs.roadmapSubmissions[taskId] = {
+        artifactUrl,
+        note: String(fields.get("note") || "").trim(),
+        complete: true,
+        submittedAt: new Date().toISOString()
+      };
+      writeStoredJson(LEGACY_STATE_KEY, legacy);
+      if (nativeVault?.id) nativeEngineStateShadow = legacy;
+      roadmapDone.add(taskId);
+      saveVisualState();
+      setPage("roadmap");
+      showToast("作品记录已提交，成长路线覆盖进度已更新。");
+      return;
+    }
+
+    if (event.target.matches("[data-abroad-live-lookup]")) {
+      event.preventDefault();
+      const form = event.target;
+      const query = String(new FormData(form).get("query") || "").trim();
+      const host = form.parentElement.querySelector("[data-abroad-lookup-results]");
+      if (query.length < 2) {
+        showToast("请输入院校或项目名称。");
+        return;
+      }
+      if (host) host.innerHTML = `<p class="muted">正在检索高校官网公开页面…</p>`;
+      void (async () => {
+        try {
+          const response = await fetch("/api/abroad/live-lookup", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ query }),
+            signal: AbortSignal.timeout(22000)
+          });
+          if (!response.ok) throw new Error("UNAVAILABLE");
+          const data = await response.json();
+          const items = data.items || [];
+          if (host) host.innerHTML = items.length ? items.map((item) => `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener"><b>${escapeHtml(item.title || item.domain || "公开页面")} ↗</b><small>${escapeHtml((item.markdownExcerpt || item.snippet || "").slice(0, 240))}</small></a>`).join("") : `<p class="muted">没有检索到公开页面，请调整院校或项目英文名称。</p>`;
+        } catch {
+          if (host) host.innerHTML = `<p class="muted">实时官网检索暂不可用，静态版仍可浏览已收录项目。</p>`;
+        }
+      })();
+      return;
+    }
+
     if (event.target.matches("[data-copilot-form]")) {
       event.preventDefault();
       sendCopilotPrompt(new FormData(event.target).get("message"));
@@ -7161,6 +8548,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     if (event.target.matches("[data-comp-search]")) {
+      competitionState.q = event.target.value;
       applyCompetitionFilters();
       return;
     }
@@ -7286,6 +8674,9 @@ document.addEventListener("DOMContentLoaded", () => {
     history.replaceState(null, "", `${location.pathname}${location.search}#home`);
   }
   setPage(initialPage);
+  restoreNativeAccountSession().then(() => {
+    if (nativeVault?.id) setPage(currentPageKey());
+  });
   window.addEventListener("hashchange", () => setPage(location.hash.slice(1) || "home"));
 
   menuButton?.addEventListener("click", () => setMenu(!sidebar?.classList.contains("open")));
@@ -7458,6 +8849,98 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   let visualSaveTimer = 0;
+  document.addEventListener("change", (event) => {
+    if (event.target.matches?.("[data-evidence-engine]")) {
+      evidenceEngine = event.target.value === "qwen" ? "qwen" : "rule";
+      return;
+    }
+    if (event.target.matches?.("[data-application-status]")) {
+      const jobId = event.target.dataset.applicationStatus;
+      writeLegacyStateFromVisual();
+      const legacy = readStoredJson(LEGACY_STATE_KEY) || {};
+      legacy.jobs = legacy.jobs || {};
+      legacy.jobs.applications = legacy.jobs.applications || {};
+      legacy.jobs.applications[jobId] = { status: event.target.value, updatedAt: new Date().toISOString() };
+      if (!catalogState.jobs.saved.has(jobId)) {
+        catalogState.jobs.saved.add(jobId);
+        if (!legacy.jobs.savedIds.includes(jobId)) legacy.jobs.savedIds.push(jobId);
+      }
+      writeStoredJson(LEGACY_STATE_KEY, legacy);
+      if (nativeVault?.id) nativeEngineStateShadow = legacy;
+      saveVisualState();
+      if (catalogState.jobs.view === "saved") setPage("jobs");
+      showToast("投递状态已更新。");
+      return;
+    }
+    if (event.target.matches?.("[data-comp-major]")) {
+      competitionState.major = event.target.value || "all";
+      setPage("comps");
+      return;
+    }
+    if (event.target.matches?.("[data-abroad-stage]")) {
+      const programId = event.target.dataset.abroadStage;
+      writeLegacyStateFromVisual();
+      const legacy = readStoredJson(LEGACY_STATE_KEY) || {};
+      legacy.abroadPrefs = legacy.abroadPrefs || {};
+      legacy.abroadPrefs.stages = legacy.abroadPrefs.stages || {};
+      legacy.abroadPrefs.stages[programId] = event.target.value;
+      writeStoredJson(LEGACY_STATE_KEY, legacy);
+      if (nativeVault?.id) nativeEngineStateShadow = legacy;
+      showToast("申请阶段已更新，并同步到冲突海图。");
+      return;
+    }
+    const field = event.target.closest?.("[data-engine-profile-field]");
+    if (field) {
+      writeLegacyStateFromVisual();
+      const legacy = readStoredJson(LEGACY_STATE_KEY) || {};
+      legacy.profile = legacy.profile || {};
+      const key = field.dataset.engineProfileField;
+      if (key === "intern") {
+        legacy.profile.intern = field.value;
+      } else {
+        const value = Number(field.value);
+        legacy.profile[key] = field.value === "" || !Number.isFinite(value) ? null : value;
+        if (key === "rank" || key === "rankTotal") {
+          const rank = Number(legacy.profile.rank);
+          const total = Number(legacy.profile.rankTotal);
+          if (rank > 0 && total > 0 && rank > total) {
+            legacy.profile.rank = null;
+            showToast("专业排名不能大于专业总人数，已清除排名，请重新填写。");
+          }
+        }
+      }
+      writeStoredJson(LEGACY_STATE_KEY, legacy);
+      return;
+    }
+    if (event.target.matches?.("[data-engine-slot]")) {
+      writeLegacyStateFromVisual();
+      const legacy = readStoredJson(LEGACY_STATE_KEY) || {};
+      legacy.profile = legacy.profile || {};
+      legacy.profile.availableSlots = [...document.querySelectorAll("[data-engine-slot]:checked")].map((input) => input.value);
+      writeStoredJson(LEGACY_STATE_KEY, legacy);
+    }
+  });
+  document.addEventListener("change", async (event) => {
+    if (!event.target.matches?.("[data-profile-import]")) return;
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (parsed.engine) {
+        writeStoredJson(LEGACY_STATE_KEY, parsed.engine);
+        mergeLegacyStateIntoVisual();
+      } else {
+        applyVisualSnapshot(parsed.visual || parsed);
+        saveVisualState();
+        writeLegacyStateFromVisual();
+      }
+      setPage(currentPageKey() || "profile");
+      showToast("已导入档案并同步全站状态。");
+    } catch {
+      showToast("档案 JSON 无法解析，请确认文件来源于大学航线。");
+    }
+    event.target.value = "";
+  });
   const scheduleVisualSave = () => {
     window.clearTimeout(visualSaveTimer);
     visualSaveTimer = window.setTimeout(saveVisualState, 120);

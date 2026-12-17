@@ -53,64 +53,115 @@ try {
   const page = await context.newPage();
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
-  await page.addInitScript(() => {
-    localStorage.setItem('course-compass-v1', JSON.stringify({
-      profile: {
-        school: '临江大学',
-        major: '汉语言文学',
-        grade: '大三',
-        graduationDate: '2028-06',
-        degree: 'bachelor',
-        weeklyHours: 8,
-        courses: [{ name: '现代汉语', status: '已通过' }],
-        achievements: [{ title: '全国大学生数学建模竞赛', type: '竞赛', desc: '国家级一等奖', verified: true }],
-        selfSkills: ['python'],
-        saved: true
-      },
-      paths: ['liuxue', 'jiuye'],
-      jobs: { targetReqIds: [], savedIds: [] },
-      abroadPrefs: { savedIds: [] }
-    }));
-  });
 
-  await page.goto(`${base}/#capabilities`, { waitUntil: 'domcontentloaded' });
-  const frame = await (await page.locator('[data-capability-frame]').elementHandle()).contentFrame();
-  await frame.waitForSelector('#basic-school', { timeout: 30000 });
-  assert.equal(await frame.locator('#basic-school').inputValue(), '临江大学');
-  assert.equal(await frame.evaluate(() => getComputedStyle(document.querySelector('#sidebar')).display), 'none');
-  assert.equal(await frame.locator('#basic-gpa').count(), 1);
+  await page.goto(`${base}/#profile`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-resume-input]', { state: 'attached' });
+  assert.equal(await page.locator('.profile-academic-card').isVisible(), true);
+  assert.equal(await page.locator('.profile-schedule-card').isVisible(), true);
+  assert.equal(await page.locator('details .profile-schedule-card').count(), 0);
+  assert.equal(await page.locator('[data-action="profile-history"]').count(), 1);
+  assert.equal(await page.locator('[data-action="profile-export"]').count(), 1);
+  assert.equal(await page.locator('[data-action="profile-import"]').count(), 1);
+  assert.equal(await page.locator('[data-action="profile-account"]').count(), 1);
 
-  const markers = [
-    ['evidence', '.cc-ws-stepper'],
-    ['jobs', '.cc-atlas'],
-    ['roadmap', '.cc-section'],
-    ['abroad', '.cc-abroad-tabs'],
-    ['comps', '.cc-comp-card'],
-    ['paths', '.path-opt'],
-    ['intel', 'h1'],
-    ['conflict', 'h1'],
-    ['tech', '.tech-h']
-  ];
-  for (const [module, selector] of markers) {
-    await page.locator(`[data-capability-tab="${module}"]`).click();
-    await frame.waitForSelector(selector, { state: 'attached', timeout: 12000 });
-  }
-  assert.equal(await frame.locator('.tech-h').count() >= 10, true);
+  await page.locator('[data-engine-profile-field="gpa"]').fill('86.5');
+  await page.locator('[data-engine-profile-field="gpa"]').press('Tab');
+  await page.locator('[data-engine-profile-field="rank"]').fill('12');
+  await page.locator('[data-engine-profile-field="rank"]').press('Tab');
+  await page.locator('[data-engine-profile-field="rankTotal"]').fill('60');
+  await page.locator('[data-engine-profile-field="rankTotal"]').press('Tab');
+  await page.locator('[data-schedule-form] [name="title"]').fill('期末集中考试');
+  await page.locator('[data-schedule-form]').evaluate((form) => form.requestSubmit());
+  await page.waitForSelector('.profile-schedule-item');
+  assert.match(await page.locator('.profile-schedule-item').first().innerText(), /期末集中考试/);
+  const savedAdvanced = await page.evaluate(() => JSON.parse(localStorage.getItem('course-compass-v1') || '{}').profile || {});
+  assert.equal(savedAdvanced.gpa, 86.5);
+  assert.equal(savedAdvanced.rank, 12);
+  assert.equal(savedAdvanced.schedules?.length, 1);
+
+  const resume = [
+    '张三', '求职意向：数据分析实习生', '教育背景',
+    '临江大学 汉语言文学 本科 2024.09 - 2028.06',
+    '实习经历', '江苏为恒智能科技有限公司 数据分析实习生 2025.06 - 2025.09',
+    '负责 SQL 数据清洗与可视化。',
+    '获奖情况：2024 全国大学生数学建模竞赛 国家级一等奖；2025 蓝桥杯全国软件大赛 省级一等奖'
+  ].join('\n');
+  await page.locator('[data-resume-input]').setInputFiles({ name: 'resume.txt', mimeType: 'text/plain', buffer: Buffer.from(resume, 'utf8') });
+  await page.locator('[data-resume-note].success').waitFor({ timeout: 15000 });
+  await page.evaluate(() => { location.hash = 'evidence'; });
+  await page.waitForSelector('.evidence-saved-row');
+  assert.equal(await page.locator('.evidence-saved-type').filter({ hasText: '竞赛' }).count(), 2);
+
+  await page.evaluate(() => { location.hash = 'jobs'; });
+  await page.waitForSelector('.job-card');
+  await page.locator('[data-job-view="overview"]').click();
+  await page.waitForSelector('.career-atlas-grid');
+  assert.ok(await page.locator('.career-direction-card').count() >= 4);
+  assert.ok(await page.locator('[data-native-job-preferences]').isVisible());
+  await page.locator('[data-job-view="list"]').click();
+  const targetTitle = (await page.locator('.job-card .module-row-main b').first().innerText()).trim();
+  await page.locator('.job-card').first().click();
+  await page.waitForSelector('.eight-dim-grid');
+  assert.ok(await page.locator('.eight-dim-item').count() >= 8);
+  assert.ok(await page.locator('.native-practice-section').isVisible());
+  assert.ok(await page.locator('[data-job-compare]').isVisible());
+  assert.ok(await page.locator('[data-ai-job-explain]').isVisible());
+  await page.locator('[data-job-compare]').click();
+  await page.locator('[data-target-job]').click();
+  await page.locator('.detail-drawer .drawer-close').click();
+  await page.locator('[data-job-view="list"]').click();
+  await page.waitForSelector('.native-job-compare');
+  assert.ok(await page.locator('.native-job-compare .compare-row').count() >= 5);
+
+  await page.evaluate(() => { location.hash = 'comps'; });
+  await page.waitForSelector('.competition-card');
+  assert.equal(await page.locator('.competition-card').count(), 97);
+  assert.ok(await page.locator('[data-comp-major]').isVisible());
+  assert.ok(await page.locator('[data-comp-path]').count() >= 4);
+
+  await page.evaluate(() => { location.hash = 'paths'; });
+  await page.waitForSelector('[data-path-choice="job"]');
+  const abroadPath = page.locator('[data-path-choice="abroad"]');
+  if (await abroadPath.getAttribute('aria-pressed') === 'true') await abroadPath.click({ force: true });
+  const jobPath = page.locator('[data-path-choice="job"]');
+  if (await jobPath.getAttribute('aria-pressed') !== 'true') await jobPath.click({ force: true });
+  await page.evaluate(() => { location.hash = 'roadmap'; });
+  await page.waitForSelector('.native-roadmap-panel');
+  assert.match(await page.locator('.native-roadmap-panel h2').innerText(), new RegExp(targetTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.ok(await page.locator('.native-roadmap-task').count() >= 1);
+
+  await page.evaluate(() => { location.hash = 'abroad'; });
+  await page.waitForSelector('.program-card');
+  assert.ok(await page.locator('.native-abroad-lookup').isVisible());
+  await page.locator('.program-card').first().click();
+  await page.waitForSelector('.detail-drawer:not([hidden])');
+  assert.ok(await page.locator('.native-abroad-advanced, .program-advanced-note').isVisible());
+  await page.locator('.detail-drawer .drawer-close').click();
+
+  await page.evaluate(() => { location.hash = 'intel'; });
+  await page.waitForSelector('.native-intel-list');
+  assert.ok(await page.locator('.native-intel-card').count() >= 1);
+  assert.ok(await page.locator('.intel-digest-grid').isVisible());
+
+  await page.evaluate(() => { location.hash = 'conflict'; });
+  await page.waitForSelector('.dynamic-conflict-panel');
+  assert.ok(await page.locator('.weekly-load-panel').isVisible());
+  assert.ok(await page.locator('.uncertainty-panel').isVisible());
+
+  await page.evaluate(() => { location.hash = 'tech'; });
+  await page.waitForSelector('.native-tech-details');
+  assert.equal(await page.locator('.native-tech-details > details').count(), 7);
+
+  const shell = await page.evaluate(() => ({
+    iframes: document.querySelectorAll('iframe').length,
+    legacyCenter: document.body.textContent.includes('完整能力中心')
+  }));
+  assert.equal(shell.iframes, 0);
+  assert.equal(shell.legacyCenter, false);
   assert.equal(pageErrors.length, 0, pageErrors.join('\n'));
 
-  await page.locator('[data-capability-tab="comps"]').click();
-  await frame.waitForSelector('.cc-comp-card', { state: 'attached' });
-  assert.equal(await frame.locator('.cc-comp-card').count(), 97);
-  await page.locator('[data-capability-tab="paths"]').click();
-  await frame.waitForSelector('.path-opt', { state: 'attached' });
-  assert.equal(await frame.locator('.path-opt').count(), 4);
-
-  await page.goto(`${base}/#comps`, { waitUntil: 'domcontentloaded' });
-  const entry = page.locator('.capability-hub-entry');
-  await entry.waitFor();
-  assert.match(await entry.innerText(), /97 项完整竞赛库/);
   await context.close();
-  console.log('PASS site capabilities smoke test');
+  console.log('PASS integrated site capabilities smoke test');
 } finally {
   await browser.close();
   await new Promise((resolve) => server.close(resolve));

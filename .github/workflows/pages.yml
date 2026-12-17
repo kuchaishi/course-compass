@@ -37,8 +37,9 @@ jobs:
       - name: Verify Pages artifact
         run: |
           test -f _site/index.html
-          test -f _site/full-capabilities.html
           test -f _site/assets/lucide.min.js
+          test -f _site/assets/cc-engine.js
+          test -f _site/assets/cc-engine-data.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

@@ -5,16 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>大学航线 · 可视化首页</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=20261218-full-capabilities">
+  <link rel="stylesheet" href="style.css?v=20261218-native-merge">
   <script defer src="assets/lucide.min.js"></script>
   <script defer src="assets/catalog-data.js"></script>
   <script defer src="assets/wechat-catalogue-data.js"></script>
   <script defer src="assets/wechat-program-details.js"></script>
   <script defer src="assets/profile-autocomplete-data.js"></script>
-  <script defer src="assets/growth-resource-data.js?v=20261218-full-capabilities"></script>
-  <script defer src="assets/major-course-data.js?v=20261218-full-capabilities"></script>
-  <script defer src="course-import-utils.js?v=20261218-full-capabilities"></script>
-  <script defer src="app.js?v=20261218-full-capabilities"></script>
+  <script defer src="assets/growth-resource-data.js?v=20261218-native-merge"></script>
+  <script defer src="assets/cc-engine-data.js?v=20261218-native-merge"></script>
+  <script defer src="assets/cc-engine.js?v=20261218-native-merge"></script>
+  <script defer src="assets/major-course-data.js?v=20261218-native-merge"></script>
+  <script defer src="course-import-utils.js?v=20261218-native-merge"></script>
+  <script defer src="app.js?v=20261218-native-merge"></script>
 </head>
 <body class="home-mode">
   <div class="app">
@@ -38,7 +40,6 @@
         <a class="nav-item" href="#intel" data-page="intel"><i data-lucide="radar"></i><span>实战情报</span><em>12</em></a>
         <a class="nav-item" href="#conflict" data-page="conflict"><i data-lucide="git-compare-arrows"></i><span>冲突海图</span></a>
         <div class="nav-label">系统与透明性</div>
-        <a class="nav-item" href="#capabilities" data-page="capabilities"><i data-lucide="layout-dashboard"></i><span>完整能力中心</span></a>
         <a class="nav-item" href="#tech" data-page="tech"><i data-lucide="braces"></i><span>引擎与技术</span></a>
       </nav>
       <div class="side-profile">
@@ -90,14 +91,12 @@
           <div class="library-menu" data-library-menu>
             <button class="library-menu-trigger" type="button" data-library-menu-trigger data-library-nav="transparency" aria-expanded="false" aria-haspopup="true" aria-controls="library-menu-transparency">数据透明 <i data-lucide="chevron-down"></i></button>
             <div class="library-menu-panel" id="library-menu-transparency" aria-label="数据透明目录">
-              <a href="#capabilities" data-page="capabilities"><span class="library-menu-icon"><i data-lucide="layout-dashboard"></i></span><span class="library-menu-copy"><b>完整能力中心</b><small>原版进阶工作台与数据视图</small></span><em>打开</em></a>
               <a href="#tech" data-page="tech"><span class="library-menu-icon"><i data-lucide="braces"></i></span><span class="library-menu-copy"><b>引擎与技术</b><small>数据来源、匹配口径与规则说明</small></span><em>打开</em></a>
             </div>
           </div>
         </nav>
         <div class="crumbs"><span>航线驾驶舱</span><b>/</b><strong id="page-title">海图首页</strong></div>
         <div class="topbar-actions">
-          <button class="button compact capability-topbar-button" type="button" data-open-capabilities="auto"><i data-lucide="layout-dashboard"></i>完整能力</button>
           <button class="journey-outline-button global-directory-button" type="button" data-journey-outline-toggle aria-expanded="false" aria-controls="journey-outline-panel">
             <i data-lucide="list-tree"></i><span>整体目录</span>
           </button>
@@ -694,12 +693,30 @@
           <a href="#roadmap" data-page="roadmap" data-directory-page="roadmap"><i data-lucide="map"></i><span><b>成长路线</b><small>本周任务与长期节点</small></span><em>打开</em></a>
           <a href="#intel" data-page="intel" data-directory-page="intel"><i data-lucide="radar"></i><span><b>实战情报</b><small>同起点经验与来源</small></span><em>打开</em></a>
           <a href="#conflict" data-page="conflict" data-directory-page="conflict"><i data-lucide="git-compare-arrows"></i><span><b>冲突海图</b><small>多路径时间冲突</small></span><em>打开</em></a>
-          <a href="#capabilities" data-page="capabilities" data-directory-page="capabilities"><i data-lucide="layout-dashboard"></i><span><b>完整能力中心</b><small>原版进阶工作台与数据视图</small></span><em>打开</em></a>
           <a href="#tech" data-page="tech" data-directory-page="tech"><i data-lucide="braces"></i><span><b>引擎与技术</b><small>数据来源与规则说明</small></span><em>打开</em></a>
         </div>
       </section>
     </div>
   </section>
+  <dialog class="native-account-dialog" id="native-account-dialog" aria-labelledby="native-account-title">
+    <div class="native-account-head">
+      <div><span>LOCAL ENCRYPTED VAULT</span><h2 id="native-account-title">本机加密账号</h2></div>
+      <button class="icon-button" type="button" data-action="account-close" aria-label="关闭本机加密账号"><i data-lucide="x"></i></button>
+    </div>
+    <p class="native-account-note" data-native-account-status>在当前浏览器用 AES-GCM 加密隔离保存档案，共用设备用完请退出。</p>
+    <form class="native-account-form" data-native-account-form>
+      <label>账号名<input name="username" autocomplete="username" maxlength="40" required placeholder="本机账号名"></label>
+      <label>密码<input name="password" type="password" autocomplete="current-password" minlength="6" required placeholder="至少 6 位"></label>
+      <div class="native-account-actions">
+        <button class="button primary" type="submit" name="mode" value="login">登录并恢复</button>
+        <button class="button" type="submit" name="mode" value="register">创建并绑定</button>
+      </div>
+    </form>
+    <div class="native-account-active" data-native-account-active hidden>
+      <b data-native-account-name></b>
+      <div><button class="button" type="button" data-action="account-logout">退出账号</button><button class="button danger" type="button" data-action="account-delete">删除账号档案</button></div>
+    </div>
+  </dialog>
   <div class="copilot-scrim" data-copilot-close hidden></div>
   <aside class="copilot-panel" id="copilot-panel" role="dialog" aria-modal="true" aria-labelledby="copilot-title" hidden>
     <header class="copilot-head">
