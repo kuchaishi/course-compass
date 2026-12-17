@@ -172,36 +172,11 @@ const EVIDENCE_SCENARIOS = [
     hidden: "教师岗位看重真实课堂经验。带课时证明、教案和课堂记录，能把“兼职讲过课”变成可核验的教学能力。"
   }
 ];
-const EVIDENCE_BASE_ACHIEVEMENTS = [
-  {
-    id: "demo-marketing",
-    type: "课程作业",
-    title: "《市场营销》期末小组作业",
-    role: "4 人小组调研与投放策略负责人",
-    action: "4 人小组，负责竞品调研和投放渠道选择，最终形成 18 页策略报告。",
-    materialsText: "市场营销期末报告\n调研问卷与渠道对比表",
-    rawText: EVIDENCE_SCENARIOS[0].text,
-    suggestedSkills: ["市场/用户调研", "竞品分析", "市场营销", "团队协作与沟通"],
-    verified: true
-  },
-  {
-    id: "demo-public-account",
-    type: "实习实践",
-    title: "校公众号排版运营 1 年",
-    role: "独立负责周更栏目选题、排版与发布",
-    action: "负责栏目选题、排版与发布，连续运营一年；累计篇数请以公众号后台记录为准。",
-    materialsText: "公众号运营截图\n栏目排期与发布记录",
-    rawText: "我在校公众号独立负责周更栏目选题与排版，连续更新一年，累计发布 40 余篇文章。",
-    suggestedSkills: ["内容运营", "新媒体运营", "文案写作", "办公自动化"],
-    verified: true
-  }
-];
-
 const evidenceItems = [];
-let evidenceRawText = EVIDENCE_SCENARIOS[0].text;
-let evidenceScenarioId = EVIDENCE_SCENARIOS[0].id;
-let evidenceSelectedType = EVIDENCE_SCENARIOS[0].detectedType;
-let evidenceTypeOverride = true;
+let evidenceRawText = "";
+let evidenceScenarioId = "";
+let evidenceSelectedType = "其他";
+let evidenceTypeOverride = false;
 let evidenceTargetId = "";
 let evidenceResult = null;
 let evidenceDraft = null;
@@ -299,6 +274,41 @@ const PROFILE_FALLBACK_CURRICULA = {
   ] }
 };
 const profileCourseKey = (name = "") => String(name || "").normalize("NFKC").trim().toLowerCase().replace(/\s+/g, "");
+const profileCourseConcepts = (name = "") => String(name || "")
+  .normalize("NFKC")
+  .toLowerCase()
+  .replace(/\([^)]*\)|（[^）]*）/g, " ")
+  .replace(/\s+(?:i{1,3}|iv|v|vi{0,3}|ix|x)$/i, "")
+  .split(/[：:、，,；;/｜|]+/)
+  .flatMap((part) => part.split(/[与和及或]/))
+  .map((concept) => {
+    let key = concept.replace(/[^a-z0-9\u4e00-\u9fff]/g, "");
+    for (let round = 0; round < 2; round += 1) {
+      key = key
+        .replace(/^(?:基础|现代|普通|医用|系统|综合|大学|临床|中级|高级|理论|公司|中国)/, "")
+        .replace(/(?:基础|导论|概论|原理|技术|应用|实践|系统)$/, "");
+    }
+    return key;
+  })
+  .filter((key) => key.length >= 2);
+const profileCourseConceptSimilar = (left, right) => {
+  if (left === right) return true;
+  if (left.length < 4 || right.length < 4) return false;
+  const shorter = left.length <= right.length ? left : right;
+  const longer = shorter === left ? right : left;
+  return Math.abs(left.length - right.length) <= 2 && longer.includes(shorter);
+};
+const profileCourseSimilar = (leftName, rightName) => {
+  const left = profileCourseConcepts(leftName);
+  const right = profileCourseConcepts(rightName);
+  return left.some((leftKey) => right.some((rightKey) => profileCourseConceptSimilar(leftKey, rightKey)));
+};
+const profileCourseCoveredByRequired = (name, requiredCourses = []) => {
+  const requiredKeys = [...new Set(requiredCourses.flatMap((course) => profileCourseConcepts(course.name)))];
+  const keys = profileCourseConcepts(name);
+  if (keys.length >= 3) return requiredKeys.includes(keys[0]);
+  return keys.some((key) => requiredKeys.some((requiredKey) => profileCourseConceptSimilar(key, requiredKey)));
+};
 const PROFILE_CLASS_REQUIRED_COURSES = new Map();
 const PROFILE_EXTRA_COURSE_BY_NAME = new Map();
 Object.entries(PROFILE_CLASS_COURSE_OVERRIDES).forEach(([classCode, override]) => {
@@ -367,9 +377,21 @@ const getProfileCurriculum = (major = "") => {
   if (family) {
     const classCode = profileMajorClassCode(info);
     const requiredCourses = PROFILE_CLASS_REQUIRED_COURSES.get(classCode) || [];
-    const requiredCourseKeys = new Set(requiredCourses.map((course) => profileCourseKey(course.name)));
     const familyPool = PROFILE_LIBRARY_COURSES.filter((course) => profileCourseFamily(course) === family);
-    const familyCourses = familyPool.filter((course) => !requiredCourseKeys.has(profileCourseKey(course.name)));
+    const familyCourses = [];
+    familyPool
+      .filter((course) => !profileCourseCoveredByRequired(course.name, requiredCourses))
+      .forEach((course) => {
+        const duplicateIndex = familyCourses.findIndex((existing) => profileCourseSimilar(existing.name, course.name));
+        if (duplicateIndex < 0) {
+          familyCourses.push(course);
+          return;
+        }
+        const current = familyCourses[duplicateIndex];
+        const currentWeight = profileCourseConcepts(current.name).length * 100 + current.name.length;
+        const nextWeight = profileCourseConcepts(course.name).length * 100 + course.name.length;
+        if (nextWeight > currentWeight) familyCourses[duplicateIndex] = course;
+      });
     if (familyPool.length >= 12) {
       const foundation = [];
       const core = [];
@@ -1210,18 +1232,14 @@ const cleanupResumeText = (value = "") => String(value)
   .trim();
 const decodeResumeTextBuffer = (buffer) => {
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
-  const utf8 = new TextDecoder("utf-8").decode(bytes);
-  let gbk = "";
   try {
-    gbk = new TextDecoder("gbk").decode(bytes);
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {}
-  const score = (text) => {
-    const chinese = (text.match(/[\u4e00-\u9fff]/g) || []).length;
-    const latin = (text.match(/[A-Za-z0-9]/g) || []).length;
-    const replacement = (text.match(/\ufffd/g) || []).length;
-    return chinese * 3 + latin - replacement * 20;
-  };
-  return gbk && score(gbk) > score(utf8) ? gbk : utf8;
+  try {
+    return new TextDecoder("gbk").decode(bytes);
+  } catch {
+    return new TextDecoder("utf-8").decode(bytes);
+  }
 };
 const isGarbledResumeText = (value = "") => {
   const text = String(value || "");
@@ -1301,6 +1319,267 @@ const extractResumeEducationBlock = (lines = []) => {
   }
   return collected.join("\n");
 };
+const RESUME_SECTION_RULES = [
+  ["education", /^(?:教育背景|教育经历|学历背景|教育\/学历背景|基本信息|基本资料|education(?:al)?(?:\s+background)?)$/i],
+  ["skills", /^(?:专业技能|个人技能|技术栈|技能清单|技能特长|skills?|technical\s+skills)$/i],
+  ["summary", /^(?:自我评价|个人总结|个人优势|求职意向|summary|objective|profile)$/i],
+  ["实习实践", /^(?:实习经历|工作经历|实习与工作经历|实习\/工作经历|工作\/实习经历|实习与实践(?:经历)?|企业实习|专业实习|实习与项目经历|(?:work|professional|internship)\s+experience|internships?)$/i],
+  ["科研", /^(?:科研经历|研究经历|学术经历|课题经历|科研项目|科研与项目(?:经历)?|科研\/项目经历|研究与项目(?:经历)?|项目\/科研经历|学术论文|发表论文|论文与专利|学术成果|research(?:\s+experience)?|publications?|papers?)$/i],
+  ["项目", /^(?:项目经历|项目经验|代表项目|核心项目|工程项目|实践经历|项目与科研(?:经历)?|项目\/科研经历|项目与实践(?:经历)?|课程设计(?:与项目)?(?:经历)?|projects?|project\s+experience|selected\s+projects)$/i],
+  ["竞赛", /^(?:竞赛经历|竞赛获奖|学科竞赛|获奖经历|竞赛\/获奖经历|获奖\/竞赛经历|荣誉奖项|荣誉奖励|奖项与荣誉|竞赛与奖项|竞赛与获奖(?:经历)?|awards?|honors?|competitions?)$/i],
+  ["其他", /^(?:校园经历|社团经历|学生工作|社会实践|校园实践|leadership|activities)$/i]
+];
+const RESUME_ORG_RE = /(?:有限责任公司|股份有限公司|有限公司|分公司|公司|集团|银行|医院|研究院|研究所|实验室|工作室|事业部|事务所)/;
+const RESUME_ROLE_RE = /(?:实习生|工程师|研究员|分析师|产品经理|项目经理|设计师|专员|顾问|经理|主管|总监|助理|负责人|组长|队长|主席|部长|干事|教师|讲师|助教|律师|会计师|审计师|咨询师|科研助理|成员)/;
+const RESUME_AWARD_RE = /(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优胜奖|优秀奖|国家级|省级|市级|校级|省一|省二|省三|国一|国二|国三|冠军|亚军|季军)/;
+const RESUME_DATE_POINT_RE = /(?:19|20)\d{2}(?:\s*[./\-年]\s*(?:0?[1-9]|1[0-2])\s*月?)?/i;
+const RESUME_DATE_RANGE_RE = /(?:19|20)\d{2}(?:\s*[./\-年]\s*(?:0?[1-9]|1[0-2])\s*月?)?\s*(?:-{1,2}|[–—~～至到]|to)\s*(?:(?:19|20)\d{2}(?:\s*[./\-年]\s*(?:0?[1-9]|1[0-2])\s*月?)?|至今|现在|present|now)/i;
+const RESUME_DATE_LEAD_RE = new RegExp(`^(${RESUME_DATE_RANGE_RE.source}|${RESUME_DATE_POINT_RE.source})(?:\\s*[·｜|,，;；:：]\\s*)?`, "i");
+const RESUME_DATE_TAIL_RE = new RegExp(`(?:\\s*[·｜|,，;；:：]\\s*)?(${RESUME_DATE_RANGE_RE.source}|${RESUME_DATE_POINT_RE.source})$`, "i");
+const isResumeBulletLine = (line = "") => /^(?:[-•●▪◆➢*·]|\d{1,2}[.、)]|[（(]\d{1,2}[)）])\s*/.test(line);
+const classifyResumeSection = (line = "") => {
+  const clean = String(line || "")
+    .replace(/^[#*>\-\s【\[（(]+|[】\]）):：\s]+$/g, "")
+    .replace(/^[一二三四五六七八九十\d]+[、.．\s]+/, "")
+    .replace(/\s+/g, "")
+    .trim();
+  if (!clean || clean.length > 32) return "";
+  return RESUME_SECTION_RULES.find(([, pattern]) => pattern.test(clean))?.[0] || "";
+};
+const repairResumeEntryLines = (text = "") => {
+  const rawLines = String(text || "").split(/\r?\n/).map((line) => line.replace(/\s+/g, " ").trim());
+  const output = [];
+  let fragments = "";
+  rawLines.forEach((line) => {
+    if (!line) {
+      if (fragments) {
+        output.push(fragments);
+        fragments = "";
+      }
+      output.push("");
+      return;
+    }
+    const structural = isResumeBulletLine(line) || RESUME_DATE_RANGE_RE.test(line) || Boolean(classifyResumeSection(line));
+    if (!structural && [...line].length <= 3 && !/[。！？；：]$/.test(line)) {
+      fragments += line;
+      return;
+    }
+    if (fragments) {
+      output.push(fragments + line);
+      fragments = "";
+      return;
+    }
+    output.push(line);
+  });
+  if (fragments) output.push(fragments);
+  return output;
+};
+const stripResumeEntryPeriod = (line = "") => {
+  const clean = String(line || "").replace(/^(?:[-•●▪◆➢*·]|\d{1,2}[.、)]|[（(]\d{1,2}[)）])\s*/, "").trim();
+  let period = "";
+  let rest = clean;
+  const range = rest.match(RESUME_DATE_RANGE_RE);
+  if (range) {
+    period = range[0].replace(/\s+/g, "");
+    rest = rest.replace(range[0], " ");
+  } else {
+    const lead = rest.match(RESUME_DATE_LEAD_RE);
+    const tail = rest.match(RESUME_DATE_TAIL_RE);
+    if (lead && (lead[0].length >= rest.length * 0.45 || lead.index === 0)) {
+      period = lead[0].trim();
+      rest = rest.slice(lead[0].length);
+    } else if (tail && (tail[0].length >= rest.length * 0.45 || tail.index + tail[0].length === rest.length)) {
+      period = tail[0].trim();
+      rest = rest.slice(0, tail.index);
+    }
+  }
+  return {
+    period,
+    rest: rest
+      .replace(/^[\s·｜|,，;；:：\-–—]+|[\s·｜|,，;；:：\-–—]+$/g, "")
+      .replace(/\s*[·｜|]\s*/g, " · ")
+      .replace(/\s+/g, " ")
+      .trim()
+  };
+};
+const cleanResumeEntryLine = (line = "") => String(line || "")
+  .replace(/^(?:[-•●▪◆➢*·]|\d{1,2}[.、)]|[（(]\d{1,2}[)）])\s*/, "")
+  .replace(/^(?:公司名称|企业名称|单位名称|项目名称|课题名称|岗位名称|职位|角色|工作内容|主要职责|职责描述|项目内容|项目简介|实习内容|研究内容|课题内容)\s*[:：]\s*/, "")
+  .replace(/^[#>*【\[（(\s]+|[】\]）):：\s]+$/g, "")
+  .replace(/\s+/g, " ")
+  .trim();
+const completeResumeCompanyName = (title = "", rawText = "") => {
+  const name = String(title || "").trim();
+  if (!name || !RESUME_ORG_RE.test(name)) return name;
+  const province = rawText.match(/(?:北京|上海|天津|重庆|河北|山西|辽宁|吉林|黑龙江|江苏|浙江|安徽|福建|江西|山东|河南|湖北|湖南|广东|海南|四川|贵州|云南|陕西|甘肃|青海|台湾|内蒙古|广西|西藏|宁夏|新疆|香港|澳门)\s*[·｜|\-–—]?\s*([\u4e00-\u9fa5A-Za-z0-9（）()]{3,40}(?:有限责任公司|股份有限公司|有限公司|分公司|公司|集团|银行|研究院|研究所|医院))/);
+  if (province && province[1].includes(name) && province[1].length > name.length) return province[1];
+  const candidates = [...String(rawText || "").matchAll(/[\u4e00-\u9fa5A-Za-z0-9（）()]{2,40}(?:有限责任公司|股份有限公司|有限公司|分公司|公司|集团|银行|研究院|研究所|医院)/g)]
+    .map((match) => match[0])
+    .filter((candidate) => candidate.includes(name) && candidate.length > name.length && candidate.length <= name.length + 16)
+    .sort((a, b) => a.length - b.length);
+  return candidates[0] || name;
+};
+const normalizeResumeEntryHeading = (rawTitle = "", bodyLines = [], type = "项目") => {
+  let title = cleanResumeEntryLine(rawTitle);
+  let role = "";
+  let lines = bodyLines.map(cleanResumeEntryLine).filter(Boolean);
+  if (type !== "竞赛") {
+    const structured = title.match(/^(.+?(?:有限责任公司|股份有限公司|有限公司|分公司|公司|集团|银行|医院|大学|学院|研究院|研究所|实验室|中心|工作室|事业部))\s*(?:[·｜|\-–—]\s*|\s+)([\u4e00-\u9fa5A-Za-z0-9/+· ]{2,28}(?:实习生|工程师|研究员|分析师|产品经理|项目经理|设计师|专员|顾问|经理|主管|总监|助理|负责人|组长|队长|成员))$/);
+    if (structured) {
+      title = structured[1].trim();
+      role = structured[2].trim();
+    } else {
+      const parts = title.split(/\s*[·｜|]\s*/).map((part) => part.trim()).filter(Boolean);
+      if (parts.length > 1) {
+        const orgIndex = parts.findIndex((part) => RESUME_ORG_RE.test(part));
+        const rolePart = parts.find((part) => RESUME_ROLE_RE.test(part) && !RESUME_ORG_RE.test(part));
+        if (orgIndex >= 0) title = parts[orgIndex];
+        if (rolePart) {
+          role = rolePart;
+          if (parts.length === 2 && orgIndex < 0) title = parts.find((part) => part !== rolePart) || title;
+        }
+      }
+    }
+    if (RESUME_ROLE_RE.test(title) && !RESUME_ORG_RE.test(title) && lines[0] && RESUME_ORG_RE.test(lines[0]) && lines[0].length <= 60) {
+      role = role || title;
+      title = lines.shift();
+    }
+    if (RESUME_ORG_RE.test(title) && !role && lines[0] && RESUME_ROLE_RE.test(lines[0]) && !RESUME_ORG_RE.test(lines[0]) && lines[0].length <= 28) {
+      role = lines.shift();
+    }
+    title = completeResumeCompanyName(title, lines.join("\n"));
+  } else if (title && !RESUME_AWARD_RE.test(title)) {
+    const award = lines.find((line) => line.length <= 30 && RESUME_AWARD_RE.test(line));
+    if (award) {
+      title = `${title} · ${award}`;
+      lines = lines.filter((line) => line !== award);
+    }
+  }
+  return { title, role, lines };
+};
+const inferResumeEntryType = (sectionType, text = "") => {
+  if (sectionType && sectionType !== "其他") return sectionType;
+  if (/竞赛|比赛|获奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖/.test(text)) return "竞赛";
+  if (/实习|兼职|任职|工作经历|家教|助教|支教|公司/.test(text)) return "实习实践";
+  if (/科研|论文|文献|课题|实验报告|导师|研究/.test(text)) return "科研";
+  if (/项目|开发|系统|小程序|网站|应用|自研|课程设计/.test(text)) return "项目";
+  return sectionType || "其他";
+};
+const extractResumeEntries = (text = "") => {
+  const lines = repairResumeEntryLines(text);
+  const sections = [];
+  let currentSection = "";
+  let sectionLines = [];
+  const pushSection = () => {
+    if (currentSection) sections.push({ type: currentSection, lines: sectionLines });
+    sectionLines = [];
+  };
+  lines.forEach((line) => {
+    const heading = classifyResumeSection(line);
+    if (heading) {
+      pushSection();
+      currentSection = heading;
+      return;
+    }
+    if (currentSection) sectionLines.push(line);
+  });
+  pushSection();
+
+  const entries = [];
+  const seen = new Set();
+  sections.forEach((section) => {
+    if (["education", "skills", "summary"].includes(section.type)) return;
+    const blocks = [];
+    let current = null;
+    let sawBlank = false;
+    const flush = () => {
+      if (!current) return;
+      const rawCombined = [current.rawTitle, ...current.bodyLines].filter(Boolean).join("\n");
+      let headingData = normalizeResumeEntryHeading(current.rawTitle, current.bodyLines, current.type);
+      if (!headingData.title && headingData.lines.length) {
+        headingData = normalizeResumeEntryHeading(headingData.lines[0], headingData.lines.slice(1), current.type);
+      }
+      let title = completeResumeCompanyName(headingData.title || headingData.lines.shift() || "", text);
+      const body = headingData.lines;
+      const action = body
+        .map((line) => line.replace(/^(?:时间|项目时间|实习时间)\s*[:：]\s*/, "").trim())
+        .filter(Boolean)
+        .join("\n")
+        .trim();
+      const combined = `${title}\n${action}`;
+      const type = inferResumeEntryType(current.type, combined);
+      title = cleanResumeEntryLine(title).slice(0, 140);
+      const noise = /^(?:姓名|电话|手机|邮箱|微信|联系方式|求职意向|意向岗位|期望岗位)$/.test(title.replace(/\s+/g, ""));
+      const thinTitle = /^[\u4e00-\u9fa5]{2,4}$/.test(title.replace(/\s+/g, "")) && !current.period && !action;
+      if (title.length >= 2 && !noise && !thinTitle) {
+        const roleWithPeriod = [headingData.role, current.period].filter(Boolean).join(" · ");
+        blocks.push({
+          type,
+          title,
+          role: roleWithPeriod || (current.period ? `时间：${current.period}` : ""),
+          action,
+          rawText: rawCombined,
+          artifactUrl: rawCombined.match(/https?:\/\/[^\s)）\]>"']+/i)?.[0] || ""
+        });
+      }
+      current = null;
+    };
+    section.lines.forEach((line) => {
+      if (!line) {
+        sawBlank = true;
+        return;
+      }
+      const bullet = isResumeBulletLine(line);
+      const periodInfo = stripResumeEntryPeriod(line);
+      const cleanLine = cleanResumeEntryLine(periodInfo.rest);
+      if (!current) {
+        current = { type: section.type, rawTitle: cleanLine, period: periodInfo.period, bodyLines: [] };
+        sawBlank = false;
+        return;
+      }
+      if (!current.rawTitle && !current.bodyLines.length && cleanLine) {
+        current.rawTitle = cleanLine;
+        sawBlank = false;
+        return;
+      }
+      const currentLooksOrg = RESUME_ORG_RE.test(current.rawTitle);
+      const nextLooksRole = RESUME_ROLE_RE.test(cleanLine) && !RESUME_ORG_RE.test(cleanLine);
+      if (currentLooksOrg && nextLooksRole && !current.period) {
+        current.bodyLines.push(cleanLine);
+        sawBlank = false;
+        return;
+      }
+      const dateStartsEntry = !bullet && periodInfo.period && cleanLine.length >= 2;
+      const titleLike = !bullet
+        && cleanLine.length >= 2
+        && cleanLine.length <= 80
+        && !/[。；！？]$/.test(cleanLine)
+        && !/^(?:负责|参与|完成|主导|协助|独立|撰写|开发|搭建|基于|使用|主要|项目描述|工作内容|职责|成果|结果|重点)/.test(cleanLine);
+      const blankStartsEntry = sawBlank && titleLike;
+      const competitionStartsEntry = section.type === "竞赛" && titleLike && /(?:竞赛|大赛|比赛|挑战赛|锦标赛|杯)/.test(cleanLine);
+      const bulletStartsEntry = current.bodyLines.some(isResumeBulletLine)
+        && titleLike
+        && (RESUME_ORG_RE.test(cleanLine) || RESUME_ROLE_RE.test(cleanLine) || RESUME_AWARD_RE.test(cleanLine));
+      if (dateStartsEntry || blankStartsEntry || competitionStartsEntry || bulletStartsEntry) {
+        flush();
+        current = { type: section.type, rawTitle: cleanLine, period: periodInfo.period, bodyLines: [] };
+      } else if (!bullet && periodInfo.period && !periodInfo.rest && !current.period) {
+        current.period = periodInfo.period;
+      } else {
+        current.bodyLines.push(cleanLine);
+      }
+      sawBlank = false;
+    });
+    flush();
+    blocks.forEach((entry) => {
+      const key = `${entry.type}:${profileCourseKey(entry.title)}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      entries.push(entry);
+    });
+  });
+  return entries.slice(0, 16);
+};
 const extractResumeProfile = (rawText = "") => {
   const text = cleanupResumeText(rawText);
   const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
@@ -1311,10 +1590,10 @@ const extractResumeProfile = (rawText = "") => {
     school = PROFILE_KNOWN_UNIVERSITIES.find((name) => lines.slice(0, 30).some((line) => line.includes(name))) || "";
   }
   if (!school) {
-    const line = lines.slice(0, 35).find((item) => /(?:大学|学院|university|college|institute)/i.test(item) && !/实习|工作|公司|项目经历|求职意向|期望岗位/i.test(item) && item.length <= 80);
+    const line = lines.slice(0, 35).find((item) => /(?:大学(?!生)|学院(?!生)|university|college|institute)/i.test(item) && !/实习|工作|公司|项目经历|求职意向|期望岗位|竞赛|比赛|大赛|获奖|一等奖|二等奖|三等奖/i.test(item) && item.length <= 80);
     if (line) {
       const cleaned = cleanResumeField(line, 72);
-      school = cleaned.match(/([\u4e00-\u9fffA-Za-z·&]{2,30}(?:大学|学院|University|College|Institute))/i)?.[1] || cleaned;
+      school = cleaned.match(/([\u4e00-\u9fffA-Za-z·&]{2,30}(?:大学(?!生)|学院(?!生)|University|College|Institute))/i)?.[1] || cleaned;
     }
   }
   let major = extractResumeLabeledValue(lines, "所学专业|本科专业|主修专业|专业|major", 48);
@@ -1360,7 +1639,8 @@ const extractResumeProfile = (rawText = "") => {
     degree: degree || "",
     birthday: birthday || "",
     birthdayPartial,
-    hours: hours ? `${hours} 小时` : ""
+    hours: hours ? `${hours} 小时` : "",
+    entries: extractResumeEntries(text)
   };
 };
 const searchProfileAutocomplete = (kind, query, allowEmpty = false) => {
@@ -1526,7 +1806,6 @@ const maskEvidenceText = (value = "") => String(value)
 
 const allEvidenceRecords = () => {
   const records = new Map();
-  if (!profileIsReset) EVIDENCE_BASE_ACHIEVEMENTS.forEach((item) => records.set(item.id, item));
   evidenceItems.forEach((item) => records.set(item.id, item));
   return [...records.values()];
 };
@@ -1759,7 +2038,7 @@ const evidenceLibraryMarkup = () => {
     ${records.length ? `<div class="evidence-saved-list">${records.map((item) => `
       <article class="evidence-saved-row">
         <span class="evidence-saved-type">${escapeHtml(item.type || "其他")}</span>
-        <div><b>${escapeHtml(item.title)}</b><small>${escapeHtml(item.role || item.action || "已写入档案")}</small></div>
+        <div><b>${escapeHtml(item.title)}</b><small>${escapeHtml(item.role || item.action || item.source || (item.verified ? "已写入档案" : "待核对"))}</small></div>
         <em><i data-lucide="badge-check"></i>${item.verified ? "已核验" : "待核验"}</em>
         <button class="evidence-edit-button" type="button" data-evidence-edit="${escapeHtml(item.id)}" aria-label="编辑 ${escapeHtml(item.title)}"><i data-lucide="pencil"></i></button>
       </article>`).join("")}</div>` : ""}`;
@@ -1964,6 +2243,12 @@ function renderModulePage(page) {
   const draftSkillCount = profileDraft?.skills?.length || 0;
   const previewAchievements = profileIsReset ? [] : allEvidenceRecords();
   const previewEvidenceCount = previewAchievements.length;
+  const previewVerifiedCount = previewAchievements.filter((item) => item.verified).length;
+  const previewEvidenceNote = previewEvidenceCount
+    ? (previewVerifiedCount
+      ? `${previewVerifiedCount} 段已核验${previewEvidenceCount > previewVerifiedCount ? ` · ${previewEvidenceCount - previewVerifiedCount} 段待核验` : ""}`
+      : "已识别，待本人核对")
+    : "尚未录入";
   if (page === "profile") return `
     <div class="module-page">
       ${moduleHeader("BUILD ROUTE · 01 / 05", "基础信息", "先确认学校、专业和毕业状态，完成后再进入课程选择。", `<button class="button" type="button" data-action="import-resume"><i data-lucide="file-up"></i>导入简历</button><button class="button danger" type="button" data-action="reset-profile"><i data-lucide="rotate-ccw"></i>重置档案</button>`)}
@@ -2067,7 +2352,7 @@ function renderModulePage(page) {
       <section class="stat-strip">
         ${statTile(String(draftCourseCount), "课程", draftCourseCount ? "已选择课程" : "尚未录入")}
         ${statTile(String(draftSkillCount), "技能", draftSkillCount ? "已选择技能" : "尚未录入", "green")}
-        ${statTile(String(previewEvidenceCount), "成果", previewEvidenceCount ? "已由本人核验" : "尚未录入", "blue")}
+        ${statTile(String(previewEvidenceCount), "成果", previewEvidenceNote, "blue")}
         ${statTile(profileDraft ? "100%" : "待保存", "完整度", profileDraft ? "已保存最新档案" : "内容已填写，尚未保存", profileDraft ? "green" : "amber")}
       </section>
       <div class="module-grid preview-layout">
@@ -2084,7 +2369,7 @@ function renderModulePage(page) {
           <div class="panel-top"><div><span>EVIDENCE</span><h2>技能与成果</h2></div><span class="status-pill blue">${previewEvidenceCount} 段经历</span></div>
           <div class="evidence-list">
             <div><i data-lucide="badge-check"></i><span><b>${escapeHtml((profileDraft?.skills || []).slice(0, 4).join("、") || "尚未选择技能")}</b><small>已选择技能 · ${draftSkillCount} 项</small></span></div>
-            ${previewAchievements.map((item) => `<div><i data-lucide="file-check"></i><span><b>${escapeHtml(item.title)}</b><small>${escapeHtml(item.type || "其他")} · ${escapeHtml(item.role || item.action || "已核验")}</small></span></div>`).join("")}
+            ${previewAchievements.map((item) => `<div><i data-lucide="file-check"></i><span><b>${escapeHtml(item.title)}</b><small>${escapeHtml(item.type || "其他")} · ${escapeHtml(item.role || item.action || (item.verified ? "已核验" : "待核对"))}</small></span></div>`).join("")}
           </div>
         </section>
       </div>
@@ -2909,6 +3194,37 @@ document.addEventListener("DOMContentLoaded", () => {
     target.innerHTML = profileCourseReview ? profileCourseReviewMarkup() : profileCurriculumMarkup();
     if (window.lucide) window.lucide.createIcons();
   };
+  const syncProfileCurriculumSelectionUI = () => {
+    const root = moduleView.querySelector("[data-profile-course-recommendations]");
+    if (!root) return;
+    root.querySelectorAll("[data-curriculum-course]").forEach((chip) => {
+      const selected = profileCurriculumSelection.has(chip.dataset.curriculumCourse);
+      chip.classList.toggle("active", selected);
+      chip.setAttribute("aria-pressed", String(selected));
+      const icon = chip.querySelector("[data-lucide], svg.lucide");
+      const nextIcon = selected ? "check" : "plus";
+      if (icon && icon.getAttribute("data-lucide") !== nextIcon) {
+        const replacement = document.createElement("i");
+        replacement.setAttribute("data-lucide", nextIcon);
+        icon.replaceWith(replacement);
+      }
+    });
+    root.querySelectorAll("[data-curriculum-group]").forEach((group) => {
+      const chips = [...group.querySelectorAll("[data-curriculum-course]")];
+      const chosen = chips.filter((chip) => profileCurriculumSelection.has(chip.dataset.curriculumCourse)).length;
+      const counter = group.querySelector("h4 em");
+      if (counter) counter.textContent = `${chosen}/${chips.length} 已选`;
+    });
+    const count = profileCurriculumSelection.size;
+    const countNode = root.querySelector("[data-curriculum-count]");
+    if (countNode) countNode.textContent = String(count);
+    const review = root.querySelector("[data-curriculum-review]");
+    if (review) {
+      review.disabled = !count;
+      review.textContent = `核对所选 (${count})`;
+    }
+    if (window.lucide) window.lucide.createIcons();
+  };
   const startProfileCourseReview = (candidates, status = "已通过", source = "手动录入", school = "", major = "") => {
     if (!candidates.length) return;
     const existingKeys = new Set([...selectedProfileCourses.values()].map((course) => profileCourseKey(course.name)));
@@ -3182,6 +3498,43 @@ document.addEventListener("DOMContentLoaded", () => {
       const birthdayControl = form.querySelector('[name="birthday"]');
       if (birthdayControl) setBirthdayFieldError(birthdayControl, "");
       if (profileBasics || profileDraft) profileDirty = true;
+      const parsedEntries = Array.isArray(parsed.entries) ? parsed.entries : [];
+      const importedTypes = [];
+      let addedExperiences = 0;
+      let updatedExperiences = 0;
+      parsedEntries.forEach((entry, index) => {
+        const type = EVIDENCE_TYPES.includes(entry.type) ? entry.type : "其他";
+        const title = String(entry.title || "").trim().slice(0, 140);
+        if (!title) return;
+        const action = maskEvidenceText(entry.action || "").slice(0, 1600);
+        const role = maskEvidenceText(entry.role || "").slice(0, 120);
+        const materialsText = entry.artifactUrl ? entry.artifactUrl : "";
+        const record = {
+          id: `resume-${Date.now()}-${index}`,
+          type,
+          title,
+          role,
+          action,
+          materialsText,
+          rawText: maskEvidenceText(entry.rawText || `${title}\n${action}`),
+          verified: false,
+          source: "简历导入",
+          suggestedSkills: detectEvidenceSkills(`${title} ${role} ${action}`),
+          updatedAt: new Date().toISOString()
+        };
+        const existingIndex = evidenceItems.findIndex((item) => item.type === type && profileCourseKey(item.title) === profileCourseKey(title));
+        if (existingIndex >= 0) {
+          if (evidenceItems[existingIndex].verified) return;
+          record.id = evidenceItems[existingIndex].id;
+          evidenceItems.splice(existingIndex, 1, record);
+          updatedExperiences += 1;
+        } else {
+          evidenceItems.push(record);
+          addedExperiences += 1;
+        }
+        if (!importedTypes.includes(type)) importedTypes.push(type);
+      });
+      evidenceSaved = evidenceItems.some((item) => item.verified);
       syncProfileCompleteness();
       const missing = ["school", "major", "degree", "graduation"]
         .filter((name) => !form.querySelector(`[name="${name}"]`)?.value.trim())
@@ -3189,10 +3542,18 @@ document.addEventListener("DOMContentLoaded", () => {
       let message = filled.length
         ? `已从 ${file.name} 识别 ${filled.length} 项：${filled.join("、")}。`
         : `已读取 ${file.name}，但没有识别到可回填字段。`;
+      if (parsedEntries.length) {
+        message += ` 已识别 ${parsedEntries.length} 段经历${importedTypes.length ? `（${importedTypes.join("、")}）` : ""}，已带入经历工坊待核对。`;
+      }
       if (parsed.birthdayPartial) message += " 出生日期未通过完整日期校验，请手动核对。";
       if (missing.length) message += ` 仍需核对：${missing.join("、")}。`;
-      setResumeImportNote(message, filled.length ? "success" : "warn");
-      showToast(filled.length ? `已识别 ${filled.length} 项档案信息，请核对后保存。` : "未识别到可用字段，请检查简历文本。");
+      const recognizedAny = Boolean(filled.length || addedExperiences || updatedExperiences);
+      setResumeImportNote(message, recognizedAny ? "success" : "warn");
+      showToast(filled.length
+        ? `已识别 ${filled.length} 项档案信息${parsedEntries.length ? `、${parsedEntries.length} 段经历` : ""}，请核对。`
+        : parsedEntries.length
+          ? `已识别 ${parsedEntries.length} 段经历，已带入经历工坊待核对。`
+          : "未识别到可用字段，请检查简历文本。");
     } catch (error) {
       const message = error?.message === "LEGACY_DOC_FORMAT"
         ? "暂不支持老式 .doc，请另存为 .docx 或 PDF 后重新上传。"
@@ -3221,7 +3582,7 @@ document.addEventListener("DOMContentLoaded", () => {
       courses: selectedProfileCourses.size > 0,
       skills: selectedProfileSkills.size > 0,
       graduation: Boolean(values.graduation && values.degree),
-        evidence: !profileIsReset || evidenceItems.length > 0
+      evidence: evidenceItems.some((item) => item.verified)
     };
     const doneCount = Object.values(checks).filter(Boolean).length;
     const requiredComplete = Boolean(values.school && values.major && values.grade && values.graduation && values.degree);
@@ -4231,10 +4592,10 @@ document.addEventListener("DOMContentLoaded", () => {
     evidenceSaved = false;
     clearTimeout(evidenceTimer);
     evidenceItems.length = 0;
-    evidenceRawText = EVIDENCE_SCENARIOS[0].text;
-    evidenceScenarioId = EVIDENCE_SCENARIOS[0].id;
-    evidenceSelectedType = EVIDENCE_SCENARIOS[0].detectedType;
-    evidenceTypeOverride = true;
+      evidenceRawText = "";
+      evidenceScenarioId = "";
+      evidenceSelectedType = "其他";
+      evidenceTypeOverride = false;
     evidenceTargetId = "";
     evidenceResult = null;
     evidenceDraft = null;
@@ -4357,7 +4718,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const key = curriculumChoice.dataset.curriculumCourse;
       if (profileCurriculumSelection.has(key)) profileCurriculumSelection.delete(key);
       else profileCurriculumSelection.add(key);
-      syncProfileCourseRecommendations();
+      syncProfileCurriculumSelectionUI();
       syncProfileCompleteness();
       return;
     }
@@ -4366,14 +4727,14 @@ document.addEventListener("DOMContentLoaded", () => {
     if (curriculumAllCore) {
       const core = profileCurriculumCoreGroup(getProfileCurriculum(profileMajorValue()));
       (core?.courses || []).forEach((course) => profileCurriculumSelection.add(profileCourseKey(course.name)));
-      syncProfileCourseRecommendations();
+      syncProfileCurriculumSelectionUI();
       return;
     }
 
     const curriculumClear = event.target.closest("[data-curriculum-clear]");
     if (curriculumClear) {
       profileCurriculumSelection.clear();
-      syncProfileCourseRecommendations();
+      syncProfileCurriculumSelectionUI();
       return;
     }
 
@@ -5180,7 +5541,7 @@ document.addEventListener("DOMContentLoaded", () => {
         evidenceResult = null;
         evidenceDraft = null;
         evidenceResultSaved = false;
-        evidenceSaved = evidenceItems.length > 0;
+        evidenceSaved = evidenceItems.some((item) => item.verified);
         if (textarea) {
           textarea.value = evidenceRawText;
           textarea.setAttribute("aria-invalid", "false");
@@ -5320,7 +5681,7 @@ document.addEventListener("DOMContentLoaded", () => {
       evidenceResult = null;
       evidenceDraft = null;
       evidenceResultSaved = false;
-      evidenceSaved = evidenceItems.length > 0;
+      evidenceSaved = evidenceItems.some((item) => item.verified);
       event.target.setAttribute("aria-invalid", "false");
       syncEvidenceStage();
       return;
