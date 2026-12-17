@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/copilot/chat.mjs": {
+      "maxDuration": 60
+    }
+  }
+}
