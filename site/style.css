@@ -2515,3 +2515,47 @@ body.library-mode .catalog-filters .catalog-multiselect-option{display:flex;flex
   .prototype-form .field-wide{grid-column:auto}
 }
 
+/* Preview edit, personalized recommendations and grade-aware roadmap */
+.evidence-preview-row{display:flex;align-items:center;gap:10px}
+.evidence-preview-row>span{flex:1;min-width:0}
+.preview-evidence-edit{flex:none;min-height:38px;padding:0 11px;display:inline-flex;align-items:center;gap:6px;border-radius:5px;font-size:10px;font-weight:700}
+.preview-evidence-edit svg{width:13px;height:13px}
+.roadmap-phase p{max-width:680px}
+.path-choice.unavailable{opacity:.58;cursor:not-allowed;background:#f1eee6;box-shadow:none}
+.path-choice.unavailable:after{content:"不可行";color:#8a6a55}
+.path-choice.unavailable:hover{background:#f1eee6}
+.experience-route-option.is-closed{opacity:.58}
+.recommendation-panel{margin-bottom:22px;padding:24px 28px}
+.recommendation-panel .panel-top{margin-bottom:8px}
+.recommendation-copy{margin:0 0 12px;color:#53665b;font-size:11.5px;line-height:1.65}
+.recommendation-tags{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 11px}
+.recommendation-list{border-top:1px solid var(--line)}
+.recommendation-list .module-row:last-child{border-bottom:0}
+.roadmap-summary-band{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 18px;padding:14px 18px;border:1px solid #ccd7cd;border-radius:8px;background:#e7efe8;color:#20382d}
+.roadmap-summary-band span{color:#577166;font-size:9px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.roadmap-summary-band b{font-size:13px}
+.roadmap-summary-band small{color:#52675b;font-size:10.5px}
+.roadmap-route-plan{position:relative}
+.roadmap-route-plan+.roadmap-route-plan{padding-top:26px}
+.roadmap-route-plan.is-focused{border-left-color:var(--plan-color)}
+.roadmap-route-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:12px}
+.roadmap-route-head>div{min-width:0}
+.roadmap-route-head>div>span{color:var(--plan-color,#205f4d);font-size:9px;font-weight:800;letter-spacing:.08em}
+.roadmap-route-head h2{margin:5px 0 0;font-size:22px}
+.roadmap-route-head p{margin:7px 0 0;color:#56695e;font-size:10.5px;line-height:1.65}
+.roadmap-route-link{flex:none;min-height:40px;padding:0 14px;border-radius:5px;white-space:nowrap}
+.roadmap-route-plan .roadmap-task{align-items:flex-start}
+.roadmap-route-plan .roadmap-task em{white-space:nowrap}
+.exam-school-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 2px;padding:12px;border:1px dashed #cfc7b6;border-radius:7px;background:#f8f5ed}
+.exam-school-grid label{display:flex;flex-direction:column;gap:5px;color:#55675d;font-size:9.5px;font-weight:750}
+.exam-school-grid input{height:40px;min-width:0;padding:0 9px;border:1px solid #cfc7b6;border-radius:5px;background:#fffefa;color:#20382d;font:inherit;font-size:11px}
+
+@media(max-width:720px){
+  .preview-evidence-edit{min-height:44px}
+  .recommendation-panel{padding:20px}
+  .roadmap-route-head{flex-direction:column}
+  .roadmap-route-link{width:100%;min-height:44px}
+  .exam-school-grid{grid-template-columns:1fr}
+  .exam-school-grid input{min-height:44px}
+}
+

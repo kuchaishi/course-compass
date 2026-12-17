@@ -78,6 +78,12 @@ let profileCurriculumQuery = "";
 let profileSkillCategory = "all";
 let profileCourseReview = null;
 let profileCourseImportBusy = false;
+let resumeProfileHints = null;
+let resumeFormPending = false;
+let roadmapFocusRoute = "";
+let pendingProfileEvidenceEdit = "";
+const roadmapDone = new Set();
+const examTargets = ["", "", ""];
 
 const EVIDENCE_TYPES = ["课程作业", "项目", "实习实践", "竞赛", "科研", "其他"];
 const EVIDENCE_SCENARIOS = [
@@ -404,15 +410,18 @@ const getProfileCurriculum = (major = "") => {
         else advanced.push(row);
       });
       const groups = [{ key: "public", cat: "公共必修", courses: PROFILE_COMMON_COURSES.map((course) => profilePlanCourse(course, "公共必修")) }];
-      if (requiredCourses.length) {
+      const combinedRequired = [
+        ...requiredCourses.map((course) => profilePlanCourse({ n: course.name, cr: course.credits }, "专业必修", course)),
+        ...foundation,
+        ...core
+      ];
+      if (combinedRequired.length) {
         groups.push({
           key: "required",
           cat: "专业必修",
-          courses: requiredCourses.map((course) => profilePlanCourse({ n: course.name, cr: course.credits }, "专业必修", course))
+          courses: combinedRequired
         });
       }
-      if (foundation.length) groups.push({ key: "foundation", cat: "学科基础必修", courses: foundation });
-      if (core.length) groups.push({ key: "core", cat: "专业核心主干课", courses: core });
       if (advanced.length) groups.push({ key: "advanced", cat: "专业进阶与综合实践", courses: advanced });
       return {
         key: family,
@@ -1320,18 +1329,21 @@ const extractResumeEducationBlock = (lines = []) => {
   return collected.join("\n");
 };
 const RESUME_SECTION_RULES = [
-  ["education", /^(?:教育背景|教育经历|学历背景|教育\/学历背景|基本信息|基本资料|education(?:al)?(?:\s+background)?)$/i],
+  ["education", /^(?:教育背景|教育经历|学历背景|教育\/学历背景|学历信息|教育信息|基本信息|基本资料|education(?:al)?(?:\s+background)?)$/i],
   ["skills", /^(?:专业技能|个人技能|技术栈|技能清单|技能特长|skills?|technical\s+skills)$/i],
   ["summary", /^(?:自我评价|个人总结|个人优势|求职意向|summary|objective|profile)$/i],
-  ["实习实践", /^(?:实习经历|工作经历|实习与工作经历|实习\/工作经历|工作\/实习经历|实习与实践(?:经历)?|企业实习|专业实习|实习与项目经历|(?:work|professional|internship)\s+experience|internships?)$/i],
-  ["科研", /^(?:科研经历|研究经历|学术经历|课题经历|科研项目|科研与项目(?:经历)?|科研\/项目经历|研究与项目(?:经历)?|项目\/科研经历|学术论文|发表论文|论文与专利|学术成果|research(?:\s+experience)?|publications?|papers?)$/i],
-  ["项目", /^(?:项目经历|项目经验|代表项目|核心项目|工程项目|实践经历|项目与科研(?:经历)?|项目\/科研经历|项目与实践(?:经历)?|课程设计(?:与项目)?(?:经历)?|projects?|project\s+experience|selected\s+projects)$/i],
-  ["竞赛", /^(?:竞赛经历|竞赛获奖|学科竞赛|获奖经历|竞赛\/获奖经历|获奖\/竞赛经历|荣誉奖项|荣誉奖励|奖项与荣誉|竞赛与奖项|竞赛与获奖(?:经历)?|awards?|honors?|competitions?)$/i],
+  ["实习实践", /^(?:实习经历|工作经历|实习与工作经历|实习\/工作经历|工作\/实习经历|实习与实践(?:经历)?|实习实践|企业实习|专业实习|工作实习经历|实习与项目经历|实习\/项目经历|项目\/实习经历|社会实践|(?:work|professional|internship)\s+experience|experience|internships?)$/i],
+  ["科研", /^(?:科研经历|研究经历|学术经历|课题经历|科研项目|科研与项目(?:经历)?|科研\/项目经历|研究与项目(?:经历)?|项目\/科研经历|学术与科研(?:经历)?|学术论文|发表论文|论文与专利|学术成果|research(?:\s+experience)?|publications?|papers?)$/i],
+  ["项目", /^(?:项目经历|项目经验|代表项目|核心项目|工程项目|技术项目|实践经历|项目与科研(?:经历)?|项目\/科研经历|项目与竞赛(?:经历)?|竞赛\/项目经历|项目与实践(?:经历)?|课程设计(?:与项目)?(?:经历)?|projects?|project\s+experience|selected\s+projects)$/i],
+  ["竞赛", /^(?:竞赛经历|竞赛获奖|学科竞赛|获奖经历|获奖情况|获奖荣誉|获奖成果|荣誉成果|荣誉奖项|荣誉奖励|荣誉与获奖|奖项与荣誉|竞赛与奖项|竞赛与荣誉|竞赛与获奖(?:经历)?|竞赛\/获奖经历|获奖\/竞赛经历|awards?|honors?|competitions?|achievements?)$/i],
   ["其他", /^(?:校园经历|社团经历|学生工作|社会实践|校园实践|leadership|activities)$/i]
 ];
 const RESUME_ORG_RE = /(?:有限责任公司|股份有限公司|有限公司|分公司|公司|集团|银行|医院|研究院|研究所|实验室|工作室|事业部|事务所)/;
 const RESUME_ROLE_RE = /(?:实习生|工程师|研究员|分析师|产品经理|项目经理|设计师|专员|顾问|经理|主管|总监|助理|负责人|组长|队长|主席|部长|干事|教师|讲师|助教|律师|会计师|审计师|咨询师|科研助理|成员)/;
 const RESUME_AWARD_RE = /(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优胜奖|优秀奖|国家级|省级|市级|校级|省一|省二|省三|国一|国二|国三|冠军|亚军|季军)/;
+const RESUME_AWARD_STRONG_RE = /(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优胜奖|优秀奖|冠军|亚军|季军|meritorious|winner|award)/i;
+const RESUME_HONOR_RE = /(?:奖学金|三好学生|优秀学生|优秀团员|优秀毕业生|优秀个人|先进个人|标兵|十佳)/;
+const RESUME_COMPETITION_RE = /(?:竞赛|大赛|比赛|挑战赛|锦标赛|奥林匹克|美赛|国赛|省赛|MCM|ICPC|蓝桥杯|挑战杯|互联网\+|互联网加)/i;
 const RESUME_DATE_POINT_RE = /(?:19|20)\d{2}(?:\s*[./\-年]\s*(?:0?[1-9]|1[0-2])\s*月?)?/i;
 const RESUME_DATE_RANGE_RE = /(?:19|20)\d{2}(?:\s*[./\-年]\s*(?:0?[1-9]|1[0-2])\s*月?)?\s*(?:-{1,2}|[–—~～至到]|to)\s*(?:(?:19|20)\d{2}(?:\s*[./\-年]\s*(?:0?[1-9]|1[0-2])\s*月?)?|至今|现在|present|now)/i;
 const RESUME_DATE_LEAD_RE = new RegExp(`^(${RESUME_DATE_RANGE_RE.source}|${RESUME_DATE_POINT_RE.source})(?:\\s*[·｜|,，;；:：]\\s*)?`, "i");
@@ -1339,7 +1351,7 @@ const RESUME_DATE_TAIL_RE = new RegExp(`(?:\\s*[·｜|,，;；:：]\\s*)?(${RESU
 const isResumeBulletLine = (line = "") => /^(?:[-•●▪◆➢*·]|\d{1,2}[.、)]|[（(]\d{1,2}[)）])\s*/.test(line);
 const classifyResumeSection = (line = "") => {
   const clean = String(line || "")
-    .replace(/^[#*>\-\s【\[（(]+|[】\]）):：\s]+$/g, "")
+    .replace(/^[#*>\-\s【\[（(]+|[】\]）):：\s*_#]+$/g, "")
     .replace(/^[一二三四五六七八九十\d]+[、.．\s]+/, "")
     .replace(/\s+/g, "")
     .trim();
@@ -1405,7 +1417,7 @@ const stripResumeEntryPeriod = (line = "") => {
 const cleanResumeEntryLine = (line = "") => String(line || "")
   .replace(/^(?:[-•●▪◆➢*·]|\d{1,2}[.、)]|[（(]\d{1,2}[)）])\s*/, "")
   .replace(/^(?:公司名称|企业名称|单位名称|项目名称|课题名称|岗位名称|职位|角色|工作内容|主要职责|职责描述|项目内容|项目简介|实习内容|研究内容|课题内容)\s*[:：]\s*/, "")
-  .replace(/^[#>*【\[（(\s]+|[】\]）):：\s]+$/g, "")
+  .replace(/^[#>*【\[（(\s]+|[】\]）):：\s*_#]+$/g, "")
   .replace(/\s+/g, " ")
   .trim();
 const completeResumeCompanyName = (title = "", rawText = "") => {
@@ -1458,10 +1470,11 @@ const normalizeResumeEntryHeading = (rawTitle = "", bodyLines = [], type = "项�
   return { title, role, lines };
 };
 const inferResumeEntryType = (sectionType, text = "") => {
-  if (sectionType && sectionType !== "其他") return sectionType;
-  if (/竞赛|比赛|获奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖/.test(text)) return "竞赛";
-  if (/实习|兼职|任职|工作经历|家教|助教|支教|公司/.test(text)) return "实习实践";
+  if (RESUME_COMPETITION_RE.test(text) || RESUME_AWARD_STRONG_RE.test(text)) return "竞赛";
+  if (/实习|兼职|任职|工作经历|家教|助教|支教|有限公司|集团|银行|医院|事务所/.test(text)) return "实习实践";
   if (/科研|论文|文献|课题|实验报告|导师|研究/.test(text)) return "科研";
+  if (sectionType === "竞赛" && RESUME_HONOR_RE.test(text)) return "其他";
+  if (sectionType && sectionType !== "其他") return sectionType;
   if (/项目|开发|系统|小程序|网站|应用|自研|课程设计/.test(text)) return "项目";
   return sectionType || "其他";
 };
@@ -1549,18 +1562,30 @@ const extractResumeEntries = (text = "") => {
         sawBlank = false;
         return;
       }
-      const dateStartsEntry = !bullet && periodInfo.period && cleanLine.length >= 2;
-      const titleLike = !bullet
-        && cleanLine.length >= 2
+      const notDescriptionVerb = !/^(?:负责|参与|完成|主导|协助|独立|撰写|开发|搭建|基于|使用|主要|项目描述|工作内容|职责|成果|结果|重点|分析|设计|实现|输出|整理|推进)/.test(cleanLine);
+      const entryLike = cleanLine.length >= 2
         && cleanLine.length <= 80
         && !/[。；！？]$/.test(cleanLine)
-        && !/^(?:负责|参与|完成|主导|协助|独立|撰写|开发|搭建|基于|使用|主要|项目描述|工作内容|职责|成果|结果|重点)/.test(cleanLine);
+        && notDescriptionVerb;
+      const dateStartsEntry = !bullet && periodInfo.period && entryLike;
+      const titleLike = !bullet && entryLike;
       const blankStartsEntry = sawBlank && titleLike;
-      const competitionStartsEntry = section.type === "竞赛" && titleLike && /(?:竞赛|大赛|比赛|挑战赛|锦标赛|杯)/.test(cleanLine);
+      const competitionStartsEntry = section.type === "竞赛" && titleLike && (RESUME_COMPETITION_RE.test(cleanLine) || RESUME_HONOR_RE.test(cleanLine));
+      const companyStartsEntry = titleLike && RESUME_ORG_RE.test(cleanLine) && Boolean(current.rawTitle) && (current.bodyLines.length > 0 || Boolean(current.period));
       const bulletStartsEntry = current.bodyLines.some(isResumeBulletLine)
         && titleLike
-        && (RESUME_ORG_RE.test(cleanLine) || RESUME_ROLE_RE.test(cleanLine) || RESUME_AWARD_RE.test(cleanLine));
-      if (dateStartsEntry || blankStartsEntry || competitionStartsEntry || bulletStartsEntry) {
+        && (RESUME_ORG_RE.test(cleanLine) || RESUME_ROLE_RE.test(cleanLine) || RESUME_AWARD_RE.test(cleanLine) || RESUME_HONOR_RE.test(cleanLine));
+      const bulletDatedEntry = bullet
+        && periodInfo.period
+        && entryLike
+        && Boolean(current.rawTitle)
+        && (RESUME_ORG_RE.test(cleanLine) || RESUME_ROLE_RE.test(cleanLine) || (section.type === "竞赛" && (RESUME_COMPETITION_RE.test(cleanLine) || RESUME_AWARD_RE.test(cleanLine) || RESUME_HONOR_RE.test(cleanLine))));
+      const bulletCompetitionEntry = section.type === "竞赛"
+        && bullet
+        && entryLike
+        && Boolean(current.rawTitle)
+        && (RESUME_COMPETITION_RE.test(cleanLine) || RESUME_HONOR_RE.test(cleanLine));
+      if (dateStartsEntry || blankStartsEntry || competitionStartsEntry || companyStartsEntry || bulletStartsEntry || bulletDatedEntry || bulletCompetitionEntry) {
         flush();
         current = { type: section.type, rawTitle: cleanLine, period: periodInfo.period, bodyLines: [] };
       } else if (!bullet && periodInfo.period && !periodInfo.rest && !current.period) {
@@ -1579,6 +1604,35 @@ const extractResumeEntries = (text = "") => {
     });
   });
   return entries.slice(0, 16);
+};
+const collectResumeTargetRoles = (text = "", entries = []) => {
+  const roles = [];
+  const addRole = (raw = "") => {
+    String(raw || "").split(/[、,，;；/｜|]+/).forEach((part) => {
+      const value = part
+        .replace(/\([^)]*\)|（[^）]*）/g, "")
+        .replace(/\s*(?:20\d{2}|19\d{2})(?:[./\-年].*)?$/, "")
+        .replace(/\s*[·｜|].*$/, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (value.length < 2 || value.length > 30) return;
+      if (/^(?:本科|硕士|博士|大一|大二|大三|大四|立即到岗|随时到岗|面议|不限)$/.test(value)) return;
+      if (!roles.includes(value)) roles.push(value);
+    });
+  };
+  const labeled = String(text || "").match(/(?:求职意向|目标岗位|应聘岗位|意向岗位|期望岗位|应聘职位|target\s*role|career\s*goal)\s*[：:]\s*([^\n]{2,80})/i);
+  if (labeled) addRole(labeled[1]);
+  entries.forEach((entry) => {
+    if (entry.type === "实习实践") {
+      addRole(entry.role);
+      if (RESUME_ROLE_RE.test(entry.title) && !RESUME_ORG_RE.test(entry.title)) addRole(entry.title);
+    }
+  });
+  if (roles.length < 3) {
+    const pattern = /(?:AI|算法|数据|商业|产品|运营|市场|内容|用户|增长|软件|后端|前端|全栈|测试|嵌入式|硬件|机械|电气|自动化|金融|投研|审计|财务|会计|法务|合规|人力|招聘|教师|教研|临床|医药|新媒体|品牌|公关|销售)[\u4e00-\u9fa5A-Za-z0-9/+]{0,12}(?:实习生|工程师|研究员|分析师|经理|专员|顾问|助理|设计师|运营|管培生|教师|助教|审计师)/g;
+    [...String(text || "").matchAll(pattern)].forEach((match) => addRole(match[0]));
+  }
+  return roles.slice(0, 8);
 };
 const extractResumeProfile = (rawText = "") => {
   const text = cleanupResumeText(rawText);
@@ -1630,6 +1684,7 @@ const extractResumeProfile = (rawText = "") => {
   const birthday = birthdayMatch ? parseResumeDate(birthdayMatch[1], { notFuture: true }) : "";
   const birthdayPartial = Boolean(birthdayMatch) && !birthday;
   const hours = text.match(/(?:每周可投入|每周投入|周可投入|weekly\s+hours(?:\s+available)?|hours\s+per\s+week)\s*[：:|\-]?\s*(\d+(?:\.\d+)?)\s*(?:小时|h|hrs?)/i)?.[1];
+  const entries = extractResumeEntries(text);
   return {
     text,
     school: school || "",
@@ -1640,7 +1695,8 @@ const extractResumeProfile = (rawText = "") => {
     birthday: birthday || "",
     birthdayPartial,
     hours: hours ? `${hours} 小时` : "",
-    entries: extractResumeEntries(text)
+    entries,
+    targetRoles: collectResumeTargetRoles(text, entries)
   };
 };
 const searchProfileAutocomplete = (kind, query, allowEmpty = false) => {
@@ -2197,14 +2253,14 @@ const catalogPager = (kind, page, totalPages, start, end, total) => `
     </div>
   </div>`;
 
-const jobCatalogRow = (job) => {
+const jobCatalogRow = (job, matchNote = "") => {
   const logo = JOB_LOGOS[job.org];
   const location = job.locations?.[0] || "地点待定";
   const skills = jobSkillNames(job).slice(0, 4);
   return `<button class="module-row job-card" type="button" aria-haspopup="dialog" data-job-id="${escapeHtml(job.id)}" aria-label="查看 ${escapeHtml(job.org)} ${escapeHtml(job.title)}">
     <span class="entity-logo ${logo ? "" : "monogram"}">${logo ? `<img src="${logo}" alt="${escapeHtml(job.org)}">` : `<b>${escapeHtml(job.org.slice(0, 1))}</b>`}</span>
     <div class="module-row-main"><b>${escapeHtml(job.title)}</b><span>${escapeHtml(job.org)} · ${escapeHtml(location)} · ${escapeHtml(job.recruitmentType || "招聘")} · ${escapeHtml(jobSalary(job))}</span><small>${escapeHtml(job.industry || job.category || "行业待核验")} · ${jobDegree(job)}${skills.length ? ` · ${escapeHtml(skills.join(" / "))}` : ""}</small></div>
-    <em>${profileIsReset ? "待匹配" : "查看"}</em><span class="row-action" aria-hidden="true"><i data-lucide="arrow-up-right"></i></span>
+    <em>${escapeHtml(matchNote || (profileIsReset ? "待匹配" : "查看"))}</em><span class="row-action" aria-hidden="true"><i data-lucide="arrow-up-right"></i></span>
   </button>`;
 };
 
@@ -2216,7 +2272,7 @@ const programCatalogRow = (program, university) => {
     <em>${program.ieltsOverall ? `IELTS ${program.ieltsOverall}` : "语言待核验"}</em><span class="row-action" aria-hidden="true"><i data-lucide="arrow-up-right"></i></span>
   </button>`;
 };
-const unifiedProgramRow = (program, university) => {
+const unifiedProgramRow = (program, university, matchNote = "") => {
   const school = university?.nameZh || program.schoolZh || "学校待补充";
   const ielts = catalogueIelts(program);
   const discipline = ABROAD_DISCIPLINE_LABELS[program.discipline] || program.discipline || "方向待核验";
@@ -2225,7 +2281,7 @@ const unifiedProgramRow = (program, university) => {
   return `<button class="module-row program-card catalogue-program-card" type="button" aria-haspopup="dialog" data-program-id="${escapeHtml(program.id)}" aria-label="查看 ${escapeHtml(school)} ${escapeHtml(program.titleZh || program.titleEn)}">
     <span class="entity-logo monogram"><b>${escapeHtml(school.slice(0, 1))}</b></span>
     <div class="module-row-main"><b>${escapeHtml(program.titleZh || program.titleEn)}</b><span>${escapeHtml(school)} · ${escapeHtml(discipline)}</span><small>${escapeHtml(program.country || countryLabel(university?.countryCode))} · ${escapeHtml(tuition)} · ${escapeHtml(duration)}${ielts ? ` · IELTS ${escapeHtml(ielts)}` : ""}</small></div>
-    <em>${escapeHtml(catalogueStatus(program))}</em><span class="row-action" aria-hidden="true"><i data-lucide="arrow-up-right"></i></span>
+    <em>${escapeHtml(matchNote || catalogueStatus(program))}</em><span class="row-action" aria-hidden="true"><i data-lucide="arrow-up-right"></i></span>
   </button>`;
 };
 
@@ -2236,6 +2292,642 @@ const universityCatalogRow = (university) => {
     <div class="module-row-main"><b>${escapeHtml(university.nameZh)}</b><span>${escapeHtml(university.nameEn)}</span><small>${countryLabel(university.countryCode)} · ${escapeHtml(university.city || "")} · ${escapeHtml(university.qsBand || "QS 待核验")}</small></div>
     <em>学校</em><span class="row-action" aria-hidden="true"><i data-lucide="arrow-up-right"></i></span>
   </button>`;
+};
+
+const recommendationTokens = (value = "") => {
+  const text = String(value || "").normalize("NFKC").toLowerCase();
+  const tokens = new Set((text.match(/[a-z][a-z0-9+#.-]{1,}/g) || []).filter((token) => token.length >= 2));
+  (text.match(/[\u4e00-\u9fff]{2,}/g) || []).forEach((chunk) => {
+    if (chunk.length <= 6) tokens.add(chunk);
+    for (let index = 0; index < chunk.length - 1; index += 1) tokens.add(chunk.slice(index, index + 2));
+  });
+  return tokens;
+};
+const recommendationTokenOverlap = (left, right) => {
+  let count = 0;
+  left.forEach((token) => {
+    if (token.length >= 2 && right.has(token)) count += 1;
+  });
+  return count;
+};
+const recommendationRoleName = (value = "") => String(value || "")
+  .replace(/\s*·\s*(?:19|20)\d{2}.*$/, "")
+  .replace(/^(?:时间|角色)\s*[:：]\s*/, "")
+  .trim();
+const recommendationContext = () => {
+  const source = profileDraft || profileBasics || resumeProfileHints || {};
+  const evidence = typeof allEvidenceRecords === "function" ? allEvidenceRecords() : [];
+  const evidenceRoles = evidence
+    .filter((item) => item.type === "实习实践" || item.type === "项目")
+    .map((item) => recommendationRoleName(item.role))
+    .filter(Boolean);
+  const targetRoles = [...new Set([...(resumeProfileHints?.targetRoles || []), ...evidenceRoles])].filter(Boolean).slice(0, 10);
+  const selectedSkills = [...selectedProfileSkills.values()].map((skill) => skill.name);
+  const evidenceSkills = evidence.flatMap((item) => item.suggestedSkills || []);
+  const skills = [...new Set([
+    ...(profileDraft?.skills || []),
+    ...selectedSkills,
+    ...(resumeProfileHints?.skills || []),
+    ...evidenceSkills
+  ].filter(Boolean))];
+  const evidenceText = [
+    resumeProfileHints?.evidenceText || "",
+    ...evidence.map((item) => `${item.type || ""} ${item.title || ""} ${item.role || ""} ${item.action || ""}`)
+  ].join("\n").slice(0, 6000);
+  const major = source.major || "";
+  const majorInfo = profileMajorInfo(major);
+  return {
+    major,
+    majorInfo,
+    family: majorInfo?.family || "",
+    grade: source.grade || "",
+    graduation: source.graduation || "",
+    degree: source.degree || "",
+    targetRoles,
+    skills,
+    evidence,
+    evidenceText,
+    hasData: Boolean(major || targetRoles.length || skills.length || evidence.length)
+  };
+};
+const recommendationContextKey = (context, scope) => JSON.stringify([
+  scope,
+  context.major,
+  context.family,
+  context.targetRoles,
+  context.skills,
+  context.evidenceText.slice(0, 800)
+]);
+const jobRecommendationCache = new Map();
+const recommendJobs = (limit = 4) => {
+  const context = recommendationContext();
+  const key = recommendationContextKey(context, "jobs");
+  let result = jobRecommendationCache.get(key);
+  if (!result) {
+    const profileSkillNames = new Set(context.skills.map((skill) => profileCourseKey(skill)));
+    const majorTokens = recommendationTokens(`${context.major} ${context.majorInfo?.category || ""}`);
+    const roleSignals = context.targetRoles.map((role) => ({ role, tokens: recommendationTokens(role) }));
+    const rows = CATALOG.jobs.map((job) => {
+      const title = String(job.title || "");
+      const titleKey = profileCourseKey(title);
+      const titleTokens = recommendationTokens(title);
+      let score = 0;
+      const reasons = [];
+      let roleHit = "";
+      roleSignals.forEach(({ role, tokens }) => {
+        const roleKey = profileCourseKey(role);
+        const overlap = recommendationTokenOverlap(tokens, titleTokens);
+        if ((roleKey && (titleKey.includes(roleKey) || roleKey.includes(titleKey))) || overlap >= 2) {
+          score = Math.max(score, 38 + Math.min(12, overlap * 4));
+          roleHit = roleHit || role;
+        }
+      });
+      if (roleHit) reasons.push(`简历岗位：${roleHit}`);
+      const skills = jobSkillNames(job);
+      const skillHits = skills.filter((skill) => profileSkillNames.has(profileCourseKey(skill)));
+      if (skillHits.length) {
+        score += Math.min(24, skillHits.length * 8);
+        reasons.push(`技能命中：${skillHits.slice(0, 2).join(" / ")}`);
+      }
+      if (context.family && (job.majors || []).includes(context.family)) {
+        score += 16;
+        reasons.push("专业方向匹配");
+      }
+      const jobTokens = recommendationTokens(`${job.title} ${job.category || ""} ${job.subCategory || ""} ${jobSearchText(job)}`);
+      const majorOverlap = recommendationTokenOverlap(majorTokens, jobTokens);
+      if (majorOverlap >= 2) score += Math.min(12, majorOverlap * 2);
+      return { job, score: Math.min(98, score), reasons };
+    });
+    const personalized = context.hasData && rows.some((item) => item.score > 0);
+    rows.sort((left, right) => right.score - left.score || Number(right.job.salary?.monthlyMax || 0) - Number(left.job.salary?.monthlyMax || 0));
+    result = {
+      context,
+      personalized,
+      items: rows.slice(0, Math.max(limit, 4))
+    };
+    jobRecommendationCache.set(key, result);
+  }
+  return { ...result, items: result.items.slice(0, limit) };
+};
+const ABROAD_FAMILY_DISCIPLINES = {
+  cs: ["cs_ai", "data_ba", "ee_info"],
+  math_phys: ["data_ba", "cs_ai", "econ_fin"],
+  chinese_hist: ["edu_hum_soc", "media_art_design"],
+  econ_fin: ["econ_fin", "data_ba", "mgmt_mkt"],
+  mgmt_acct: ["mgmt_mkt", "data_ba", "econ_fin"],
+  law_pub: ["law_policy"],
+  med_pharm: ["med_ph_pharm"],
+  mech_aero: ["mech_robo", "ee_info"],
+  mat_chem: ["mat_chem_bio"],
+  env_energy: ["civil_arch_env", "mat_chem_bio"],
+  civil_geo: ["civil_arch_env"],
+  bio_agri: ["mat_chem_bio"],
+  fl_trans: ["edu_hum_soc"],
+  media_art: ["media_art_design"],
+  edu_psych: ["edu_hum_soc"],
+  ee_auto: ["ee_info", "mech_robo"]
+};
+const ABROAD_INTEREST_RULES = [
+  ["cs_ai", /人工智能|机器学习|深度学习|大模型|算法|计算机|编程|python|pytorch/i],
+  ["data_ba", /数学建模|统计|数据分析|商业分析|量化|运筹|数据库|sql|数据科学/i],
+  ["econ_fin", /金融|投资|证券|基金|会计|审计|经济|税务|保险/i],
+  ["mgmt_mkt", /市场|营销|运营|品牌|管理|供应链|电商|用户增长/i],
+  ["law_policy", /法学|法律|合规|公共政策|知识产权|国际关系/i],
+  ["med_ph_pharm", /医学|临床|药学|护理|公共卫生|康复/i],
+  ["mech_robo", /机械|机器人|自动化|车辆|模具|智能制造/i],
+  ["ee_info", /电子|电气|通信|信号|微电子|嵌入式|硬件/i],
+  ["civil_arch_env", /土木|建筑|城乡规划|环境|能源|双碳|交通/i],
+  ["mat_chem_bio", /材料|化学|化工|生物|食品|生命科学/i],
+  ["media_art_design", /传媒|新闻|传播|设计|视觉|广告|影视|艺术/i],
+  ["edu_hum_soc", /教育|心理|文学|语言|翻译|历史|哲学|文化/i]
+];
+let unifiedAdviceProgramsCache = null;
+const unifiedAdvicePrograms = () => {
+  if (unifiedAdviceProgramsCache) return unifiedAdviceProgramsCache;
+  const byId = new Map();
+  CATALOG.programs.filter((program) => !program.wechatKey).forEach((program) => {
+    byId.set(program.id, { program, university: UNIVERSITY_BY_ID.get(program.universityId) });
+  });
+  CATALOGUE_PROGRAMS.forEach((program) => {
+    if (byId.has(program.id)) return;
+    byId.set(program.id, {
+      program,
+      university: UNIVERSITY_BY_ID.get(program.universityId) || {
+        nameZh: program.schoolZh || "学校待补充",
+        nameEn: program.schoolEn || "",
+        countryCode: program.countryCode || "",
+        region: program.region || ""
+      }
+    });
+  });
+  unifiedAdviceProgramsCache = [...byId.values()];
+  return unifiedAdviceProgramsCache;
+};
+const inferAbroadInterests = (text = "") => {
+  const value = String(text || "");
+  return new Set(ABROAD_INTEREST_RULES.filter(([, pattern]) => pattern.test(value)).map(([discipline]) => discipline));
+};
+const abroadRecommendationCache = new Map();
+const recommendAbroadPrograms = (limit = 4) => {
+  const context = recommendationContext();
+  const key = recommendationContextKey(context, "abroad");
+  let result = abroadRecommendationCache.get(key);
+  if (!result) {
+    const preferred = new Set(ABROAD_FAMILY_DISCIPLINES[context.family] || []);
+    const interests = inferAbroadInterests(`${context.major} ${context.evidenceText} ${context.skills.join(" ")}`);
+    const majorTokens = recommendationTokens(`${context.major} ${context.majorInfo?.category || ""}`);
+    const rows = unifiedAdvicePrograms().map(({ program, university }) => {
+      const text = [
+        program.titleZh, program.titleEn, program.schoolZh, university?.nameZh,
+        ABROAD_DISCIPLINE_LABELS[program.discipline], program.overview, program.cscseMajor,
+        ...(program.coreModules || [])
+      ].filter(Boolean).join(" ");
+      let score = 0;
+      const reasons = [];
+      if (preferred.has(program.discipline)) {
+        score += 38;
+        reasons.push("专业方向匹配");
+      }
+      if (interests.has(program.discipline)) {
+        score += 24;
+        reasons.push("经历/竞赛相关");
+      }
+      const overlap = recommendationTokenOverlap(majorTokens, recommendationTokens(text));
+      if (overlap >= 2) {
+        score += Math.min(18, overlap * 2);
+        reasons.push("课程背景吻合");
+      }
+      if (!program.isSuspended && !/暂停|停办|停招/.test(program.status || "")) score += 8;
+      const deadline = programDeadline(program) || program.deadline || "";
+      const deadlineTime = Date.parse(`${deadline}T23:59:59+08:00`);
+      if (Number.isFinite(deadlineTime) && deadlineTime >= Date.now()) score += 4;
+      return { program, university, score: Math.min(98, score), reasons };
+    });
+    const activeRows = rows.filter((item) => !item.program.isSuspended && !/暂停|停办|停招/.test(item.program.status || ""));
+    const pool = activeRows.length ? activeRows : rows;
+    const personalized = context.hasData && pool.some((item) => item.score > 0);
+    pool.sort((left, right) => right.score - left.score || String(programDeadline(right.program) || "").localeCompare(String(programDeadline(left.program) || "")));
+    result = {
+      context,
+      personalized,
+      items: pool.slice(0, Math.max(limit, 4))
+    };
+    abroadRecommendationCache.set(key, result);
+  }
+  return { ...result, items: result.items.slice(0, limit) };
+};
+const recommendationTagsMarkup = (context) => {
+  const tags = [
+    context.major ? `专业：${context.major}` : "",
+    context.targetRoles[0] ? `岗位：${context.targetRoles[0]}` : "",
+    ...context.skills.slice(0, 3)
+  ].filter(Boolean).slice(0, 6);
+  return tags.length ? `<div class="recommendation-tags">${tags.map((tag) => `<span class="skill-chip">${escapeHtml(tag)}</span>`).join("")}</div>` : "";
+};
+const jobRecommendationMarkup = () => {
+  const result = recommendJobs(3);
+  return `<section class="module-panel recommendation-panel" data-library-recommendation="jobs">
+    <div class="panel-top"><div><span>RESUME MATCH</span><h2>${result.personalized ? "根据你的简历推荐岗位" : "岗位推荐"}</h2></div><span class="status-pill ${result.personalized ? "green" : ""}">${result.personalized ? "已按简历匹配" : "待导入简历"}</span></div>
+    <p class="recommendation-copy">${result.personalized ? "从简历识别的岗位名称、技能与专业方向生成，优先展示值得先看的岗位。" : "导入简历或补全档案后，会按岗位名称、技能与专业生成定向推荐；当前先展示可浏览岗位。"}</p>
+    ${recommendationTagsMarkup(result.context)}
+    <div class="recommendation-list">${result.items.map((item) => jobCatalogRow(item.job, item.score ? `匹配 ${item.score}` : "")).join("")}</div>
+  </section>`;
+};
+const abroadRecommendationMarkup = () => {
+  const result = recommendAbroadPrograms(3);
+  return `<section class="module-panel recommendation-panel" data-library-recommendation="abroad">
+    <div class="panel-top"><div><span>STUDY MATCH</span><h2>${result.personalized ? "根据专业与经历推荐项目" : "留学项目推荐"}</h2></div><span class="status-pill ${result.personalized ? "green" : ""}">${result.personalized ? "已按档案匹配" : "待导入简历"}</span></div>
+    <p class="recommendation-copy">${result.personalized ? "结合专业方向、课程背景、竞赛与项目经历排序；仍可查看全部项目并使用原筛选。" : "导入简历或补全档案后，会结合专业与竞赛、项目经历筛选；当前仍可浏览全部项目。"}</p>
+    ${recommendationTagsMarkup(result.context)}
+    <div class="recommendation-list">${result.items.map((item) => unifiedProgramRow(item.program, item.university, item.score ? `匹配 ${item.score}` : "")).join("")}</div>
+  </section>`;
+};
+const PROFILE_GRADE_NUMBER = { 大一: 1, 大二: 2, 大三: 3, 大四: 4 };
+const thirdSaturdayOfDecember = (year) => {
+  const first = new Date(year, 11, 1);
+  const offset = first.getDay() === 6 ? 0 : 6 - first.getDay();
+  return new Date(year, 11, 1 + offset + 14, 23, 59, 59);
+};
+const profileTimeContext = () => {
+  const source = profileDraft || profileBasics || resumeProfileHints || {};
+  const now = new Date();
+  const academicStartYear = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+  let grade = source.grade || "";
+  let graduationYear = Number(String(source.graduation || "").slice(0, 4)) || 0;
+  if (!graduationYear && PROFILE_GRADE_NUMBER[grade]) graduationYear = academicStartYear + (5 - PROFILE_GRADE_NUMBER[grade]);
+  if (!grade && graduationYear) {
+    const diff = graduationYear - now.getFullYear();
+    grade = diff >= 4 ? "大一" : diff === 3 ? "大二" : diff === 2 ? "大三" : diff === 1 ? "大四" : "已毕业";
+  }
+  return {
+    grade: grade || "大三",
+    gradeKnown: Boolean(grade || graduationYear),
+    graduationYear: graduationYear || academicStartYear + 2
+  };
+};
+const pathDateText = (date) => `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")}`;
+const pathMonthText = (date) => `${date.getFullYear()} · ${date.getMonth() + 1} 月`;
+const pathDaysLeft = (date) => {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const target = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  return Math.max(0, Math.round((target - today) / 86400000));
+};
+const pathTiming = (key) => {
+  const now = new Date();
+  const time = profileTimeContext();
+  const grade = time.grade;
+  const graduationYear = time.graduationYear;
+  if (key === "baoyan") {
+    const applicationYear = graduationYear - 1;
+    const campStart = new Date(applicationYear, 4, 1, 23, 59, 59);
+    const systemStart = new Date(applicationYear, 8, 1, 23, 59, 59);
+    const systemEnd = new Date(applicationYear, 9, 25, 23, 59, 59);
+    if (now > systemEnd) {
+      return {
+        closed: true, days: 0, event: "推免主流程已结束", window: `${applicationYear} 推免已结束`,
+        stage: "不可行", sourceLabel: "推免服务系统年度窗口",
+        copy: `${grade}阶段已错过 ${graduationYear} 届推免主流程，保研不再作为当前可执行路线。建议把精力转向就业、考研或留学。`
+      };
+    }
+    const target = now < campStart ? campStart : now < systemStart ? systemStart : systemEnd;
+    const event = now < campStart ? "夏令营报名" : now < systemStart ? "推免资格确认" : "推免服务系统填报";
+    return {
+      closed: false, days: pathDaysLeft(target), event, window: pathMonthText(target),
+      stage: grade, sourceLabel: "推免服务系统年度窗口",
+      copy: `当前按 ${grade} / ${graduationYear} 届计算，最近节点是${event}。排名、英语与科研竞赛材料需要提前准备。`
+    };
+  }
+  if (key === "exam") {
+    const examYear = graduationYear - 1;
+    let examDate = thirdSaturdayOfDecember(examYear);
+    if (examYear === 2026) examDate = new Date(2026, 11, 19, 23, 59, 59);
+    const examEnd = new Date(examDate.getFullYear(), examDate.getMonth(), examDate.getDate() + 1, 23, 59, 59);
+    const reviewEnd = new Date(graduationYear, 3, 30, 23, 59, 59);
+    if (now > examEnd && now <= reviewEnd) {
+      return {
+        closed: false, days: pathDaysLeft(reviewEnd), event: "复试与调剂准备",
+        window: `${graduationYear} · 3–4 月`, stage: grade,
+        sourceLabel: "2027 研考日程：初试 2026.12.19–20；其他年级按 12 月第三个周六估算",
+        copy: `${grade}阶段初试已结束，下一步转向复试、调剂材料与导师沟通。`
+      };
+    }
+    const target = now <= examEnd ? examDate : thirdSaturdayOfDecember(graduationYear);
+    const event = now <= examEnd ? "考研初试" : "下一周期初试";
+    return {
+      closed: false, days: pathDaysLeft(target), event, window: pathMonthText(target), stage: grade,
+      sourceLabel: examYear === 2026 ? "研招网 2027 研考日程：2026.12.19–20" : "按近年 12 月第三个周末估算，以当年公告为准",
+      copy: `${grade}阶段按 ${graduationYear} 届计算，最近硬节点是${event}。先锁定院校与专业课，再倒排复习节奏。`
+    };
+  }
+  if (key === "abroad") {
+    const start = new Date(graduationYear - 1, 8, 1, 23, 59, 59);
+    const mainEnd = new Date(graduationYear, 1, 28, 23, 59, 59);
+    const finalDate = new Date(graduationYear, 5, 30, 23, 59, 59);
+    let target = start;
+    let event = "网申主轮开启";
+    if (now >= start && now <= mainEnd) {
+      target = mainEnd;
+      event = "网申主轮截止";
+    } else if (now > mainEnd && now <= finalDate) {
+      target = finalDate;
+      event = "春季补申与滚动录取";
+    }
+    const closed = now > finalDate;
+    return {
+      closed, days: closed ? 0 : pathDaysLeft(target), event, window: pathMonthText(target), stage: grade,
+      sourceLabel: "按目标入学年份估算，具体轮次以项目官网为准",
+      copy: closed
+        ? `${grade}阶段对应的 ${graduationYear} 入学申请周期已结束，可准备下一申请季。`
+        : `${grade}阶段按 ${graduationYear} 入学季计算，先筛选仍开放且匹配先修要求的项目。`
+    };
+  }
+  let target;
+  let event;
+  const gradeNumber = PROFILE_GRADE_NUMBER[grade] || 3;
+  if (gradeNumber >= 4) {
+    const springEnd = new Date(graduationYear, 2, 31, 23, 59, 59);
+    const finalDate = new Date(graduationYear, 5, 30, 23, 59, 59);
+    if (now <= springEnd) {
+      target = springEnd;
+      event = "春招补录与补投";
+    } else if (now <= finalDate) {
+      target = finalDate;
+      event = "离校前补投";
+    } else {
+      return {
+        closed: true, days: 0, event: "校招主周期已结束", window: `${graduationYear} 届校招已结束`, stage: grade,
+        sourceLabel: "按毕业届别与常规校招节奏估算",
+        copy: `${grade}阶段对应的 ${graduationYear} 届校招主周期已经结束，可以准备下一目标或先积累实践经历。`
+      };
+    }
+  } else {
+    target = new Date(now.getFullYear(), 2, 31, 23, 59, 59);
+    if (target < now) target = new Date(now.getFullYear() + 1, 2, 31, 23, 59, 59);
+    event = gradeNumber <= 2 ? "日常/暑期实习投递" : "暑期实习投递";
+  }
+  return {
+    closed: false, days: pathDaysLeft(target), event, window: pathMonthText(target), stage: grade,
+    sourceLabel: "按毕业届别与常规校招节奏估算",
+    copy: `${grade}阶段先看可展示的项目和实习证据，再把经历按目标岗位 JD 对齐。`
+  };
+};
+const pathRecommendation = (key) => {
+  if (key === "abroad") {
+    const result = recommendAbroadPrograms(3);
+    const top = result.items[0];
+    return {
+      next: top ? "去留学库挑选 3 个匹配项目" : "去留学库建立冲稳保清单",
+      nextNote: top
+        ? `优先看 ${top.university?.nameZh || top.program.schoolZh || "匹配院校"} · ${top.program.titleZh || top.program.titleEn || "匹配项目"}，点击加入成长路线`
+        : "打开留学库查看项目并加入成长路线"
+    };
+  }
+  if (key === "job") {
+    const result = recommendJobs(3);
+    const top = result.items[0];
+    return {
+      next: top ? `去岗位库匹配 ${top.job.title}` : "去岗位库挑选目标岗位",
+      nextNote: top
+        ? `首选 ${top.job.org} · ${top.job.title}${top.score ? `（匹配 ${top.score}）` : ""}，点击加入成长路线`
+        : "打开岗位库查看岗位并加入成长路线"
+    };
+  }
+  if (key === "exam") {
+    return {
+      next: "建立 3 所目标院校择校对比",
+      nextNote: "冲 / 稳 / 保各 1 所，核对专业目录、复试线与考试科目，点击加入成长路线"
+    };
+  }
+  const evidence = recommendationContext().evidence;
+  const competitionCount = evidence.filter((item) => item.type === "竞赛").length;
+  return {
+    next: "核对排名、推免资格并整理奖项",
+    nextNote: `已识别 ${competitionCount} 段竞赛经历；补齐奖项证书、科研证明与排名材料，点击加入成长路线`
+  };
+};
+const getPathScenario = (key) => {
+  const base = PATH_DIAGNOSIS[key];
+  const timing = pathTiming(key);
+  const recommendation = pathRecommendation(key);
+  const context = recommendationContext();
+  const score = timing.closed || !context.hasData
+    ? "—"
+    : String(Math.min(96, Number(base.score || 0) + (context.evidence.length ? 4 : 0) + (context.skills.length ? 2 : 0)));
+  return {
+    ...base,
+    ...timing,
+    score,
+    title: timing.closed ? `${base.label}路线当前不可行` : base.title,
+    copy: `${timing.copy}${timing.sourceLabel ? ` 口径：${timing.sourceLabel}。` : ""}`,
+    next: recommendation.next,
+    nextNote: recommendation.nextNote,
+    nextPage: "roadmap",
+    deadline: timing.event,
+    deadlineNote: timing.closed ? timing.window : `${timing.window} · 剩 ${timing.days} 天`
+  };
+};
+const pathCardMarkup = (key) => {
+  const scenario = getPathScenario(key);
+  const meta = {
+    abroad: ["均分 · 语言 · 背景经历", "violet"],
+    job: ["实习 · 项目 · 作品", "blue"],
+    baoyan: ["排名 · 绩点 · 科研", "green"],
+    exam: ["择校 · 科目 · 复试", "amber"]
+  }[key];
+  const active = selectedPaths.has(key);
+  return `<button class="path-choice ${active ? "active" : ""} ${scenario.closed ? "unavailable" : ""}" type="button" data-path-choice="${key}" data-tone="${meta[1]}" aria-pressed="${active}" ${scenario.closed ? 'disabled aria-disabled="true"' : ""}>
+    <span class="path-mark ${meta[1]}"></span><b>${escapeHtml(scenario.label)}</b><em>${scenario.closed ? "不可行" : `${scenario.days} 天`}</em><p>${escapeHtml(meta[0])}</p><small>${escapeHtml(scenario.event)}</small>
+  </button>`;
+};
+const pathTimelineMarkup = (keys) => {
+  const dates = keys
+    .map((key) => ({ key, scenario: getPathScenario(key) }))
+    .sort((left, right) => {
+      if (left.scenario.closed !== right.scenario.closed) return left.scenario.closed ? 1 : -1;
+      return left.scenario.days - right.scenario.days;
+    });
+  if (!dates.length) return `<div class="mini-timeline"><div><i></i><span><b>尚未选择路径</b><small>先选择至少一条关注路线</small></span></div></div>`;
+  return `<div class="mini-timeline">${dates.map(({ scenario }, index) => `<div class="${index === 0 ? "done" : ""}"><i></i><span><b>${escapeHtml(scenario.label)} · ${escapeHtml(scenario.event)}</b><small>${scenario.closed ? escapeHtml(scenario.window) : `${escapeHtml(scenario.window)} · 剩 ${scenario.days} 天`}</small></span></div>`).join("")}</div>`;
+};
+const roadmapRouteOrder = () => {
+  const available = [...selectedPaths].filter((key) => !getPathScenario(key).closed);
+  if (!available.length) return [];
+  const focused = roadmapFocusRoute && available.includes(roadmapFocusRoute) ? roadmapFocusRoute : "";
+  const primary = available.includes(primaryPath) ? primaryPath : available[0];
+  return [...new Set([focused, primary, ...available].filter(Boolean))];
+};
+const roadmapTasksFor = (key, scenario) => {
+  const context = recommendationContext();
+  const tasks = [];
+  if (key === "job") {
+    const result = recommendJobs(3);
+    const top = result.items[0];
+    const topSkills = top ? jobSkillNames(top.job).slice(0, 6) : [];
+    const missingSkills = topSkills.filter((skill) => !context.skills.some((item) => profileCourseKey(item) === profileCourseKey(skill))).slice(0, 2);
+    tasks.push(
+      {
+        id: "job:target",
+        title: top ? `锁定主投岗位：${top.job.org} · ${top.job.title}` : "在岗位库锁定 1 个主投岗位",
+        detail: top?.reasons?.join(" · ") || "按岗位名称、技能与专业方向先做定向推荐。",
+        tag: "本周"
+      },
+      {
+        id: "job:evidence",
+        title: missingSkills.length ? `补齐 ${missingSkills.join("、")} 的作品证据` : "对照 JD 补强 1 项项目或作品证据",
+        detail: missingSkills.length ? "把最缺的技能放进一个可展示的小项目里。" : "优先使用已有课程、项目或实习，不重复造材料。",
+        tag: "2 周内"
+      },
+      {
+        id: "job:shortlist",
+        title: "收藏 3 个梯度岗位并完成简历定向",
+        detail: "冲刺 1 / 匹配 1 / 保底 1，按 JD 调整首屏项目与关键词。",
+        tag: "本周"
+      }
+    );
+  } else if (key === "abroad") {
+    const result = recommendAbroadPrograms(3);
+    const names = result.items.map((item) => `${item.university?.nameZh || item.program.schoolZh || "院校"} · ${item.program.titleZh || item.program.titleEn}`).slice(0, 3);
+    tasks.push(
+      {
+        id: "abroad:shortlist",
+        title: "在留学库锁定冲、稳、保各 1 个项目",
+        detail: names.length ? `优先核对：${names.join("；")}` : "按地区、专业赛道、预算和语言要求筛选。",
+        tag: "本周"
+      },
+      {
+        id: "abroad:requirements",
+        title: "核对语言、先修课与申请材料清单",
+        detail: "先看项目详情中的 IELTS、先修要求、截止日期与留位费政策。",
+        tag: "2 周内"
+      },
+      {
+        id: "abroad:evidence",
+        title: "把最相关的项目或竞赛整理成文书素材",
+        detail: `当前已识别 ${context.evidence.length} 段经历，优先保留能证明专业能力的 2 段。`,
+        tag: "本周"
+      }
+    );
+  } else if (key === "exam") {
+    tasks.push(
+      {
+        id: "exam:schools",
+        title: "建立 3 所目标院校对比（冲 / 稳 / 保）",
+        detail: "在下方填写目标院校，逐一核对专业目录、考试科目、近 3 年复试线与报录比。",
+        tag: "本周"
+      },
+      {
+        id: "exam:syllabus",
+        title: "确认目标专业考试科目与参考书",
+        detail: "以目标院校当年招生简章和研招网目录为准，避免照搬二手经验贴。",
+        tag: "2 周内"
+      },
+      {
+        id: "exam:schedule",
+        title: `按 ${scenario.days} 天倒排复习节奏`,
+        detail: `最近节点：${scenario.event}（${scenario.window}）。先保底一门优势科目，再补短板。`,
+        tag: "持续"
+      }
+    );
+  } else if (key === "baoyan") {
+    const competitionCount = context.evidence.filter((item) => item.type === "竞赛").length;
+    tasks.push(
+      {
+        id: "baoyan:rank",
+        title: "确认专业排名与学院推免资格细则",
+        detail: "核对绩点口径、英语门槛、综测加分与挂科限制。",
+        tag: "本周"
+      },
+      {
+        id: "baoyan:awards",
+        title: "整理竞赛、科研、荣誉与证明材料",
+        detail: `当前已识别 ${competitionCount} 段竞赛经历；补齐证书、截图、来源与个人贡献。`,
+        tag: "本周"
+      },
+      {
+        id: "baoyan:application",
+        title: "按目标学院准备夏令营 / 预推免材料",
+        detail: "把排名、科研兴趣、代表项目和推荐信放在同一份材料包里。",
+        tag: "2 周内"
+      }
+    );
+  }
+  return tasks;
+};
+const examTargetsMarkup = () => `
+  <div class="exam-school-grid" aria-label="考研目标院校">
+    ${["冲刺", "稳妥", "保底"].map((label, index) => `<label><span>${label}</span><input type="text" data-exam-target="${index}" list="exam-school-options" value="${escapeHtml(examTargets[index] || "")}" placeholder="输入或选择学校" autocomplete="off"></label>`).join("")}
+  </div>
+  <datalist id="exam-school-options">${(PROFILE_AUTOCOMPLETE.universities || []).slice(0, 300).map((item) => `<option value="${escapeHtml(item.name)}"></option>`).join("")}</datalist>`;
+const roadmapMarkup = () => {
+  normalizeSelectedPathsForContext();
+  const context = recommendationContext();
+  const time = profileTimeContext();
+  const routes = roadmapRouteOrder();
+  if (!routes.length) {
+    return `<div class="module-page">
+      ${moduleHeader("GROWTH ROADMAP", "选择一条可执行路线", "当前选择的路线已结束或尚未选择，先回到路径与诊断选择一条现实可行方向。")}
+      <section class="module-panel empty-state"><h2>还没有可执行的路线</h2><p>大四阶段保研推免主流程已结束，可以选择就业、考研或留学来生成计划。</p><button class="button primary" data-page="paths">回到路径与诊断</button></section>
+    </div>`;
+  }
+  const routeMarkup = routes.map((key) => {
+    const scenario = getPathScenario(key);
+    const tasks = roadmapTasksFor(key, scenario);
+    if (key === routes[0] && profileIsReset && context.hasData) {
+      tasks.unshift({
+        id: "shared:save-profile",
+        title: "把简历信息保存为完整档案",
+        detail: "补齐课程与技能后，岗位、留学与路径诊断会持续更新。",
+        tag: "优先"
+      });
+    }
+    const openLabel = key === "job" ? "打开岗位库" : key === "abroad" ? "打开留学库" : key === "exam" ? "填写择校" : "整理经历";
+    return `<section class="roadmap-phase roadmap-route-plan ${roadmapFocusRoute === key ? "is-focused" : ""}" data-roadmap-route-plan="${key}" style="--plan-color:${scenario.color || "#205f4d"}">
+      <div class="roadmap-route-head">
+        <div><span>${escapeHtml(scenario.label)} · ${scenario.closed ? "不可行" : `${scenario.days} 天`}</span><h2>${escapeHtml(scenario.next)}</h2><p>${escapeHtml(scenario.nextNote)}</p></div>
+        <button class="button roadmap-route-link" type="button" data-roadmap-open="${key}">${openLabel}</button>
+      </div>
+      ${tasks.map((task) => {
+        const checked = roadmapDone.has(task.id);
+        return `<label class="roadmap-task ${checked ? "done" : ""}"><input type="checkbox" data-roadmap-task="${escapeHtml(task.id)}" ${checked ? "checked" : ""}><span><b>${escapeHtml(task.title)}</b><small>${escapeHtml(task.detail)}</small></span><em>${escapeHtml(task.tag)}</em></label>`;
+      }).join("")}
+      ${key === "exam" ? examTargetsMarkup() : ""}
+    </section>`;
+  }).join("");
+  const tasks = routes.flatMap((key) => roadmapTasksFor(key, getPathScenario(key)));
+  if (profileIsReset && context.hasData) {
+    tasks.unshift({ id: "shared:save-profile" });
+  }
+  const pending = tasks.filter((task) => !roadmapDone.has(task.id)).length;
+  const hours = Number(String((profileDraft || profileBasics || resumeProfileHints || {}).hours || "8").match(/\d+(?:\.\d+)?/)?.[0] || 8);
+  const planned = Math.min(hours, Math.max(0.75, Math.round(pending * 0.75 * 10) / 10));
+  return `<div class="module-page">
+    ${moduleHeader("GROWTH ROADMAP", "我的成长路线", `${time.grade}${context.major ? ` · ${context.major}` : ""} · 按当前路线、年级与可用时间生成`, `<span class="status-pill green" data-roadmap-pending>本周 ${pending} 项</span>`)}
+    <div class="roadmap-summary-band"><span>当前重点</span><b>${escapeHtml(routes.map((key) => getPathScenario(key).label).join(" / "))}</b><small>${escapeHtml(getPathScenario(routes[0]).next)}</small></div>
+    <div class="module-grid roadmap-layout">
+      <section class="module-panel roadmap-list">${routeMarkup}</section>
+      <aside class="module-aside">
+        <span class="aside-kicker">WEEKLY LOAD</span>
+        <div class="big-progress"><b>${hours}h</b><span>本周可投入</span></div>
+        <div class="info-rows compact"><div><span>已安排</span><b>${planned} 小时</b></div><div><span>建议上限</span><b>${Math.min(hours, 6)} 小时</b></div><div><span>优先路径</span><b>${escapeHtml(routes.map((key) => getPathScenario(key).label).join(" / "))}</b></div></div>
+        <button class="button full" data-page="conflict">打开冲突海图 <i data-lucide="arrow-right"></i></button>
+      </aside>
+    </div>
+  </div>`;
+};
+
+const normalizeSelectedPathsForContext = () => {
+  const available = Object.keys(PATH_DIAGNOSIS).filter((key) => !getPathScenario(key).closed);
+  const before = [...selectedPaths];
+  [...selectedPaths].forEach((key) => {
+    if (!available.includes(key)) selectedPaths.delete(key);
+  });
+  if (!selectedPaths.size && before.some((key) => !available.includes(key)) && available.length) {
+    selectedPaths.add(available[0]);
+    primaryPath = available[0];
+  }
+  if (!available.includes(primaryPath)) primaryPath = [...selectedPaths][0] || available[0] || "";
+  return available;
 };
 
 function renderModulePage(page) {
@@ -2369,38 +3061,43 @@ function renderModulePage(page) {
           <div class="panel-top"><div><span>EVIDENCE</span><h2>技能与成果</h2></div><span class="status-pill blue">${previewEvidenceCount} 段经历</span></div>
           <div class="evidence-list">
             <div><i data-lucide="badge-check"></i><span><b>${escapeHtml((profileDraft?.skills || []).slice(0, 4).join("、") || "尚未选择技能")}</b><small>已选择技能 · ${draftSkillCount} 项</small></span></div>
-            ${previewAchievements.map((item) => `<div><i data-lucide="file-check"></i><span><b>${escapeHtml(item.title)}</b><small>${escapeHtml(item.type || "其他")} · ${escapeHtml(item.role || item.action || (item.verified ? "已核验" : "待核对"))}</small></span></div>`).join("")}
+            ${previewAchievements.map((item) => `<div class="evidence-preview-row"><i data-lucide="file-check"></i><span><b>${escapeHtml(item.title)}</b><small>${escapeHtml(item.type || "其他")} · ${escapeHtml(item.role || item.action || (item.verified ? "已核验" : "待核对"))}</small></span><button class="button preview-evidence-edit" type="button" data-preview-evidence-edit="${escapeHtml(item.id)}" aria-label="修改 ${escapeHtml(item.title)}"><i data-lucide="pencil"></i>修改</button></div>`).join("")}
           </div>
         </section>
       </div>
       <div class="confirm-ribbon"><div><b>确认归档后，将用于四条路径诊断</b><span>${profileDraft ? "档案信息已保存，可继续确认归档。" : "当前内容尚未保存，请先返回档案页确认。"}</span></div>${profileDraft ? `<button class="button primary" data-action="confirm-profile">确认归档，去探索路径 <i data-lucide="arrow-right"></i></button>` : `<button class="button primary" data-page="profile">返回保存档案 <i data-lucide="arrow-right"></i></button>`}</div>
     </div>`;
 
-  if (page === "paths") return `
-    <div class="module-page">
-      ${moduleHeader("ROUTE PLANNING", "你正在考虑哪几条路？", "先选择正在考虑的路线，再依据当前诊断完成最值得做的下一步。你可以同时关注多条路径。")}
-      <div class="path-picker-head">
-        <div><span>选择关注路线</span><b>可多选，诊断以当前主路线为准</b></div>
-        <em data-path-selected-count aria-live="polite">已选 1 条</em>
-      </div>
-      <div class="path-grid">
-        <button class="path-choice active" type="button" data-path-choice="abroad" data-tone="violet" aria-pressed="true"><span class="path-mark violet"></span><b>留学</b><em>267 天</em><p>均分 · 语言 · 背景经历</p><small>文书 + 材料窗口</small></button>
-        <button class="path-choice" type="button" data-path-choice="job" data-tone="blue" aria-pressed="false"><span class="path-mark blue"></span><b>就业</b><em>84 天</em><p>实习 · 项目 · 作品</p><small>暑期实习投递</small></button>
-        <button class="path-choice" type="button" data-path-choice="baoyan" data-tone="green" aria-pressed="false"><span class="path-mark green"></span><b>保研</b><em>129 天</em><p>排名 · 绩点 · 科研</p><small>夏令营报名</small></button>
-        <button class="path-choice" type="button" data-path-choice="exam" data-tone="amber" aria-pressed="false"><span class="path-mark amber"></span><b>考研</b><em>312 天</em><p>择校 · 科目 · 复试</p><small>正式报名</small></button>
-      </div>
-      <div class="module-grid diagnosis-layout">
-        <section class="module-panel diagnosis-main">
-          <div class="diagnosis-title"><span data-path-diagnosis-label>留学 · 当前诊断</span><h2 data-path-diagnosis-title>值得保留的方向，但证据还不够</h2></div>
-          <div class="diagnosis-score"><div><b data-path-score>68</b><span>方向匹配</span></div><p data-path-diagnosis-copy>专业背景与目标方向相关；课程和成果证据不足，建议先补一段可写进文书的研究或项目经历。</p></div>
-          <div class="two-point">
-            <button class="path-next-action" type="button" data-page="evidence" data-path-next-action><span>下一步 · 现在做</span><b data-path-next>把《市场营销》课设升级为项目证据</b><small data-path-next-note>预计 40 分钟 · 留学 / 就业共用</small><i data-lucide="arrow-up-right" aria-hidden="true"></i></button>
-            <div class="path-deadline-point"><span>最近硬节点</span><b data-path-deadline>文书 + 材料窗口</b><small data-path-deadline-note>2027.06–08 · 剩 267 天</small></div>
-          </div>
-        </section>
-        <aside class="module-aside"><span class="aside-kicker">NEXT 90 DAYS</span><div class="mini-timeline"><div class="done"><i></i><span><b>补齐课程与技能</b><small>现在</small></span></div><div><i></i><span><b>完成一段项目证据</b><small>2027.01</small></span></div><div><i></i><span><b>确定语言考试计划</b><small>2027.03</small></span></div><div><i></i><span><b>建立 3 个项目对比</b><small>2027.05</small></span></div></div></aside>
-      </div>
-    </div>`;
+  if (page === "paths") {
+    normalizeSelectedPathsForContext();
+    const keys = Object.keys(PATH_DIAGNOSIS);
+    const selected = keys.filter((key) => selectedPaths.has(key));
+    const primary = selectedPaths.has(primaryPath) ? primaryPath : selected[0] || "abroad";
+    const scenario = getPathScenario(primary);
+    const context = recommendationContext();
+    const time = profileTimeContext();
+    const ready = context.hasData;
+    return `
+      <div class="module-page">
+        ${moduleHeader("ROUTE PLANNING", "你正在考虑哪几条路？", "先选择正在考虑的路线，再依据当前年级、档案和经历完成最值得做的下一步。路径节点会自动随年级调整。")}
+        <div class="path-picker-head">
+          <div><span>选择关注路线</span><b>${escapeHtml(time.grade)}${context.major ? ` · ${escapeHtml(context.major)}` : ""} · 可按当前诊断调整主路线</b></div>
+          <em data-path-selected-count aria-live="polite">已选 ${selected.length} 条</em>
+        </div>
+        <div class="path-grid">${keys.map(pathCardMarkup).join("")}</div>
+        <div class="module-grid diagnosis-layout">
+          <section class="module-panel diagnosis-main">
+            <div class="diagnosis-title"><span data-path-diagnosis-label>${escapeHtml(ready ? scenario.label : "等待档案")}</span><h2 data-path-diagnosis-title>${escapeHtml(ready ? scenario.title : "先补齐档案，才能判断这条路径是否适合你")}</h2></div>
+            <div class="diagnosis-score"><div><b data-path-score>${escapeHtml(ready ? scenario.score : "—")}</b><span>方向匹配</span></div><p data-path-diagnosis-copy>${escapeHtml(ready ? scenario.copy : "路径偏好已经保留。补充学校、专业、课程与技能后，系统会重新生成对应诊断。")}</p></div>
+            <div class="two-point">
+              <button class="path-next-action" type="button" data-page="${ready ? "roadmap" : "profile"}" data-roadmap-route="${ready ? primary : ""}" data-path-next-action><span>下一步 · 现在做</span><b data-path-next>${escapeHtml(ready ? scenario.next : "继续完善个人档案")}</b><small data-path-next-note>${escapeHtml(ready ? scenario.nextNote : "当前选择会自动带入首页和后续规划")}</small><i data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+              <div class="path-deadline-point"><span>最近硬节点</span><b data-path-deadline>${escapeHtml(scenario.deadline)}</b><small data-path-deadline-note>${escapeHtml(scenario.deadlineNote)}</small></div>
+            </div>
+          </section>
+          <aside class="module-aside"><span class="aside-kicker">NEXT 90 DAYS</span><div data-path-timeline>${pathTimelineMarkup(selected)}</div></aside>
+        </div>
+      </div>`;
+  }
 
   if (page === "jobs") {
     const state = catalogState.jobs;
@@ -2483,6 +3180,7 @@ function renderModulePage(page) {
     return `<div class="module-page">
       ${libraryCategoryTabs("jobs")}
       ${moduleHeader("CAREER LIBRARY", "岗位库", "按招聘方式、城市和学历筛选真实岗位，查看要求、来源与投递窗口。", `<button class="button primary" data-action="catalog-filter"><i data-lucide="sliders-horizontal"></i>筛选岗位</button>`)}
+      ${jobRecommendationMarkup()}
       <div class="catalog-view-tabs">${viewTabs.map(([key, label]) => `<button class="${state.view === key ? "active" : ""}" data-job-view="${key}" aria-pressed="${state.view === key}">${label}</button>`).join("")}</div>
       ${panel}
     </div>`;
@@ -2650,6 +3348,7 @@ function renderModulePage(page) {
     return `<div class="module-page">
       ${libraryCategoryTabs("abroad")}
       ${moduleHeader("STUDY ABROAD", "留学库", "按地区、专业赛道、预算和语言要求筛选项目，并查看真实录取案例。", `<button class="button primary" data-action="catalog-filter"><i data-lucide="sliders-horizontal"></i>筛选项目</button>`)}
+      ${abroadRecommendationMarkup()}
       <div class="catalog-view-tabs abroad-tabs">${tabs.map(([key, label]) => `<button class="${state.tab === key ? "active" : ""}" data-abroad-tab="${key}" aria-pressed="${state.tab === key}">${label}</button>`).join("")}</div>
       ${panel}
     </div>`;
@@ -2673,35 +3372,19 @@ function renderModulePage(page) {
       </div>
     </div>`;
 
-  if (page === "roadmap" && !profileIsReset) return `
-    <div class="module-page">
-      ${moduleHeader("GROWTH ROADMAP", "我的成长路线", "把目标拆成阶段性动作。先补低门槛、跨路径可复用的能力。", `<span class="status-pill green">本周 3 项</span>`)}
-      <div class="module-grid roadmap-layout">
-        <section class="module-panel roadmap-list">
-          <div class="roadmap-phase"><span>PHASE 01 · 现在</span><h2>把课程变成证据</h2>
-            <label class="roadmap-task done"><input type="checkbox" checked><span><b>补齐课程与技能</b><small>已录入 ${draftCourseCount} 门课程、${draftSkillCount} 项技能</small></span></label>
-            <label class="roadmap-task active"><input type="checkbox"><span><b>把市场营销课设改成项目案例</b><small>预计 40 分钟 · 留学 / 就业共用</small></span><em>本周</em></label>
-            <label class="roadmap-task"><input type="checkbox"><span><b>补充一段可核验的研究经历</b><small>预计 6 小时 · 建议 2 周内完成</small></span></label>
-          </div>
-          <div class="roadmap-phase"><span>PHASE 02 · 2027 春</span><h2>确定方向与窗口</h2>
-            <label class="roadmap-task"><input type="checkbox"><span><b>完成语言或职业能力测评</b><small>确定需要补的真正门槛</small></span></label>
-            <label class="roadmap-task"><input type="checkbox"><span><b>建立 3 个目标项目 / 岗位</b><small>加入冲稳保或岗位目标</small></span></label>
-          </div>
+  if (page === "roadmap") {
+    if (profileDraft || recommendationContext().hasData) return roadmapMarkup();
+    return `
+      <div class="module-page">
+        ${moduleHeader("GROWTH ROADMAP", "尚未生成成长路线", "路线依赖课程、技能和经历的当前状态。先补齐档案，再安排下一步。")}
+        <section class="module-panel empty-state">
+          <span class="empty-state-icon"><i data-lucide="map"></i></span>
+          <h2>没有档案，就不会生成假任务</h2>
+          <p>完成基础信息或导入简历后，系统会按目标路径、年级和可用时间拆分任务。</p>
+          <button class="button primary" data-page="profile">去建立档案 <i data-lucide="arrow-right"></i></button>
         </section>
-        <aside class="module-aside"><span class="aside-kicker">WEEKLY LOAD</span><div class="big-progress"><b>8h</b><span>本周可投入</span></div><div class="info-rows compact"><div><span>已安排</span><b>4.5 小时</b></div><div><span>建议上限</span><b>6 小时</b></div><div><span>优先路径</span><b>留学 / 就业</b></div></div><button class="button full" data-page="conflict">打开冲突海图 <i data-lucide="arrow-right"></i></button></aside>
-      </div>
-    </div>`;
-
-  if (page === "roadmap" && profileIsReset) return `
-    <div class="module-page">
-      ${moduleHeader("GROWTH ROADMAP", "尚未生成成长路线", "路线依赖课程、技能和经历的当前状态。先补齐档案，再安排下一步。")}
-      <section class="module-panel empty-state">
-        <span class="empty-state-icon"><i data-lucide="map"></i></span>
-        <h2>没有档案，就不会生成假任务</h2>
-        <p>完成基础信息后，系统会按目标路径和可用时间拆分任务，并同步到首页的本周重点。</p>
-        <button class="button primary" data-page="profile">去建立档案 <i data-lucide="arrow-right"></i></button>
-      </section>
-    </div>`;
+      </div>`;
+  }
 
   if (page === "intel") return `
     <div class="module-page">
@@ -2893,6 +3576,18 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   const syncHomeState = () => {
+    normalizeSelectedPathsForContext();
+    Object.keys(routeData).forEach((key) => {
+      const scenario = getPathScenario(key);
+      Object.assign(routeData[key], {
+        days: scenario.days,
+        event: scenario.event,
+        window: scenario.window,
+        note: scenario.copy,
+        next: scenario.next,
+        closed: scenario.closed
+      });
+    });
     const setText = (selector, value) => {
       document.querySelectorAll(selector).forEach((node) => {
         node.textContent = value;
@@ -2957,6 +3652,12 @@ document.addEventListener("DOMContentLoaded", () => {
         </span>` : "";
       const preview = card.querySelector("[data-route-preview]");
       const base = card.querySelector("[data-route-base]");
+      const cardDays = card.querySelector(":scope > b");
+      const cardEvent = card.querySelector(":scope > em");
+      card.classList.toggle("is-closed", Boolean(item.closed));
+      card.setAttribute("aria-disabled", String(Boolean(item.closed)));
+      if (cardDays) cardDays.textContent = item.closed ? "不可行" : `${item.days} 天`;
+      if (cardEvent) cardEvent.textContent = item.event;
       if (base) base.innerHTML = `
         <span><small>路径匹配</small><b>${match}</b></span>
         <span><small>可复用证据</small><b>${evidence}</b></span>
@@ -2970,7 +3671,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <em>${escapeHtml(item.macroNote)}</em>
             ${trend}
           </span>
-          <span class="route-metric"><small>剩余窗口</small><b>${item.days} 天</b><em>${escapeHtml(item.event)}</em></span>
+          <span class="route-metric"><small>剩余窗口</small><b>${item.closed ? "不可行" : `${item.days} 天`}</b><em>${escapeHtml(item.event)}</em></span>
           <span class="route-metric"><small>路径匹配</small><b>${match}</b><em>${matchNote}</em></span>
           <span class="route-metric"><small>${escapeHtml(item.secondaryLabel)}</small><b>${escapeHtml(item.secondaryValue)}</b><em>${escapeHtml(item.secondaryNote)}</em></span>
           <span class="route-metric"><small>可复用证据</small><b>${evidence}</b><em>项目 / 课程 / 实习</em></span>
@@ -3010,7 +3711,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     setText("[data-current-route]", data.label);
-    setText("[data-current-days]", data.days);
+    setText("[data-current-days]", data.closed ? "—" : data.days);
     setText("[data-current-deadline]", data.event);
     setText("[data-current-note]", profileIsReset ? "档案尚未建立。先补齐学校、专业、课程与技能，路径诊断会自动更新。" : data.note);
     document.querySelectorAll("[data-path-shortcut]").forEach((button) => {
@@ -3020,7 +3721,7 @@ document.addEventListener("DOMContentLoaded", () => {
       bar.style.width = profileIsReset ? "0%" : profileDraft ? "100%" : "57%";
     });
     if (deadline) {
-      deadline.querySelector("strong").innerHTML = `${data.days}<small>天</small>`;
+      deadline.querySelector("strong").innerHTML = data.closed ? "—" : `${data.days}<small>天</small>`;
       deadline.querySelector("b").textContent = data.event;
       deadline.querySelector("em").textContent = data.window;
       deadline.style.setProperty("--route-color", data.color);
@@ -3031,6 +3732,10 @@ document.addEventListener("DOMContentLoaded", () => {
   routeItems.forEach((item) => {
     item.addEventListener("click", () => {
       const key = item.dataset.route;
+      if (getPathScenario(key).closed) {
+        showToast("当前年级已错过这条路线的主流程，请选择其他路线。");
+        return;
+      }
       if (selectedPaths.has(key)) selectedPaths.delete(key);
       else {
         selectedPaths.add(key);
@@ -3534,6 +4239,20 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         if (!importedTypes.includes(type)) importedTypes.push(type);
       });
+      const importedContext = parsedEntries.map((entry) => `${entry.type} ${entry.title} ${entry.role} ${entry.action}`).join("\n");
+      resumeProfileHints = {
+        school: parsed.school || resumeProfileHints?.school || "",
+        major: parsed.major || resumeProfileHints?.major || "",
+        grade: parsed.grade || resumeProfileHints?.grade || "",
+        graduation: parsed.graduation || resumeProfileHints?.graduation || "",
+        degree: parsed.degree || resumeProfileHints?.degree || "",
+        birthday: parsed.birthday || resumeProfileHints?.birthday || "",
+        hours: parsed.hours || resumeProfileHints?.hours || "",
+        targetRoles: [...new Set([...(parsed.targetRoles || []), ...(resumeProfileHints?.targetRoles || [])])].slice(0, 10),
+        skills: detectEvidenceSkills(`${parsed.targetRoles?.join(" ") || ""} ${importedContext}`),
+        evidenceText: maskEvidenceText(importedContext).slice(0, 4000)
+      };
+      resumeFormPending = true;
       evidenceSaved = evidenceItems.some((item) => item.verified);
       syncProfileCompleteness();
       const missing = ["school", "major", "degree", "graduation"]
@@ -4477,18 +5196,33 @@ document.addEventListener("DOMContentLoaded", () => {
         moduleView.querySelectorAll("[data-profile-form] input, [data-profile-form] select").forEach((control) => {
           control.value = profileBasics[control.name] || "";
         });
+        if (profileDirty && resumeFormPending) restoreResumeHintsToForm();
         syncProfileCompleteness();
       } else {
         clearProfileDisplay();
+        if (resumeFormPending) restoreResumeHintsToForm();
+        syncProfileCompleteness();
       }
       syncProfileChoiceUI();
     }
     if (page === "courses" || page === "skills") syncProfileChoiceUI();
-    if (page === "evidence") syncEvidenceStage();
+    let evidenceEditorFocus = false;
+    if (page === "evidence") {
+      if (pendingProfileEvidenceEdit) {
+        const targetId = pendingProfileEvidenceEdit;
+        pendingProfileEvidenceEdit = "";
+        loadEvidenceTarget(targetId);
+        evidenceEditorFocus = true;
+      } else {
+        syncEvidenceStage();
+      }
+    }
     if (page === "paths") syncPathSelection();
     document.querySelector(".experience-modules")?.removeAttribute("open");
     setMenu(false);
-    if (homeSection) {
+    if (evidenceEditorFocus) {
+      requestAnimationFrame(() => moduleView.querySelector("#evidence-editor")?.scrollIntoView({ block: "start", behavior: "instant" }));
+    } else if (homeSection) {
       requestAnimationFrame(() => document.getElementById(homeSection)?.scrollIntoView({ block: "start", behavior: "instant" }));
     } else {
       window.scrollTo({ top: 0, behavior: "instant" });
@@ -4496,14 +5230,18 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   const syncPathSelection = () => {
+    normalizeSelectedPathsForContext();
     const choices = [...moduleView.querySelectorAll("[data-path-choice]")];
     choices.forEach((choice) => {
-      const active = selectedPaths.has(choice.dataset.pathChoice);
+      const scenario = getPathScenario(choice.dataset.pathChoice);
+      const active = selectedPaths.has(choice.dataset.pathChoice) && !scenario.closed;
+      choice.disabled = scenario.closed;
+      choice.classList.toggle("unavailable", scenario.closed);
       choice.classList.toggle("active", active);
       choice.setAttribute("aria-pressed", String(active));
     });
 
-    const selectedChoices = choices.filter((choice) => selectedPaths.has(choice.dataset.pathChoice));
+    const selectedChoices = choices.filter((choice) => selectedPaths.has(choice.dataset.pathChoice) && !choice.disabled);
     const label = moduleView.querySelector("[data-path-diagnosis-label]");
     const title = moduleView.querySelector("[data-path-diagnosis-title]");
     const score = moduleView.querySelector("[data-path-score]");
@@ -4514,7 +5252,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const deadlineNote = moduleView.querySelector("[data-path-deadline-note]");
     const selectedCount = moduleView.querySelector("[data-path-selected-count]");
     const nextAction = moduleView.querySelector("[data-path-next-action]");
+    const timelineHost = moduleView.querySelector("[data-path-timeline]");
     if (selectedCount) selectedCount.textContent = `已选 ${selectedChoices.length} 条`;
+    if (timelineHost) timelineHost.innerHTML = pathTimelineMarkup(selectedChoices.map((choice) => choice.dataset.pathChoice));
 
     if (!selectedChoices.length) {
       label.textContent = "尚未选择路径";
@@ -4523,7 +5263,10 @@ document.addEventListener("DOMContentLoaded", () => {
       copy.textContent = "可以同时选择多条路径，每条路的门槛、窗口和准备动作会分别保留。";
       next.textContent = "选择至少一条路径";
       nextNote.textContent = "选择后生成对应诊断";
-      if (nextAction) nextAction.dataset.page = "paths";
+      if (nextAction) {
+        nextAction.dataset.page = "paths";
+        nextAction.removeAttribute("data-roadmap-route");
+      }
       deadline.textContent = "待选择";
       deadlineNote.textContent = "不会生成截止日提醒";
       return;
@@ -4531,18 +5274,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const activeKey = selectedPaths.has(primaryPath) ? primaryPath : selectedChoices.at(-1).dataset.pathChoice;
     primaryPath = activeKey;
-    const data = PATH_DIAGNOSIS[activeKey];
+    const data = getPathScenario(activeKey);
+    const context = recommendationContext();
+    const ready = context.hasData;
     const names = selectedChoices.map((choice) => choice.querySelector("b").textContent);
-    label.textContent = profileIsReset
+    label.textContent = !ready
       ? `${names.join(" / ")} · 等待档案`
       : selectedChoices.length > 1 ? `${names.join(" / ")} · 组合诊断` : `${names[0]} · 当前诊断`;
-    if (profileIsReset) {
+    if (!ready) {
       title.textContent = "先补齐档案，才能判断这条路径是否适合你";
       score.textContent = "—";
       copy.textContent = "路径偏好已经保留。补充学校、专业、课程与技能后，系统会重新生成对应诊断。";
       next.textContent = "继续完善个人档案";
       nextNote.textContent = "当前选择会自动带入首页和后续规划";
-      if (nextAction) nextAction.dataset.page = "profile";
+      if (nextAction) {
+        nextAction.dataset.page = "profile";
+        nextAction.removeAttribute("data-roadmap-route");
+      }
       deadline.textContent = data.deadline;
       deadlineNote.textContent = data.deadlineNote;
       return;
@@ -4552,7 +5300,10 @@ document.addEventListener("DOMContentLoaded", () => {
     copy.textContent = data.copy;
     next.textContent = data.next;
     nextNote.textContent = data.nextNote;
-    if (nextAction) nextAction.dataset.page = data.nextPage || "evidence";
+    if (nextAction) {
+      nextAction.dataset.page = "roadmap";
+      nextAction.dataset.roadmapRoute = activeKey;
+    }
     deadline.textContent = data.deadline;
     deadlineNote.textContent = data.deadlineNote;
   };
@@ -4582,6 +5333,22 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll("svg.lucide").forEach((icon) => icon.setAttribute("aria-hidden", "true"));
   };
 
+  const restoreResumeHintsToForm = () => {
+    if (!resumeProfileHints) return;
+    const form = moduleView.querySelector("[data-profile-form]");
+    if (!form) return;
+    ["school", "major", "grade", "graduation", "degree", "birthday", "hours"].forEach((name) => {
+      const control = form.querySelector(`[name="${name}"]`);
+      if (control && resumeProfileHints[name]) control.value = resumeProfileHints[name];
+    });
+    const note = moduleView.querySelector("[data-resume-note]");
+    if (note) {
+      note.hidden = false;
+      note.className = "resume-import-note success";
+      note.textContent = "已保留上次简历识别的基础信息，请核对后保存。";
+    }
+  };
+
   const resetProfile = () => {
     const confirmed = window.confirm("重置档案会清空基础信息、课程、技能和经历记录，且无法撤销。路径偏好将保留。确定重置吗？");
     if (!confirmed) return;
@@ -4592,10 +5359,10 @@ document.addEventListener("DOMContentLoaded", () => {
     evidenceSaved = false;
     clearTimeout(evidenceTimer);
     evidenceItems.length = 0;
-      evidenceRawText = "";
-      evidenceScenarioId = "";
-      evidenceSelectedType = "其他";
-      evidenceTypeOverride = false;
+    evidenceRawText = "";
+    evidenceScenarioId = "";
+    evidenceSelectedType = "其他";
+    evidenceTypeOverride = false;
     evidenceTargetId = "";
     evidenceResult = null;
     evidenceDraft = null;
@@ -4610,6 +5377,12 @@ document.addEventListener("DOMContentLoaded", () => {
     profileCurriculumQuery = "";
     profileSkillCategory = "all";
     profileCourseReview = null;
+    resumeProfileHints = null;
+    resumeFormPending = false;
+    roadmapFocusRoute = "";
+    pendingProfileEvidenceEdit = "";
+    roadmapDone.clear();
+    examTargets.fill("");
     clearProfileDisplay();
     syncProfileChoiceUI();
     syncHomeState();
@@ -4939,6 +5712,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         const previousMajor = profileBasics?.major || "";
         profileBasics = Object.fromEntries(controls.map((control) => [control.name, control.value.trim()]));
+        resumeFormPending = false;
         if (previousMajor !== profileBasics.major) {
           profileCurriculumSelection.clear();
           profileCurriculumQuery = "";
@@ -5086,6 +5860,14 @@ document.addEventListener("DOMContentLoaded", () => {
           moduleView.querySelector("#evidence-editor")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
         }
       }, 420);
+      return;
+    }
+
+    const previewEvidenceEdit = event.target.closest("[data-preview-evidence-edit]");
+    if (previewEvidenceEdit) {
+      pendingProfileEvidenceEdit = previewEvidenceEdit.dataset.previewEvidenceEdit || "";
+      if (location.hash === "#evidence") setPage("evidence");
+      else location.hash = "evidence";
       return;
     }
 
@@ -5288,6 +6070,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const pathChoice = event.target.closest("[data-path-choice]");
     if (pathChoice) {
       const key = pathChoice.dataset.pathChoice;
+      if (getPathScenario(key).closed) {
+        showToast("当前年级已错过这条路线的主流程，请选择其他路线。");
+        return;
+      }
       if (selectedPaths.has(key)) selectedPaths.delete(key);
       else {
         selectedPaths.add(key);
@@ -5302,6 +6088,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (pathShortcut) {
       const key = pathShortcut.dataset.pathShortcut;
       if (Object.hasOwn(PATH_DIAGNOSIS, key)) {
+        if (getPathScenario(key).closed) {
+          showToast("当前年级已错过这条路线的主流程，请选择其他路线。");
+          return;
+        }
         selectedPaths.add(key);
         primaryPath = key;
         if (pathShortcut.classList.contains("experience-route-option")) {
@@ -5316,8 +6106,35 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
+    const roadmapOpen = event.target.closest("[data-roadmap-open]");
+    if (roadmapOpen) {
+      const key = roadmapOpen.dataset.roadmapOpen;
+      if (key === "job") {
+        catalogState.jobs.view = "list";
+        setPage("jobs");
+      } else if (key === "abroad") {
+        catalogState.abroad.tab = "programs";
+        setPage("abroad");
+      } else if (key === "baoyan") {
+        setPage("evidence");
+      } else if (key === "exam") {
+        const input = moduleView.querySelector("[data-exam-target]");
+        input?.scrollIntoView({ behavior: "smooth", block: "center" });
+        input?.focus();
+      }
+      return;
+    }
+
     const trigger = event.target.closest("[data-page]");
     if (!trigger) return;
+    if (trigger.dataset.roadmapRoute) {
+      const route = trigger.dataset.roadmapRoute;
+      if (Object.hasOwn(PATH_DIAGNOSIS, route) && !getPathScenario(route).closed) {
+        selectedPaths.add(route);
+        primaryPath = route;
+        roadmapFocusRoute = route;
+      }
+    }
     const page = trigger.dataset.page;
     if (!Object.hasOwn(PAGE_META, page)) return;
     event.preventDefault();
@@ -5558,8 +6375,20 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    if (event.target.matches(".roadmap-task input[type='checkbox']")) {
+    if (event.target.matches("[data-exam-target]")) {
+      const index = Number(event.target.dataset.examTarget);
+      if (Number.isInteger(index) && index >= 0 && index < examTargets.length) examTargets[index] = event.target.value.trim();
+      return;
+    }
+
+    if (event.target.matches("[data-roadmap-task]")) {
+      const id = event.target.dataset.roadmapTask;
+      if (event.target.checked) roadmapDone.add(id);
+      else roadmapDone.delete(id);
       event.target.closest(".roadmap-task")?.classList.toggle("done", event.target.checked);
+      const pending = [...moduleView.querySelectorAll("[data-roadmap-task]")].filter((input) => !input.checked).length;
+      const pill = moduleView.querySelector("[data-roadmap-pending]");
+      if (pill) pill.textContent = `本周 ${pending} 项`;
     }
   });
 
