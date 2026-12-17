@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: course-compass-ai
+    runtime: node
+    plan: free
+    buildCommand: pnpm install --frozen-lockfile
+    startCommand: node _serve.mjs
+    healthCheckPath: /api/employment/llm/status
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: CC_ALLOWED_ORIGINS
+        value: https://kuchaishi.github.io
+      - key: MODELSCOPE_API_KEY
+        sync: false
+      - key: MODELSCOPE_MODEL
+        value: Qwen/Qwen3.8-27B
+      - key: ZHIPU_API_KEY
+        sync: false
+      - key: ZHIPU_MODEL
+        value: glm-4-flash-250414
+      - key: SILICONFLOW_API_KEY
+        sync: false
+      - key: SILICONFLOW_MODEL
+        value: Qwen/Qwen3-8B

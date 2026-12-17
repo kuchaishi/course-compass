@@ -13,6 +13,7 @@ import { createResumeParserHandler, getPdfJsStaticRoot } from './_resume-parser-
 import { createWebSearchHandler, runUnifiedWebSearch } from './_web-search-api.mjs';
 
 const page = new URL('./index.html', import.meta.url);
+const majorCourseFile = new URL('./major-course-data.js', import.meta.url);
 const reviewPath = '/api/employment/evidence-review';
 const pdfJsRoot = getPdfJsStaticRoot();
 
@@ -35,7 +36,22 @@ function isLocalhostName(hostname) {
   return hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '[::1]';
 }
 
+const PUBLIC_BROWSER_API_PATHS = new Set(['/api/copilot/chat', '/api/search/web']);
+const configuredAllowedOrigins = () => new Set(
+  String(process.env.CC_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((value) => value.trim().replace(/\/+$/, ''))
+    .filter(Boolean)
+);
+const publicBrowserOriginOf = (request) => {
+  const pathname = String(request.url || '').split('?')[0];
+  if (!PUBLIC_BROWSER_API_PATHS.has(pathname)) return '';
+  const origin = String(request.headers.origin || '').trim().replace(/\/+$/, '');
+  return origin && configuredAllowedOrigins().has(origin) ? origin : '';
+};
+
 function isLocalBrowserAllowed(request) {
+  if (publicBrowserOriginOf(request)) return true;
   const host = requestHostOf(request);
   if (!host) return false;
   const site = String(request.headers['sec-fetch-site'] || '').toLowerCase();
@@ -60,8 +76,9 @@ function localJsonReader(request) {
   return async ({ browserOnly = false, maxBytes = 32768 } = {}) => {
     const site = String(request.headers['sec-fetch-site'] || '').toLowerCase();
     const browserRequest = !!(request.headers.origin || site);
+    const publicBrowserAllowed = Boolean(publicBrowserOriginOf(request));
     if (!isLocalBrowserAllowed(request) ||
-      ((browserOnly || browserRequest) && site && site !== 'same-origin') ||
+      ((browserOnly || browserRequest) && site && site !== 'same-origin' && !publicBrowserAllowed) ||
       request.headers['content-type']?.split(';')[0]?.trim() !== 'application/json') {
       request.resume();
       return { ok: false, status: 403, error: 'CROSS_ORIGIN_FORBIDDEN' };
@@ -132,11 +149,26 @@ export function createCourseCompassServer({
   });
 
   const server = createServer(async (request, response) => {
+    const pathname = request.url.split('?')[0];
+    const publicOrigin = publicBrowserOriginOf(request);
+    if (publicOrigin) {
+      response.setHeader('Access-Control-Allow-Origin', publicOrigin);
+      response.setHeader('Vary', 'Origin');
+      if (request.method === 'OPTIONS') {
+        response.writeHead(204, {
+          'Access-Control-Allow-Origin': publicOrigin,
+          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type',
+          'Access-Control-Max-Age': '86400',
+        });
+        response.end();
+        return;
+      }
+    }
     const send = (status, body, type = 'application/json; charset=utf-8', headers = {}) => {
       response.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers });
       response.end(request.method === 'HEAD' ? undefined : type.startsWith('application/json') ? JSON.stringify(body) : body);
     };
-    const pathname = request.url.split('?')[0];
     if ((pathname.startsWith('/api/') || pathname.startsWith('/employment/')) && !checkRateLimit(request)) {
       request.resume();
       return send(429, { error: 'RATE_LIMIT_EXCEEDED' });
@@ -255,6 +287,13 @@ export function createCourseCompassServer({
     }
 
     if (pathname === '/favicon.ico') return send(204, '', 'text/plain');
+    if (pathname === '/major-course-data.js' && ['GET', 'HEAD'].includes(request.method)) {
+      try {
+        return send(200, await readFile(majorCourseFile), VENDOR_MIME['.js'], { 'Cache-Control': 'no-cache' });
+      } catch {
+        return send(404, { error: 'NOT_FOUND' });
+      }
+    }
     if (!['/', '/index.html'].includes(pathname) || !['HEAD', 'GET'].includes(request.method)) return send(404, { error: 'NOT_FOUND' });
     try {
       send(200, await readFile(page), 'text/html; charset=utf-8');
