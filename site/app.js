@@ -12,6 +12,7 @@ const PAGE_META = {
   roadmap: "我的成长路线",
   intel: "实战情报",
   conflict: "冲突海图",
+  capabilities: "完整能力中心",
   tech: "引擎与技术"
 };
 
@@ -84,6 +85,23 @@ let roadmapFocusRoute = "";
 let pendingProfileEvidenceEdit = "";
 const roadmapDone = new Set();
 const examTargets = ["", "", ""];
+let selectedTargetJobId = "";
+const VISUAL_STATE_KEY = "course-compass-visual-v1";
+const LEGACY_STATE_KEY = "course-compass-v1";
+const CAPABILITY_MODULES = [
+  ["profile", "档案工作台"],
+  ["evidence", "经历工坊"],
+  ["preview", "档案预览"],
+  ["jobs", "岗位完整库"],
+  ["roadmap", "成长路线"],
+  ["abroad", "留学选校"],
+  ["comps", "竞赛库"],
+  ["paths", "路径与诊断"],
+  ["intel", "实战情报"],
+  ["conflict", "冲突海图"],
+  ["tech", "技术透明"]
+];
+let capabilityHubModule = "profile";
 
 const EVIDENCE_TYPES = ["课程作业", "项目", "实习实践", "竞赛", "科研", "其他"];
 const EVIDENCE_SCENARIOS = [
@@ -1040,6 +1058,301 @@ const UNIVERSITY_BY_ID = new Map((CATALOG.universities || []).map((university) =
 const PROGRAM_BY_ID = new Map((CATALOG.programs || []).map((program) => [program.id, program]));
 const ALL_PROGRAM_BY_ID = new Map([...CATALOG.programs, ...CATALOGUE_PROGRAMS].map((program) => [program.id, program]));
 const CASE_BY_ID = new Map((CATALOG.cases || []).map((item) => [item.id, item]));
+let currentProfileFormValues = null;
+const readStoredJson = (key) => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+const writeStoredJson = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+};
+const readProfileFormSnapshot = () => {
+  const form = document.querySelector("[data-profile-form]");
+  if (!form) return currentProfileFormValues ? { ...currentProfileFormValues } : null;
+  return Object.fromEntries([...form.querySelectorAll("input, select")].map((control) => [control.name, control.value.trim()]));
+};
+const degreeLabelFromLegacy = (value) => ({ bachelor: "本科", master: "硕士", phd: "博士", associate: "大专" }[value] || "");
+const legacyDegreeId = (value) => ({ 本科: "bachelor", 硕士: "master", 博士: "phd", 大专: "associate" }[value] || "");
+const visualSkillRecord = (item = {}) => {
+  const byId = PROFILE_SKILL_BY_ID.get(item.id);
+  if (byId) return byId;
+  const name = item.name || SKILL_NAME_BY_ID.get(item.id) || item.id || "";
+  if (!name) return null;
+  const catalogSkill = (CATALOG.skills || []).find((skill) => skill.id === item.id || profileCourseKey(skill.name) === profileCourseKey(name));
+  return {
+    id: item.id || catalogSkill?.id || `custom:${profileCourseKey(name)}`,
+    name: catalogSkill?.name || name,
+    category: item.category || catalogSkill?.category || "其他",
+    teaches: item.teaches || []
+  };
+};
+const visualCourseRecord = (item = {}) => {
+  const name = String(item.name || item.n || "").trim();
+  if (!name) return null;
+  const byId = item.id ? PROFILE_COURSE_BY_ID.get(item.id) : null;
+  const byName = [...PROFILE_COURSE_BY_ID.values()].find((course) => profileCourseKey(course.name) === profileCourseKey(name));
+  const base = byId || byName || {
+    id: item.id || `restored:${profileCourseKey(name)}`,
+    name,
+    credits: item.credits ?? item.cr ?? null,
+    teaches: item.teaches || [],
+    family: item.family || ""
+  };
+  return { ...base, ...item, name: base.name || name, status: item.status || "已通过", source: item.source || "档案恢复" };
+};
+const collectVisualState = () => {
+  if (document.querySelector("[data-profile-form]")) currentProfileFormValues = readProfileFormSnapshot();
+  const draftCourses = [...selectedProfileCourses.values()].map((course) => `${course.name}（${course.status === "已修" ? "已通过" : course.status || "已通过"}）`);
+  const draftSkills = [...selectedProfileSkills.values()].map((skill) => skill.name);
+  return {
+    version: 1,
+    savedAt: new Date().toISOString(),
+    formValues: currentProfileFormValues ? { ...currentProfileFormValues } : null,
+    basics: profileBasics ? { ...profileBasics } : null,
+    draft: profileDraft ? { ...profileDraft, courses: draftCourses, skills: draftSkills } : null,
+    profileIsReset,
+    profileDirty,
+    profileConfirmed,
+    evidenceSaved,
+    evidence: evidenceItems.map((item) => ({ ...item })),
+    courses: [...selectedProfileCourses.values()].map((course) => ({ ...course })),
+    skills: [...selectedProfileSkills.values()].map((skill) => ({ ...skill })),
+    selectedPaths: [...selectedPaths],
+    primaryPath,
+    examTargets: [...examTargets],
+    roadmapDone: [...roadmapDone],
+    targetJobId: selectedTargetJobId,
+    jobsSaved: [...catalogState.jobs.saved],
+    abroadSaved: [...catalogState.abroad.saved],
+    abroadCompare: [...catalogState.abroad.compare],
+    resumeProfileHints: resumeProfileHints ? { ...resumeProfileHints } : null,
+    resumeFormPending
+  };
+};
+const applyVisualSnapshot = (snapshot = {}) => {
+  if (!snapshot || typeof snapshot !== "object") return false;
+  profileBasics = snapshot.basics && typeof snapshot.basics === "object" ? { ...snapshot.basics } : null;
+  profileDraft = snapshot.draft && typeof snapshot.draft === "object" ? { ...snapshot.draft } : null;
+  profileIsReset = snapshot.profileIsReset !== false;
+  profileDirty = Boolean(snapshot.profileDirty);
+  profileConfirmed = Boolean(snapshot.profileConfirmed);
+  evidenceSaved = Boolean(snapshot.evidenceSaved);
+  currentProfileFormValues = snapshot.formValues && typeof snapshot.formValues === "object" ? { ...snapshot.formValues } : null;
+  if (currentProfileFormValues && !profileBasics) {
+    resumeProfileHints = { ...currentProfileFormValues, __savedDraft: true };
+    resumeFormPending = true;
+  } else if (snapshot.resumeProfileHints) {
+    resumeProfileHints = { ...snapshot.resumeProfileHints };
+    resumeFormPending = Boolean(snapshot.resumeFormPending);
+  } else {
+    resumeProfileHints = null;
+    resumeFormPending = false;
+  }
+  selectedProfileCourses.clear();
+  (snapshot.courses || []).forEach((entry) => {
+    const course = visualCourseRecord(entry);
+    if (course) selectedProfileCourses.set(course.id || `restored:${profileCourseKey(course.name)}`, course);
+  });
+  selectedProfileSkills.clear();
+  (snapshot.skills || []).forEach((entry) => {
+    const skill = visualSkillRecord(entry);
+    if (skill) selectedProfileSkills.set(skill.id, skill);
+  });
+  evidenceItems.length = 0;
+  (snapshot.evidence || []).forEach((item) => {
+    if (item?.title) evidenceItems.push({ ...item });
+  });
+  selectedPaths.clear();
+  (snapshot.selectedPaths || []).filter((key) => Object.hasOwn(PATH_DIAGNOSIS, key)).forEach((key) => selectedPaths.add(key));
+  primaryPath = selectedPaths.has(snapshot.primaryPath) ? snapshot.primaryPath : ([...selectedPaths][0] || "abroad");
+  (snapshot.examTargets || []).slice(0, 3).forEach((value, index) => { examTargets[index] = String(value || ""); });
+  roadmapDone.clear();
+  (snapshot.roadmapDone || []).forEach((id) => roadmapDone.add(id));
+  selectedTargetJobId = snapshot.targetJobId && CATALOG.jobs.some((job) => job.id === snapshot.targetJobId) ? snapshot.targetJobId : "";
+  catalogState.jobs.saved = new Set((snapshot.jobsSaved || []).filter((id) => CATALOG.jobs.some((job) => job.id === id)));
+  const abroadIds = new Set([...PROGRAM_BY_ID.keys(), ...CATALOGUE_PROGRAMS.map((program) => program.id)]);
+  catalogState.abroad.saved = new Set((snapshot.abroadSaved || []).filter((id) => abroadIds.has(id)));
+  catalogState.abroad.compare = new Set((snapshot.abroadCompare || []).filter((id) => abroadIds.has(id)));
+  return true;
+};
+const visualSnapshotFromLegacy = (legacy = {}) => {
+  const p = legacy.profile || {};
+  const formValues = {
+    school: p.school || "",
+    major: p.major || "",
+    grade: p.grade || "",
+    birthday: "",
+    graduation: p.graduationDate || "",
+    degree: degreeLabelFromLegacy(p.degree),
+    hours: Number.isFinite(Number(p.weeklyHours)) ? `${Number(p.weeklyHours)} 小时` : ""
+  };
+  const basics = p.saved ? { ...formValues } : null;
+  const draft = p.saved ? {
+    ...formValues,
+    courses: (p.courses || []).map((course) => `${course.name}（${course.status || "已通过"}）`),
+    skills: (p.selfSkills || []).map((id) => SKILL_NAME_BY_ID.get(id) || id)
+  } : null;
+  const evidence = [];
+  const seen = new Set();
+  [...(p.achievements || []), ...(p.evidences || [])].forEach((item, index) => {
+    const title = String(item.title || item.project?.name || "").trim();
+    if (!title) return;
+    const key = item.id || `${item.type || "其他"}:${profileCourseKey(title)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const verified = Boolean(item.verified) || ["user_confirmed", "system_verified", "reviewer_verified"].includes(item.verificationStatus);
+    const materials = Array.isArray(item.materials) ? item.materials : [];
+    const action = String(item.desc || item.description || item.action || item.originalText || "").trim();
+    evidence.push({
+      id: item.id || `legacy-${index}`,
+      type: String(item.type || "其他").replace("课设", "课程作业"),
+      title,
+      role: String(item.role || "").trim(),
+      action,
+      materialsText: materials.length ? materials.join("\n") : String(item.artifactUrl || ""),
+      rawText: String(item.originalText || `${title}\n${action}`).slice(0, 3000),
+      artifactUrl: item.artifactUrl || "",
+      verified,
+      source: "完整能力工作台",
+      suggestedSkills: Array.isArray(item.suggestedSkills) ? item.suggestedSkills : [],
+      updatedAt: item.updatedAt || new Date().toISOString()
+    });
+  });
+  const pathMap = { baoyan: "baoyan", kaoyan: "exam", liuxue: "abroad", jiuye: "job" };
+  const selectedPathsFromLegacy = (legacy.paths || []).map((key) => pathMap[key]).filter(Boolean);
+  const primaryPathFromLegacy = pathMap[legacy.primaryPath] || selectedPathsFromLegacy[0] || "abroad";
+  return {
+    version: 1,
+    savedAt: new Date().toISOString(),
+    formValues,
+    basics,
+    draft,
+    profileIsReset: !p.saved,
+    profileDirty: false,
+    profileConfirmed: Boolean(legacy.confirmed),
+    evidenceSaved: evidence.some((item) => item.verified),
+    evidence,
+    courses: (p.courses || []).map((course) => ({ ...course, status: course.status || "已通过", source: "完整能力工作台" })),
+    skills: (p.selfSkills || []).map((id) => ({ id, name: SKILL_NAME_BY_ID.get(id) || id })).filter((item) => item.id),
+    selectedPaths: selectedPathsFromLegacy,
+    primaryPath: primaryPathFromLegacy,
+    examTargets: [],
+    roadmapDone: (legacy.actionPlan || []).filter((item) => item.done && item.id).map((item) => item.id),
+    targetJobId: Array.isArray(legacy.jobs?.targetReqIds) ? legacy.jobs.targetReqIds[0] || "" : "",
+    jobsSaved: Array.isArray(legacy.jobs?.savedIds) ? legacy.jobs.savedIds : [],
+    abroadSaved: Array.isArray(legacy.abroadPrefs?.savedIds) ? legacy.abroadPrefs.savedIds : [],
+    abroadCompare: Array.isArray(legacy.abroadCompare) ? legacy.abroadCompare : [],
+    resumeProfileHints: null,
+    resumeFormPending: false
+  };
+};
+const hydrateVisualState = () => {
+  const stored = readStoredJson(VISUAL_STATE_KEY);
+  if (stored) return applyVisualSnapshot(stored);
+  const legacy = readStoredJson(LEGACY_STATE_KEY);
+  if (legacy) return applyVisualSnapshot(visualSnapshotFromLegacy(legacy));
+  return false;
+};
+const saveVisualState = () => {
+  if (typeof localStorage === "undefined") return false;
+  return writeStoredJson(VISUAL_STATE_KEY, collectVisualState());
+};
+const writeLegacyStateFromVisual = () => {
+  const snapshot = collectVisualState();
+  const existing = readStoredJson(LEGACY_STATE_KEY) || {};
+  const existingProfile = existing.profile && typeof existing.profile === "object" ? existing.profile : {};
+  const form = snapshot.formValues || snapshot.basics || {};
+  const hours = Number(String(form.hours || existingProfile.weeklyHours || 8).match(/\d+(?:\.\d+)?/)?.[0] || 8);
+  const profileCourses = snapshot.courses.map((course) => ({
+    ...course,
+    name: course.name,
+    status: course.status || "已通过",
+    cr: course.credits ?? course.cr ?? undefined
+  }));
+  const profileAchievements = snapshot.evidence.map((item) => ({
+    id: item.id || `ev-${Date.now().toString(36)}`,
+    title: item.title,
+    type: item.type === "课程作业" ? "课程作业" : item.type || "其他",
+    role: item.role || "",
+    desc: item.action || item.rawText || "",
+    description: item.action || item.rawText || "",
+    materials: String(item.materialsText || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
+    artifactUrl: item.artifactUrl || "",
+    verificationStatus: item.verified ? "user_confirmed" : "unverified",
+    verified: Boolean(item.verified),
+    originalText: item.rawText || "",
+    suggestedSkills: item.suggestedSkills || []
+  }));
+  const pathMap = { abroad: "liuxue", job: "jiuye", exam: "kaoyan", baoyan: "baoyan" };
+  const legacyPaths = snapshot.selectedPaths.map((key) => pathMap[key]).filter(Boolean);
+  const next = {
+    ...existing,
+    profile: {
+      ...existingProfile,
+      school: form.school || "",
+      major: form.major || "",
+      majorConfirmed: Boolean(form.major),
+      grade: form.grade || existingProfile.grade || "大三",
+      graduationDate: form.graduation || "",
+      degree: legacyDegreeId(form.degree) || existingProfile.degree || "",
+      weeklyHours: Number.isFinite(hours) ? hours : 8,
+      schedules: existingProfile.schedules || [],
+      availableSlots: existingProfile.availableSlots || ["工作日晚上", "周六白天"],
+      deferredFields: existingProfile.deferredFields || [],
+      courses: profileCourses,
+      achievements: profileAchievements,
+      selfSkills: snapshot.skills.map((skill) => skill.id).filter(Boolean),
+      saved: Boolean(form.school && form.major) || snapshot.profileConfirmed || (!snapshot.profileIsReset && Boolean(snapshot.draft || snapshot.basics))
+    },
+    paths: legacyPaths,
+    primaryPath: pathMap[snapshot.primaryPath] || legacyPaths[0] || null,
+    jobs: {
+      ...(existing.jobs || {}),
+      savedIds: snapshot.jobsSaved,
+      targetReqIds: snapshot.targetJobId ? [snapshot.targetJobId] : (existing.jobs?.targetReqIds || [])
+    },
+    abroadPrefs: {
+      ...(existing.abroadPrefs || {}),
+      savedIds: snapshot.abroadSaved
+    }
+  };
+  return writeStoredJson(LEGACY_STATE_KEY, next);
+};
+const mergeLegacyStateIntoVisual = () => {
+  const legacy = readStoredJson(LEGACY_STATE_KEY);
+  if (!legacy) return false;
+  const current = collectVisualState();
+  const next = visualSnapshotFromLegacy(legacy);
+  const keepFilled = (base = {}, incoming = {}) => {
+    const merged = { ...base };
+    Object.entries(incoming).forEach(([key, value]) => {
+      if (value !== "" && value != null) merged[key] = value;
+    });
+    return merged;
+  };
+  if (current.formValues) next.formValues = keepFilled(current.formValues, next.formValues);
+  if (current.basics && next.basics) next.basics = keepFilled(current.basics, next.basics);
+  if (current.draft && next.draft) next.draft = { ...keepFilled(current.draft, next.draft), courses: next.draft.courses, skills: next.draft.skills };
+  next.examTargets = current.examTargets;
+  next.roadmapDone = [...new Set([...(current.roadmapDone || []), ...(next.roadmapDone || [])])];
+  next.abroadCompare = current.abroadCompare;
+  if (!next.resumeProfileHints && current.resumeProfileHints) {
+    next.resumeProfileHints = current.resumeProfileHints;
+    next.resumeFormPending = current.resumeFormPending;
+  }
+  applyVisualSnapshot(next);
+  saveVisualState();
+  return true;
+};
 const universityOptionsForRegion = (regions = []) => {
   const selectedRegions = new Set(Array.isArray(regions) ? regions : regions && regions !== "all" ? [regions] : []);
   const options = new Map();
@@ -2498,6 +2811,7 @@ const recommendJobs = (limit = 4) => {
   }
   return { ...result, items: result.items.slice(0, limit) };
 };
+const selectedTargetJob = () => selectedTargetJobId ? CATALOG.jobs.find((job) => job.id === selectedTargetJobId) || null : null;
 const ABROAD_FAMILY_DISCIPLINES = {
   cs: ["cs_ai", "data_ba", "ee_info"],
   math_phys: ["data_ba", "cs_ai", "econ_fin"],
@@ -2698,7 +3012,7 @@ const growthJobResourcePlan = (context, job) => {
 };
 const jobGrowthResourcesMarkup = (context) => {
   const jobResult = recommendJobs(1);
-  const job = jobResult.items[0]?.job;
+  const job = selectedTargetJob() || jobResult.items[0]?.job;
   const plan = growthJobResourcePlan(context, job);
   if (!plan) return "";
   const projectItems = [
@@ -2903,7 +3217,8 @@ const pathRecommendation = (key) => {
   }
   if (key === "job") {
     const result = recommendJobs(3);
-    const top = result.items[0];
+    const targetJob = selectedTargetJob();
+    const top = targetJob ? { job: targetJob, score: "" } : result.items[0];
     return {
       next: top ? `去岗位库匹配 ${top.job.title}` : "去岗位库挑选目标岗位",
       nextNote: top
@@ -2980,7 +3295,8 @@ const roadmapTasksFor = (key, scenario) => {
   const tasks = [];
   if (key === "job") {
     const result = recommendJobs(3);
-    const top = result.items[0];
+    const targetJob = selectedTargetJob();
+    const top = targetJob ? { job: targetJob, reasons: ["已在完整岗位工作台设为目标"] } : result.items[0];
     const topSkills = top ? jobSkillNames(top.job).slice(0, 6) : [];
     const missingSkills = topSkills.filter((skill) => !context.skills.some((item) => profileCourseKey(item) === profileCourseKey(skill))).slice(0, 2);
     tasks.push(
@@ -3149,7 +3465,23 @@ const normalizeSelectedPathsForContext = () => {
   return available;
 };
 
+const capabilityHubMarkup = () => {
+  const active = CAPABILITY_MODULES.some(([key]) => key === capabilityHubModule) ? capabilityHubModule : "profile";
+  return `
+    <div class="module-page capability-hub-page">
+      ${moduleHeader("COMPLETE CAPABILITY SUITE", "完整能力中心", "保留当前页面设计的同时，可在这里使用原仓库的进阶匹配、工作台、数据核验和跨模块联动。")}
+      <div class="capability-hub-tabs" role="tablist" aria-label="完整能力模块">
+        ${CAPABILITY_MODULES.map(([key, label]) => `<button class="capability-hub-tab ${active === key ? "active" : ""}" type="button" role="tab" aria-selected="${active === key}" data-capability-tab="${key}">${escapeHtml(label)}</button>`).join("")}
+      </div>
+      <div class="capability-hub-stage">
+        <iframe class="capability-hub-frame" data-capability-frame title="完整能力工作台" loading="lazy"></iframe>
+        <div class="capability-hub-loading" data-capability-loading role="status"><i aria-hidden="true"></i><span>正在加载完整能力工作台…</span></div>
+      </div>
+    </div>`;
+};
+
 function renderModulePage(page) {
+  if (page === "capabilities") return capabilityHubMarkup();
   const draftCourseCount = profileDraft?.courses?.length || 0;
   const draftSkillCount = profileDraft?.skills?.length || 0;
   const previewAchievements = profileIsReset ? [] : allEvidenceRecords();
@@ -3642,6 +3974,7 @@ function renderModulePage(page) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  hydrateVisualState();
   if (window.lucide) window.lucide.createIcons();
   document.querySelectorAll("svg.lucide").forEach((icon) => icon.setAttribute("aria-hidden", "true"));
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -4670,6 +5003,97 @@ document.addEventListener("DOMContentLoaded", () => {
   const copilotConversation = [];
 
   const currentPageKey = () => location.hash.slice(1) || "home";
+  const capabilityModuleForPage = (page = currentPageKey()) => {
+    const map = {
+      profile: "profile", courses: "profile", skills: "profile",
+      evidence: "evidence", preview: "preview", jobs: "jobs",
+      roadmap: "roadmap", abroad: "abroad", comps: "comps",
+      paths: "paths", intel: "intel", conflict: "conflict",
+      tech: "tech", capabilities: capabilityHubModule
+    };
+    return map[page] || "profile";
+  };
+  const capabilityEntryLabel = (page = currentPageKey()) => ({
+    profile: "完整档案工作台",
+    evidence: "高级经历分析",
+    preview: "完整能力预览",
+    jobs: "完整岗位工作台",
+    roadmap: "完整成长路线",
+    abroad: "完整选校工作台",
+    comps: "97 项完整竞赛库",
+    paths: "完整路径诊断",
+    intel: "完整实战情报",
+    conflict: "动态冲突海图",
+    tech: "完整技术说明"
+  }[page] || "完整能力");
+  const syncCapabilityTabs = () => {
+    moduleView.querySelectorAll("[data-capability-tab]").forEach((tab) => {
+      const active = tab.dataset.capabilityTab === capabilityHubModule;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-selected", String(active));
+    });
+  };
+  const injectCapabilityHubStyles = (doc) => {
+    if (!doc || doc.getElementById("cc-capability-hub-embed")) return;
+    const style = doc.createElement("style");
+    style.id = "cc-capability-hub-embed";
+    style.textContent = `
+      #sidebar,#topbar,#hamburger,#vault-error{display:none!important}
+      #app{display:block!important}
+      #main{display:block!important}
+      #view{padding:18px 24px 44px!important;max-width:none!important}
+      body{background:#f6f4ec!important}
+      .cc-resume-modal{max-width:min(920px,calc(100vw - 36px))!important;max-height:calc(100vh - 54px)!important;overflow:auto!important}
+    `;
+    doc.head.appendChild(style);
+  };
+  const switchCapabilityFrame = (module = capabilityHubModule) => {
+    const frame = moduleView.querySelector("[data-capability-frame]");
+    const doc = frame?.contentDocument;
+    if (!doc || doc.location.href === "about:blank") return;
+    injectCapabilityHubStyles(doc);
+    const button = doc.querySelector(`[data-action="nav"][data-module="${module}"]`)
+      || (module === "profile" ? doc.querySelector('[data-action="nav"][data-module="dash"]') : null);
+    if (button) button.click();
+    if (module === "jobs") doc.querySelector('[data-action="cc-quick"]')?.click();
+    try {
+      frame.contentWindow?.scrollTo({ top: 0, behavior: "instant" });
+      doc.querySelector("#view")?.scrollTo({ top: 0, behavior: "instant" });
+    } catch {}
+  };
+  const mountCapabilityHub = () => {
+    const frame = moduleView.querySelector("[data-capability-frame]");
+    if (!frame) return;
+    const loading = moduleView.querySelector("[data-capability-loading]");
+    const finishLoad = () => {
+      if (!frame.contentDocument || frame.contentDocument.location.href === "about:blank") return;
+      injectCapabilityHubStyles(frame.contentDocument);
+      switchCapabilityFrame(capabilityHubModule);
+      if (loading) loading.hidden = true;
+    };
+    if (frame.dataset.loaded === "true" && frame.contentDocument?.readyState === "complete") {
+      finishLoad();
+      return;
+    }
+    if (frame.dataset.loaded === "pending") return;
+    writeLegacyStateFromVisual();
+    frame.dataset.loaded = "pending";
+    frame.onload = () => {
+      frame.dataset.loaded = "true";
+      finishLoad();
+    };
+    frame.src = "full-capabilities.html?embedded=1";
+  };
+  const openCapabilityHub = (module = "auto") => {
+    if (document.querySelector("[data-profile-form]")) currentProfileFormValues = readProfileFormSnapshot();
+    writeLegacyStateFromVisual();
+    capabilityHubModule = module && module !== "auto" && CAPABILITY_MODULES.some(([key]) => key === module)
+      ? module
+      : capabilityModuleForPage(currentPageKey());
+    saveVisualState();
+    if (location.hash === "#capabilities") setPage("capabilities");
+    else location.hash = "capabilities";
+  };
   const copilotPageLabel = () => PAGE_META[currentPageKey()] || "海图首页";
   const copilotFocusable = () => [...copilotPanel.querySelectorAll("button:not([disabled]), textarea:not([disabled]), a[href]")];
   const copilotSuggestionsForPage = () => {
@@ -5273,6 +5697,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const homeView = document.querySelector('[data-view="home"]');
   const moduleView = document.querySelector("#module-view");
   const pageTitle = document.querySelector("#page-title");
+  let activePage = "home";
   const libraryMenus = [...document.querySelectorAll("[data-library-menu]")];
   const closeLibraryMenu = (menu) => {
     if (!menu) return;
@@ -5306,6 +5731,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   const setPage = (requested) => {
     const page = Object.hasOwn(PAGE_META, requested) ? requested : "home";
+    if (activePage === "capabilities" && page !== "capabilities") mergeLegacyStateIntoVisual();
     if (page === "abroad") {
       loadWechatCourses();
       loadWechatPortraits();
@@ -5322,7 +5748,7 @@ document.addEventListener("DOMContentLoaded", () => {
       home: "home", profile: "profile", courses: "profile", skills: "profile", evidence: "profile", preview: "profile",
       jobs: "opportunities", abroad: "opportunities", comps: "opportunities",
       paths: "opportunities", roadmap: "planning", intel: "planning", conflict: "planning",
-      tech: "transparency"
+      tech: "transparency", capabilities: "transparency"
     };
     document.querySelectorAll("[data-library-nav]").forEach((item) => {
       const active = item.dataset.libraryNav === libraryNavGroups[page];
@@ -5340,7 +5766,22 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     homeView?.classList.toggle("active", isHome);
     moduleView?.classList.toggle("active", !isHome);
-    if (moduleView && !isHome) moduleView.innerHTML = renderModulePage(page);
+    if (moduleView && !isHome) {
+      moduleView.innerHTML = renderModulePage(page);
+      if (page !== "capabilities") {
+        const header = moduleView.querySelector(".module-header");
+        if (header) {
+          let actions = header.querySelector(".module-header-actions");
+          if (!actions) {
+            actions = document.createElement("div");
+            actions.className = "module-header-actions";
+            header.appendChild(actions);
+          }
+          actions.insertAdjacentHTML("beforeend", `<button class="button capability-hub-entry" type="button" data-open-capabilities="${capabilityModuleForPage(page)}"><i data-lucide="layout-dashboard"></i>${capabilityEntryLabel(page)}</button>`);
+        }
+      }
+      if (page === "capabilities") mountCapabilityHub();
+    }
     const activeView = isHome ? homeView : moduleView;
     if (activeView && !reduceMotion) {
       activeView.classList.remove("page-enter");
@@ -5437,6 +5878,8 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
     if (page === "paths") syncPathSelection();
+    activePage = page;
+    saveVisualState();
     document.querySelector(".experience-modules")?.removeAttribute("open");
     setMenu(false);
     if (evidenceEditorFocus) {
@@ -5564,7 +6007,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (note) {
       note.hidden = false;
       note.className = "resume-import-note success";
-      note.textContent = "已保留上次简历识别的基础信息，请核对后保存。";
+      note.textContent = resumeProfileHints.__savedDraft ? "已恢复上次填写的基础信息，请核对后保存。" : "已保留上次简历识别的基础信息，请核对后保存。";
     }
   };
 
@@ -5598,10 +6041,15 @@ document.addEventListener("DOMContentLoaded", () => {
     profileCourseReview = null;
     resumeProfileHints = null;
     resumeFormPending = false;
+    currentProfileFormValues = null;
     roadmapFocusRoute = "";
     pendingProfileEvidenceEdit = "";
     roadmapDone.clear();
     examTargets.fill("");
+    try {
+      localStorage.removeItem(VISUAL_STATE_KEY);
+      localStorage.removeItem(LEGACY_STATE_KEY);
+    } catch {}
     clearProfileDisplay();
     syncProfileChoiceUI();
     syncHomeState();
@@ -5623,6 +6071,22 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll("[data-catalog-multiselect][open]").forEach((details) => {
       if (details !== activeCatalogMultiSelect) details.open = false;
     });
+
+    const openCapabilityButton = event.target.closest("[data-open-capabilities]");
+    if (openCapabilityButton) {
+      event.preventDefault();
+      openCapabilityHub(openCapabilityButton.dataset.openCapabilities || "auto");
+      return;
+    }
+    const capabilityTab = event.target.closest("[data-capability-tab]");
+    if (capabilityTab) {
+      const nextModule = capabilityTab.dataset.capabilityTab;
+      if (!CAPABILITY_MODULES.some(([key]) => key === nextModule)) return;
+      capabilityHubModule = nextModule;
+      syncCapabilityTabs();
+      switchCapabilityFrame(nextModule);
+      return;
+    }
 
     const libraryMenuTrigger = event.target.closest("[data-library-menu-trigger]");
     if (libraryMenuTrigger) {
@@ -5931,6 +6395,8 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         const previousMajor = profileBasics?.major || "";
         profileBasics = Object.fromEntries(controls.map((control) => [control.name, control.value.trim()]));
+        currentProfileFormValues = { ...profileBasics };
+        resumeProfileHints = null;
         resumeFormPending = false;
         if (previousMajor !== profileBasics.major) {
           profileCurriculumSelection.clear();
@@ -6356,6 +6822,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const page = trigger.dataset.page;
     if (!Object.hasOwn(PAGE_META, page)) return;
+    if (page === "capabilities" && currentPageKey() !== "capabilities") {
+      capabilityHubModule = capabilityModuleForPage(currentPageKey());
+    }
     event.preventDefault();
     const nextHash = `#${page}`;
     if (location.hash === nextHash) setPage(page);
@@ -6987,4 +7456,17 @@ document.addEventListener("DOMContentLoaded", () => {
       first.focus();
     }
   });
+
+  let visualSaveTimer = 0;
+  const scheduleVisualSave = () => {
+    window.clearTimeout(visualSaveTimer);
+    visualSaveTimer = window.setTimeout(saveVisualState, 120);
+  };
+  document.addEventListener("input", (event) => {
+    if (event.target.closest?.("[data-profile-form]")) currentProfileFormValues = readProfileFormSnapshot();
+    scheduleVisualSave();
+  }, true);
+  document.addEventListener("change", scheduleVisualSave, true);
+  document.addEventListener("click", scheduleVisualSave, true);
+  window.addEventListener("pagehide", saveVisualState);
 });

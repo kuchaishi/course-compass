@@ -12,7 +12,8 @@
     "check:employment": "node _smoke.mjs && node _employment-contract-test.mjs && node _employment-eval.mjs --self-test && node _build-inline.mjs --check && node _employment-e2e.mjs",
     "check:voyage": "node _voyage-e2e.mjs",
     "check:experience": "node _experience-contract-test.mjs",
-    "check:abroad": "node _abroad-contract-test.mjs"
+    "check:abroad": "node _abroad-contract-test.mjs",
+    "check:site": "node _site-capabilities-test.mjs"
   },
   "devDependencies": {
     "ajv": "8.20.0",
