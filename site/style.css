@@ -2549,6 +2549,37 @@ body.library-mode .catalog-filters .catalog-multiselect-option{display:flex;flex
 .exam-school-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 2px;padding:12px;border:1px dashed #cfc7b6;border-radius:7px;background:#f8f5ed}
 .exam-school-grid label{display:flex;flex-direction:column;gap:5px;color:#55675d;font-size:9.5px;font-weight:750}
 .exam-school-grid input{height:40px;min-width:0;padding:0 9px;border:1px solid #cfc7b6;border-radius:5px;background:#fffefa;color:#20382d;font:inherit;font-size:11px}
+.roadmap-growth-panel{margin-top:18px;border:1px solid #d2dbd0;border-radius:8px;background:#f7f8f3}
+.roadmap-growth-panel>summary{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;cursor:pointer;list-style:none}
+.roadmap-growth-panel>summary::-webkit-details-marker{display:none}
+.roadmap-growth-panel>summary>span{display:flex;flex-direction:column;gap:4px}
+.roadmap-growth-panel>summary b{color:#1e3b2f;font-size:12.5px}
+.roadmap-growth-panel>summary small{color:#637269;font-size:10px;line-height:1.45}
+.roadmap-growth-panel>summary em{flex:none;padding:4px 8px;border:1px solid #c9d7cb;border-radius:999px;color:#315f4d;font-size:9.5px;font-style:normal;font-weight:750;white-space:nowrap}
+.roadmap-growth-body{padding:0 16px 16px;border-top:1px solid #dfe5da}
+.roadmap-growth-focus{display:flex;align-items:center;gap:10px;padding:12px 0}
+.roadmap-growth-focus>span{color:#5c6f64;font-size:10px;font-weight:750}
+.roadmap-growth-focus>div{display:flex;flex-wrap:wrap;gap:6px}
+.roadmap-growth-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.roadmap-growth-column{min-width:0}
+.roadmap-growth-column-head{margin-bottom:8px}
+.roadmap-growth-column-head span{color:#648174;font-size:8.5px;font-weight:800;letter-spacing:.12em}
+.roadmap-growth-column-head h3{margin:3px 0 0;color:#20382d;font-family:var(--serif);font-size:17px}
+.roadmap-course-list,.roadmap-project-list{display:flex;flex-direction:column;gap:8px}
+.roadmap-course-item{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:54px;padding:10px 11px;border:1px solid #d7dfd3;border-radius:6px;background:#fffefa;color:#20382d;text-decoration:none}
+.roadmap-course-item:hover{border-color:#86a18e;background:#eef4ed}
+.roadmap-course-item>span{min-width:0}
+.roadmap-course-item b{display:block;font-size:11px;line-height:1.45}
+.roadmap-course-item small{display:block;margin-top:4px;color:#65746c;font-size:9.5px;line-height:1.5}
+.roadmap-course-item svg{width:14px;height:14px;flex:none;color:#356b56}
+.roadmap-doc-links{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;color:#65746c;font-size:9.5px}
+.roadmap-doc-links a{color:#2b624e;text-decoration:underline;text-underline-offset:2px}
+.roadmap-project-item{padding:10px 11px;border:1px solid #d7dfd3;border-radius:6px;background:#fffefa}
+.roadmap-project-item>span{display:block;color:#60776a;font-size:8.5px;font-weight:750;line-height:1.45}
+.roadmap-project-item b{display:block;margin-top:4px;color:#20382d;font-size:11px;line-height:1.45}
+.roadmap-project-item b a{color:inherit;text-decoration:underline;text-decoration-color:#9aafa1;text-underline-offset:2px}
+.roadmap-project-item p{margin:5px 0 0;color:#586b61;font-size:9.5px;line-height:1.55}
+.roadmap-project-item small{display:block;margin-top:5px;color:#6b796f;font-size:9px;line-height:1.5}
 
 @media(max-width:720px){
   .preview-evidence-edit{min-height:44px}
@@ -2557,5 +2588,8 @@ body.library-mode .catalog-filters .catalog-multiselect-option{display:flex;flex
   .roadmap-route-link{width:100%;min-height:44px}
   .exam-school-grid{grid-template-columns:1fr}
   .exam-school-grid input{min-height:44px}
+  .roadmap-growth-columns{grid-template-columns:1fr}
+  .roadmap-growth-panel>summary{align-items:flex-start;flex-direction:column}
+  .roadmap-growth-panel>summary em{white-space:normal}
 }
 

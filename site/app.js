@@ -194,6 +194,7 @@ let evidenceTimer = 0;
 const WECHAT_RAW = window.CC_WECHAT_RAW || { schools: [], schoolIds: [], facultyIds: [], rows: [], cases: [] };
 const WECHAT_PROGRAM_DETAILS = window.CC_WECHAT_PROGRAM_DETAILS || {};
 const PROFILE_AUTOCOMPLETE = window.CC_PROFILE_AUTOCOMPLETE || { universities: [], majors: [] };
+const GROWTH_RESOURCE_DATA = window.CC_GROWTH_RESOURCE_DATA || {};
 const PROFILE_COURSE_BY_ID = new Map((PROFILE_AUTOCOMPLETE.courses || []).map((course) => [course.id, course]));
 const PROFILE_LIBRARY_COURSES = [...PROFILE_COURSE_BY_ID.values()];
 const PROFILE_CLASS_COURSE_OVERRIDES = window.CLASS_COURSE_OVERRIDES || {};
@@ -1335,15 +1336,15 @@ const RESUME_SECTION_RULES = [
   ["实习实践", /^(?:实习经历|工作经历|实习与工作经历|实习\/工作经历|工作\/实习经历|实习与实践(?:经历)?|实习实践|企业实习|专业实习|工作实习经历|实习与项目经历|实习\/项目经历|项目\/实习经历|社会实践|(?:work|professional|internship)\s+experience|experience|internships?)$/i],
   ["科研", /^(?:科研经历|研究经历|学术经历|课题经历|科研项目|科研与项目(?:经历)?|科研\/项目经历|研究与项目(?:经历)?|项目\/科研经历|学术与科研(?:经历)?|学术论文|发表论文|论文与专利|学术成果|research(?:\s+experience)?|publications?|papers?)$/i],
   ["项目", /^(?:项目经历|项目经验|代表项目|核心项目|工程项目|技术项目|实践经历|项目与科研(?:经历)?|项目\/科研经历|项目与竞赛(?:经历)?|竞赛\/项目经历|项目与实践(?:经历)?|课程设计(?:与项目)?(?:经历)?|projects?|project\s+experience|selected\s+projects)$/i],
-  ["竞赛", /^(?:竞赛经历|竞赛获奖|学科竞赛|获奖经历|获奖情况|获奖荣誉|获奖成果|荣誉成果|荣誉奖项|荣誉奖励|荣誉与获奖|奖项与荣誉|竞赛与奖项|竞赛与荣誉|竞赛与获奖(?:经历)?|竞赛\/获奖经历|获奖\/竞赛经历|awards?|honors?|competitions?|achievements?)$/i],
+  ["竞赛", /^(?:竞赛经历|竞赛获奖|竞赛成果|竞赛荣誉|学科竞赛|学术竞赛|科技竞赛|科技创新竞赛|获奖经历|获奖情况|获奖记录|获奖荣誉|获奖成果|获奖项目|荣誉成果|荣誉情况|荣誉表彰|荣誉奖项|荣誉奖励|荣誉与获奖|获奖与荣誉|获奖及荣誉|奖项与荣誉|奖项荣誉|奖项及荣誉|荣誉及奖项|所获荣誉|个人荣誉|竞赛与奖项|竞赛与荣誉|竞赛与获奖(?:经历)?|竞赛\/获奖经历|获奖\/竞赛经历|学科与科技竞赛|比赛获奖|证书与奖项|奖项与证书|awards?|honors?|competitions?|achievements?)$/i],
   ["其他", /^(?:校园经历|社团经历|学生工作|社会实践|校园实践|leadership|activities)$/i]
 ];
 const RESUME_ORG_RE = /(?:有限责任公司|股份有限公司|有限公司|分公司|公司|集团|银行|医院|研究院|研究所|实验室|工作室|事业部|事务所)/;
 const RESUME_ROLE_RE = /(?:实习生|工程师|研究员|分析师|产品经理|项目经理|设计师|专员|顾问|经理|主管|总监|助理|负责人|组长|队长|主席|部长|干事|教师|讲师|助教|律师|会计师|审计师|咨询师|科研助理|成员)/;
 const RESUME_AWARD_RE = /(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优胜奖|优秀奖|国家级|省级|市级|校级|省一|省二|省三|国一|国二|国三|冠军|亚军|季军)/;
-const RESUME_AWARD_STRONG_RE = /(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优胜奖|优秀奖|冠军|亚军|季军|meritorious|winner|award)/i;
+const RESUME_AWARD_STRONG_RE = /(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|金牌|银牌|铜牌|优胜奖|优秀奖|冠军|亚军|季军|省一|省二|省三|国一|国二|国三|meritorious|winner|award)/i;
 const RESUME_HONOR_RE = /(?:奖学金|三好学生|优秀学生|优秀团员|优秀毕业生|优秀个人|先进个人|标兵|十佳)/;
-const RESUME_COMPETITION_RE = /(?:竞赛|大赛|比赛|挑战赛|锦标赛|奥林匹克|美赛|国赛|省赛|MCM|ICPC|蓝桥杯|挑战杯|互联网\+|互联网加)/i;
+const RESUME_COMPETITION_RE = /(?:竞赛|大赛|比赛|挑战赛|锦标赛|奥林匹克|美赛|国赛|省赛|天梯赛|三创赛|MCM|ICPC|CCPC|ACM|RoboMaster|RoboCon|Kaggle|蓝桥杯|挑战杯|互联网\+|互联网加|国才杯|外研社|西门子杯|工行杯)/i;
 const RESUME_DATE_POINT_RE = /(?:19|20)\d{2}(?:\s*[./\-年]\s*(?:0?[1-9]|1[0-2])\s*月?)?/i;
 const RESUME_DATE_RANGE_RE = /(?:19|20)\d{2}(?:\s*[./\-年]\s*(?:0?[1-9]|1[0-2])\s*月?)?\s*(?:-{1,2}|[–—~～至到]|to)\s*(?:(?:19|20)\d{2}(?:\s*[./\-年]\s*(?:0?[1-9]|1[0-2])\s*月?)?|至今|现在|present|now)/i;
 const RESUME_DATE_LEAD_RE = new RegExp(`^(${RESUME_DATE_RANGE_RE.source}|${RESUME_DATE_POINT_RE.source})(?:\\s*[·｜|,，;；:：]\\s*)?`, "i");
@@ -1358,6 +1359,29 @@ const classifyResumeSection = (line = "") => {
   if (!clean || clean.length > 32) return "";
   return RESUME_SECTION_RULES.find(([, pattern]) => pattern.test(clean))?.[0] || "";
 };
+const parseResumeSectionLine = (line = "") => {
+  const direct = classifyResumeSection(line);
+  if (direct) return { type: direct, content: "" };
+  const normalized = String(line || "")
+    .replace(/^[#*>\-\s【\[（(]+|[】\]）):：\s*_#]+$/g, "")
+    .replace(/^[一二三四五六七八九十\d]+[、.．\s]+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!normalized || normalized.length > 100) return null;
+  const colon = normalized.match(/^([^:：]{2,18})[:：]\s*(.*)$/);
+  if (colon) {
+    const type = classifyResumeSection(colon[1]);
+    if (!type) return null;
+    const content = colon[2].trim();
+    return { type, content: /^[A-Za-z][A-Za-z\s&/_-]*$/.test(content) && /^[A-Z\s&/_-]+$/.test(content) ? "" : content };
+  }
+  const spaced = normalized.match(/^([\u4e00-\u9fa5A-Za-z/&]{2,18})\s+(.+)$/);
+  if (!spaced) return null;
+  const type = classifyResumeSection(spaced[1]);
+  if (!type) return null;
+  const content = spaced[2].trim();
+  return { type, content: /^[A-Za-z][A-Za-z\s&/_-]*$/.test(content) && /^[A-Z\s&/_-]+$/.test(content) ? "" : content };
+};
 const repairResumeEntryLines = (text = "") => {
   const rawLines = String(text || "").split(/\r?\n/).map((line) => line.replace(/\s+/g, " ").trim());
   const output = [];
@@ -1371,7 +1395,7 @@ const repairResumeEntryLines = (text = "") => {
       output.push("");
       return;
     }
-    const structural = isResumeBulletLine(line) || RESUME_DATE_RANGE_RE.test(line) || Boolean(classifyResumeSection(line));
+    const structural = isResumeBulletLine(line) || RESUME_DATE_RANGE_RE.test(line) || Boolean(parseResumeSectionLine(line));
     if (!structural && [...line].length <= 3 && !/[。！？；：]$/.test(line)) {
       fragments += line;
       return;
@@ -1478,6 +1502,13 @@ const inferResumeEntryType = (sectionType, text = "") => {
   if (/项目|开发|系统|小程序|网站|应用|自研|课程设计/.test(text)) return "项目";
   return sectionType || "其他";
 };
+const resumeEntryIdentity = (value = "") => String(value || "")
+  .normalize("NFKC")
+  .toLowerCase()
+  .replace(/[^a-z0-9\u4e00-\u9fff]/g, "");
+const resumeCompetitionCore = (value = "") => resumeEntryIdentity(value)
+  .replace(/(?:19|20)\d{2}/g, "");
+const resumeAwardLike = (value = "") => RESUME_AWARD_RE.test(value) || RESUME_HONOR_RE.test(value) || /(?:入围|决赛|获奖|奖项|优秀|冠军|亚军|季军)/.test(value);
 const extractResumeEntries = (text = "") => {
   const lines = repairResumeEntryLines(text);
   const sections = [];
@@ -1488,10 +1519,11 @@ const extractResumeEntries = (text = "") => {
     sectionLines = [];
   };
   lines.forEach((line) => {
-    const heading = classifyResumeSection(line);
-    if (heading) {
+    const heading = parseResumeSectionLine(line);
+    if (heading?.type) {
       pushSection();
-      currentSection = heading;
+      currentSection = heading.type;
+      if (heading.content) sectionLines.push(heading.content);
       return;
     }
     if (currentSection) sectionLines.push(line);
@@ -1502,6 +1534,14 @@ const extractResumeEntries = (text = "") => {
   const seen = new Set();
   sections.forEach((section) => {
     if (["education", "skills", "summary"].includes(section.type)) return;
+    const sectionInput = section.type === "竞赛"
+      ? section.lines.flatMap((line) => {
+        if (!line || !/[；;]/.test(line)) return [line];
+        const parts = line.split(/[；;]+/).map((part) => part.trim()).filter(Boolean);
+        const looksLikeList = parts.filter((part) => RESUME_COMPETITION_RE.test(part) || RESUME_HONOR_RE.test(part) || resumeAwardLike(part)).length >= 2;
+        return looksLikeList ? parts : [line];
+      })
+      : section.lines;
     const blocks = [];
     let current = null;
     let sawBlank = false;
@@ -1537,7 +1577,7 @@ const extractResumeEntries = (text = "") => {
       }
       current = null;
     };
-    section.lines.forEach((line) => {
+    sectionInput.forEach((line) => {
       if (!line) {
         sawBlank = true;
         return;
@@ -1597,13 +1637,62 @@ const extractResumeEntries = (text = "") => {
     });
     flush();
     blocks.forEach((entry) => {
-      const key = `${entry.type}:${profileCourseKey(entry.title)}`;
+      const key = entry.type === "竞赛"
+        ? `竞赛:${resumeCompetitionCore(entry.title)}:${resumeEntryIdentity(entry.role)}`
+        : `${entry.type}:${profileCourseKey(entry.title)}`;
       if (seen.has(key)) return;
       seen.add(key);
       entries.push(entry);
     });
   });
-  return entries.slice(0, 16);
+
+  const scanLines = lines.flatMap((line) => {
+    if (!line || !/[；;]/.test(line)) return [line];
+    const parts = line.split(/[；;]+/).map((part) => part.trim()).filter(Boolean);
+    return parts.length >= 2 && parts.some((part) => RESUME_COMPETITION_RE.test(part)) ? parts : [line];
+  }).map((line) => line.trim()).filter(Boolean);
+  scanLines.forEach((rawLine, index) => {
+    if (!RESUME_COMPETITION_RE.test(rawLine) || rawLine.length > 180) return;
+    const bulletStripped = cleanResumeEntryLine(rawLine);
+    if (!bulletStripped || /^(?:负责|参与完成|完成|协助|主导)/.test(bulletStripped)) return;
+    const periodInfo = stripResumeEntryPeriod(rawLine);
+    let title = cleanResumeEntryLine(periodInfo.rest || bulletStripped).replace(/^(?:参加|参与|获得|荣获|获)\s*/, "").trim();
+    if (title.length < 4 || title.length > 120) return;
+    const collected = [title];
+    let period = periodInfo.period;
+    for (let offset = 1; offset <= 2 && index + offset < scanLines.length; offset += 1) {
+      const next = cleanResumeEntryLine(scanLines[index + offset]);
+      if (!next || RESUME_COMPETITION_RE.test(next)) break;
+      if (resumeAwardLike(next) && next.length <= 42) {
+        collected.push(next);
+        continue;
+      }
+      if (/^(?:19|20)\d{2}$/.test(next) && !period) {
+        period = next;
+        continue;
+      }
+      break;
+    }
+    title = [...new Set(collected)].join(" · ");
+    if (!resumeAwardLike(title)) return;
+    const core = resumeCompetitionCore(title);
+    if (!core) return;
+    const duplicate = entries.some((entry) => entry.type === "竞赛" && (
+      resumeCompetitionCore(entry.title) === core ||
+      (core.length >= 4 && resumeCompetitionCore(entry.title).includes(core)) ||
+      (resumeCompetitionCore(entry.title).length >= 4 && core.includes(resumeCompetitionCore(entry.title)))
+    ));
+    if (duplicate) return;
+    entries.push({
+      type: RESUME_AWARD_STRONG_RE.test(title) || RESUME_COMPETITION_RE.test(title) ? "竞赛" : "其他",
+      title,
+      role: period || "",
+      action: "",
+      rawText: scanLines.slice(index, Math.min(scanLines.length, index + 3)).join("\n"),
+      artifactUrl: ""
+    });
+  });
+  return entries.slice(0, 36);
 };
 const collectResumeTargetRoles = (text = "", entries = []) => {
   const roles = [];
@@ -2516,6 +2605,135 @@ const recommendAbroadPrograms = (limit = 4) => {
   }
   return { ...result, items: result.items.slice(0, limit) };
 };
+const GROWTH_STUDY_CATALOG = GROWTH_RESOURCE_DATA.selfStudyCatalog || {};
+const GROWTH_LEARNING_RESOURCES = GROWTH_RESOURCE_DATA.learningResources || {};
+const GROWTH_PRACTICE_PROJECTS = Array.isArray(GROWTH_RESOURCE_DATA.practiceProjects) ? GROWTH_RESOURCE_DATA.practiceProjects : [];
+const growthSkillName = (skillId) => SKILL_NAME_BY_ID.get(skillId) || PROFILE_SKILL_BY_ID.get(skillId)?.name || skillId;
+const growthSkillIdsForContext = (context) => {
+  const ids = new Set();
+  selectedProfileCourses.forEach((course) => (course.teaches || []).forEach((id) => ids.add(id)));
+  const names = new Set(context.skills.map((skill) => profileCourseKey(skill)));
+  SKILL_NAME_BY_ID.forEach((name, id) => {
+    if (names.has(profileCourseKey(name))) ids.add(id);
+  });
+  PROFILE_SKILL_BY_ID.forEach((skill, id) => {
+    if (names.has(profileCourseKey(skill.name))) ids.add(id);
+  });
+  return ids;
+};
+const growthSelfStudyFor = (skillId) => {
+  if (GROWTH_STUDY_CATALOG[skillId]) return GROWTH_STUDY_CATALOG[skillId];
+  const name = growthSkillName(skillId);
+  const doc = GROWTH_LEARNING_RESOURCES[skillId];
+  return {
+    bilibili: [{
+      title: `B 站体系课检索：${name} 从入门到项目实战`,
+      author: "B站公开课",
+      hours: "10–20h",
+      focus: "核心概念精讲 + 真实案例实操",
+      url: `https://search.bilibili.com/all?keyword=${encodeURIComponent(`${name} 教程 实战`)}`
+    }],
+    officialDoc: doc ? { label: doc[0], url: doc[1] } : {
+      label: `GitHub 开源实战检索（${name}）`,
+      url: `https://github.com/search?q=${encodeURIComponent(name)}&type=repositories`
+    },
+    selfProject: {
+      title: `独立自研「${name}」可验证实战作品`,
+      whyHiringLikes: "用真实输入、边界测试与可复现交付物证明能力，而不是只写“熟悉”。",
+      deliverables: ["可公开访问的仓库或作品链接", "实测结果与复现 README"]
+    }
+  };
+};
+const growthJobResourcePlan = (context, job) => {
+  if (!job) return null;
+  const jobSkillIds = [...(job.skills || [])]
+    .sort((left, right) => Number(right.weight || 0) - Number(left.weight || 0))
+    .map((item) => item.skillId)
+    .filter(Boolean);
+  const knownSkills = growthSkillIdsForContext(context);
+  const missingSkillIds = jobSkillIds.filter((id) => !knownSkills.has(id));
+  const focusSkillIds = (missingSkillIds.length ? missingSkillIds : jobSkillIds).slice(0, 3);
+  const courseItems = [];
+  const officialDocs = [];
+  const selfProjects = [];
+  const seenCourses = new Set();
+  focusSkillIds.forEach((skillId) => {
+    const study = growthSelfStudyFor(skillId);
+    (study.bilibili || []).slice(0, 1).forEach((course) => {
+      if (!course?.title || !course?.url || seenCourses.has(course.url)) return;
+      seenCourses.add(course.url);
+      courseItems.push({ ...course, skillId, skillName: growthSkillName(skillId) });
+    });
+    if (study.officialDoc?.url && !officialDocs.some((doc) => doc.url === study.officialDoc.url)) {
+      officialDocs.push({ ...study.officialDoc, skillId, skillName: growthSkillName(skillId) });
+    }
+    if (study.selfProject?.title && !selfProjects.some((project) => project.title === study.selfProject.title)) {
+      selfProjects.push({ ...study.selfProject, skillId, skillName: growthSkillName(skillId) });
+    }
+  });
+  const practiceProjects = GROWTH_PRACTICE_PROJECTS
+    .map((project) => {
+      const matches = (project.skills || []).filter((skillId) => jobSkillIds.includes(skillId));
+      if (!matches.length) return null;
+      const missingMatches = matches.filter((skillId) => missingSkillIds.includes(skillId));
+      return {
+        ...project,
+        matches,
+        score: matches.length * 10 + missingMatches.length * 5,
+        url: `https://github.com/${project.repo}`
+      };
+    })
+    .filter(Boolean)
+    .sort((left, right) => right.score - left.score || Number(left.hours || 99) - Number(right.hours || 99))
+    .slice(0, 2);
+  return {
+    job,
+    missingSkillNames: missingSkillIds.map(growthSkillName).slice(0, 4),
+    focusSkillNames: focusSkillIds.map(growthSkillName),
+    courseItems: courseItems.slice(0, 3),
+    officialDocs: officialDocs.slice(0, 2),
+    selfProjects: selfProjects.slice(0, 2),
+    practiceProjects
+  };
+};
+const jobGrowthResourcesMarkup = (context) => {
+  const jobResult = recommendJobs(1);
+  const job = jobResult.items[0]?.job;
+  const plan = growthJobResourcePlan(context, job);
+  if (!plan) return "";
+  const projectItems = [
+    ...plan.selfProjects.map((project) => ({ ...project, kind: "自研项目", url: "" })),
+    ...plan.practiceProjects.map((project) => ({
+      title: project.repo,
+      whyHiringLikes: project.change,
+      deliverables: [project.proof],
+      kind: `开源实战 · 约 ${project.hours || "?"} 小时`,
+      meta: [project.license, project.setup].filter(Boolean).join(" · "),
+      url: project.url
+    }))
+  ].slice(0, 3);
+  return `<details class="roadmap-growth-panel" open>
+    <summary><span><b>能力提升 · 项目与网课</b><small>围绕 ${escapeHtml(plan.job.org)} · ${escapeHtml(plan.job.title)} 的技能要求</small></span><em>${plan.missingSkillNames.length ? `优先补 ${plan.missingSkillNames.length} 项` : "强化岗位优势"}</em></summary>
+    <div class="roadmap-growth-body">
+      ${plan.focusSkillNames.length ? `<div class="roadmap-growth-focus"><span>${plan.missingSkillNames.length ? "优先补齐" : "重点强化"}</span><div>${plan.focusSkillNames.map((name) => `<span class="skill-chip">${escapeHtml(name)}</span>`).join("")}</div></div>` : ""}
+      <div class="roadmap-growth-columns">
+        <section class="roadmap-growth-column">
+          <div class="roadmap-growth-column-head"><span>ONLINE COURSES</span><h3>推荐网课</h3></div>
+          <div class="roadmap-course-list">
+            ${plan.courseItems.map((course) => `<a class="roadmap-course-item" href="${escapeHtml(course.url)}" target="_blank" rel="noopener noreferrer"><span><b>${escapeHtml(course.title)}</b><small>${escapeHtml([course.author, course.hours, course.focus].filter(Boolean).join(" · "))}</small></span><i data-lucide="arrow-up-right" aria-hidden="true"></i></a>`).join("")}
+          </div>
+          ${plan.officialDocs.length ? `<div class="roadmap-doc-links"><span>官方文档</span>${plan.officialDocs.map((doc) => `<a href="${escapeHtml(doc.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(doc.label)}</a>`).join("")}</div>` : ""}
+        </section>
+        <section class="roadmap-growth-column">
+          <div class="roadmap-growth-column-head"><span>PROJECT PRACTICE</span><h3>实战项目</h3></div>
+          <div class="roadmap-project-list">
+            ${projectItems.map((project) => `<article class="roadmap-project-item"><span>${escapeHtml(project.kind)}${project.meta ? ` · ${escapeHtml(project.meta)}` : ""}</span><b>${project.url ? `<a href="${escapeHtml(project.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(project.title)}</a>` : escapeHtml(project.title)}</b><p>${escapeHtml(project.whyHiringLikes || "")}</p>${(project.deliverables || []).length ? `<small>交付：${escapeHtml(project.deliverables.filter(Boolean).join(" · "))}</small>` : ""}</article>`).join("")}
+          </div>
+        </section>
+      </div>
+    </div>
+  </details>`;
+};
 const recommendationTagsMarkup = (context) => {
   const tags = [
     context.major ? `专业：${context.major}` : "",
@@ -2892,6 +3110,7 @@ const roadmapMarkup = () => {
         return `<label class="roadmap-task ${checked ? "done" : ""}"><input type="checkbox" data-roadmap-task="${escapeHtml(task.id)}" ${checked ? "checked" : ""}><span><b>${escapeHtml(task.title)}</b><small>${escapeHtml(task.detail)}</small></span><em>${escapeHtml(task.tag)}</em></label>`;
       }).join("")}
       ${key === "exam" ? examTargetsMarkup() : ""}
+      ${key === "job" ? jobGrowthResourcesMarkup(context) : ""}
     </section>`;
   }).join("");
   const tasks = routes.flatMap((key) => roadmapTasksFor(key, getPathScenario(key)));
