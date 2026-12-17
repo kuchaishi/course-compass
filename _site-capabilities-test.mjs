@@ -94,8 +94,26 @@ try {
 
   await page.evaluate(() => { location.hash = 'jobs'; });
   await page.waitForSelector('.job-card');
+  const firstMenuTrigger = page.locator('.library-menu-trigger').first();
+  const triggerBox = await firstMenuTrigger.boundingBox();
+  await page.mouse.move(5, 260);
+  await page.mouse.move(triggerBox.x + triggerBox.width / 2, triggerBox.y + triggerBox.height / 2, { steps: 4 });
+  await page.waitForSelector('.library-menu.is-open .library-menu-panel a');
+  const firstMenuLink = page.locator('.library-menu.is-open .library-menu-panel a').first();
+  const menuLinkBox = await firstMenuLink.boundingBox();
+  await page.mouse.move(menuLinkBox.x + menuLinkBox.width / 2, menuLinkBox.y + menuLinkBox.height / 2);
+  await page.waitForTimeout(80);
+  assert.equal(await page.locator('.library-menu').first().evaluate(menu => menu.classList.contains('is-open')), true);
+  await page.mouse.move(5, 260);
+  await page.waitForTimeout(260);
+  assert.equal(await page.locator('.library-menu').first().evaluate(menu => menu.classList.contains('is-open')), false);
   await page.locator('[data-job-view="overview"]').click();
   await page.waitForSelector('.career-atlas-grid');
+  assert.equal(await page.locator('.direction-feature-card').count(), 8);
+  assert.equal(await page.locator('.direction-compact-item').count() >= 10, true);
+  await page.locator('[data-job-direction-search]').fill('科研');
+  assert.equal(await page.locator('[data-direction-item]:visible').count(), 1);
+  await page.locator('[data-job-direction-search]').fill('');
   assert.ok(await page.locator('.career-direction-card').count() >= 4);
   assert.ok(await page.locator('[data-native-job-preferences]').isVisible());
   await page.locator('[data-job-view="list"]').click();

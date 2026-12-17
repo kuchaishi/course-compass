@@ -1488,6 +1488,49 @@ const JOB_LOGOS = {
   小红书: "assets/xiaohongshu.svg",
   字节跳动: "assets/bytedance.svg"
 };
+const JOB_DIRECTION_META = {
+  技术: { label: "技术研发", icon: "code-2", tone: "blue", description: "软件、算法、数据与基础技术" },
+  职能: { label: "职能支持", icon: "users-round", tone: "sage", description: "人力、行政、财务与法务支持" },
+  运营: { label: "运营", icon: "workflow", tone: "amber", description: "内容、用户、活动与流程运营" },
+  教育培训: { label: "教育培训", icon: "graduation-cap", tone: "violet", description: "教学、教研与课程服务" },
+  其他: { label: "其他岗位", icon: "layout-grid", tone: "neutral", description: "暂未归入主要职能的岗位" },
+  Other: { label: "其他岗位", icon: "layout-grid", tone: "neutral", description: "暂未归入主要职能的岗位" },
+  市场销售: { label: "市场与销售", icon: "megaphone", tone: "rose", description: "品牌、渠道、客户与增长" },
+  产品: { label: "产品", icon: "boxes", tone: "teal", description: "产品规划、设计与迭代" },
+  工程制造: { label: "工程制造", icon: "factory", tone: "steel", description: "生产、工艺、质量与设备" },
+  Production: { label: "工程制造", icon: "factory", tone: "steel", description: "生产、工艺、质量与设备" },
+  设计: { label: "设计与创意", icon: "palette", tone: "rose", description: "视觉、交互与内容设计" },
+  管培: { label: "管培生", icon: "badge-check", tone: "teal", description: "轮岗培养与综合管理" },
+  金融: { label: "金融", icon: "landmark", tone: "green", description: "投研、风控、审计与财务" },
+  "生科·农林·动医·食品": { label: "生物农林食品", icon: "sprout", tone: "green", description: "生科、农林、动医与食品" },
+  "能动·环境·双碳": { label: "能源环境", icon: "leaf", tone: "green", description: "能动、环保与双碳" },
+  "土建·城规·测绘地矿": { label: "土木建筑", icon: "building-2", tone: "steel", description: "土建、城规、测绘与地矿" },
+  医药: { label: "医药健康", icon: "stethoscope", tone: "violet", description: "医疗、药学与公共卫生" },
+  市场: { label: "市场", icon: "chart-no-axes-combined", tone: "amber", description: "市场研究、品牌与策略" },
+  项目管理: { label: "项目管理", icon: "list-checks", tone: "teal", description: "项目交付与跨团队协作" },
+  科研: { label: "科研", icon: "flask-conical", tone: "violet", description: "科研、实验与研究支持" },
+  Research: { label: "科研", icon: "flask-conical", tone: "violet", description: "科研、实验与研究支持" },
+  酒店物业: { label: "酒店与物业", icon: "hotel", tone: "amber", description: "酒店、物业与客户服务" },
+  "法学·知产·公管·政社": { label: "法学与公共治理", icon: "scale", tone: "steel", description: "法学、知产、公管与政社" },
+  门店零售: { label: "门店零售", icon: "store", tone: "rose", description: "门店、零售与一线运营" },
+  Purchasing: { label: "采购供应链", icon: "truck", tone: "amber", description: "采购、供应链与计划" }
+};
+const jobDirectionGroups = () => {
+  const groups = new Map();
+  CATALOG.jobs.forEach((job) => {
+    const meta = JOB_DIRECTION_META[job.category] || {
+      label: job.category || "其他岗位",
+      icon: "briefcase-business",
+      tone: "neutral",
+      description: "岗位方向待补充"
+    };
+    if (!groups.has(meta.label)) groups.set(meta.label, { ...meta, id: meta.label, raw: new Set(), count: 0 });
+    const group = groups.get(meta.label);
+    group.raw.add(job.category);
+    group.count += 1;
+  });
+  return [...groups.values()].sort((left, right) => right.count - left.count || left.label.localeCompare(right.label, "zh-CN"));
+};
 const UNIVERSITY_CRESTS = {
   布里斯托大学: "assets/bristol-preview.png",
   查尔姆斯理工大学: "assets/chalmers-preview.png",
@@ -2714,8 +2757,9 @@ const jobSalaryBand = (job) => {
 const filteredJobCatalog = () => {
   const state = catalogState.jobs;
   const query = state.q.trim().toLowerCase();
+  const selectedDirection = state.category === "all" ? null : jobDirectionGroups().find((group) => group.id === state.category) || null;
   const rows = CATALOG.jobs.filter((job) => {
-    if (state.category !== "all" && job.category !== state.category) return false;
+    if (state.category !== "all" && (!selectedDirection || !selectedDirection.raw.has(job.category))) return false;
     if (state.direction !== "all" && window.CC?.jobFamilyOf?.(job)?.directionId !== state.direction) return false;
     if (state.type !== "all" && jobTypeBucket(job) !== state.type) return false;
     if (state.city !== "all" && !(job.locations || []).includes(state.city)) return false;
@@ -2771,6 +2815,29 @@ const catalogPager = (kind, page, totalPages, start, end, total) => `
       <button type="button" data-catalog-step="next" data-catalog-kind="${kind}" aria-label="下一页" ${page >= totalPages ? "disabled" : ""}><i data-lucide="chevron-right"></i></button>
     </div>
   </div>`;
+
+const jobDirectionExplorerMarkup = (groups) => {
+  const featured = groups.slice(0, 8);
+  const rest = groups.slice(8);
+  return `<section class="module-panel direction-explorer">
+    <div class="panel-top"><div><span>EXPLORE DIRECTIONS</span><h2>按岗位方向探索</h2></div><span class="status-pill">${groups.length} 个方向 · ${CATALOG.jobs.length} 个岗位</span></div>
+    <div class="direction-explorer-intro"><p>先从岗位规模较大的方向开始，再进入岗位列表按城市、招聘方式和学历继续筛选。</p><label class="direction-search"><i data-lucide="search" aria-hidden="true"></i><input type="search" data-job-direction-search placeholder="搜索岗位方向" autocomplete="off"></label></div>
+    <div class="direction-feature-grid">
+      ${featured.map((group) => `<button class="direction-feature-card tone-${group.tone}" type="button" data-job-category="${escapeHtml(group.id)}" data-direction-item data-direction-label="${escapeHtml(group.label)}" aria-label="查看${escapeHtml(group.label)}的 ${group.count} 个岗位">
+        <span class="direction-feature-icon"><i data-lucide="${escapeHtml(group.icon)}" aria-hidden="true"></i></span>
+        <span class="direction-feature-copy"><b>${escapeHtml(group.label)}</b><small>${escapeHtml(group.description)}</small></span>
+        <span class="direction-feature-count"><em>${group.count}</em><small>个岗位</small></span>
+        <i class="direction-feature-arrow" data-lucide="arrow-up-right" aria-hidden="true"></i>
+      </button>`).join("")}
+    </div>
+    ${rest.length ? `<div class="direction-more-head"><b>全部方向</b><small>${rest.length} 个</small></div><div class="direction-compact-grid">
+      ${rest.map((group) => `<button class="direction-compact-item tone-${group.tone}" type="button" data-job-category="${escapeHtml(group.id)}" data-direction-item data-direction-label="${escapeHtml(group.label)}">
+        <span><i data-lucide="${escapeHtml(group.icon)}" aria-hidden="true"></i><b>${escapeHtml(group.label)}</b></span><em>${group.count}</em><i data-lucide="chevron-right" aria-hidden="true"></i>
+      </button>`).join("")}
+    </div>` : ""}
+    <div class="direction-empty" data-job-direction-empty hidden>没有匹配的岗位方向，请换一个关键词。</div>
+  </section>`;
+};
 
 const jobCatalogRow = (job, matchNote = "") => {
   const logo = JOB_LOGOS[job.org];
@@ -4271,11 +4338,9 @@ function renderModulePage(page) {
     const viewTabs = [
       ["overview", "推荐与方向"], ["list", "岗位列表"], ["calendar", "校招日历"], ["saved", "投递看板"]
     ];
-    const categoryCounts = CATALOG.jobs.reduce((map, job) => {
-      if (job.category) map.set(job.category, (map.get(job.category) || 0) + 1);
-      return map;
-    }, new Map());
-    const categories = [...categoryCounts.keys()].sort((a, b) => categoryCounts.get(b) - categoryCounts.get(a) || a.localeCompare(b, "zh-CN"));
+    const directionGroups = jobDirectionGroups();
+    const categoryCounts = new Map(directionGroups.map((group) => [group.id, group.count]));
+    const categories = directionGroups.map((group) => group.id);
     const companies = [...new Set(CATALOG.jobs.map((job) => job.org).filter(Boolean))].sort((a, b) => a.localeCompare(b, "zh-CN"));
     const cities = [...new Set(CATALOG.jobs.flatMap((job) => job.locations || []))].sort((a, b) => a.localeCompare(b, "zh-CN"));
     const industries = [...new Set(CATALOG.jobs.map((job) => job.industry).filter(Boolean))].sort((a, b) => a.localeCompare(b, "zh-CN"));
@@ -4288,10 +4353,7 @@ function renderModulePage(page) {
     if (state.view === "overview") {
       const topJobs = filteredJobCatalog().slice(0, 6);
       panel = `<div class="catalog-overview">
-        <section class="module-panel">
-          <div class="panel-top"><div><span>EXPLORE DIRECTIONS</span><h2>按岗位方向探索</h2></div><span class="status-pill">${categories.length} 个方向</span></div>
-          <div class="catalog-summary-grid">${categories.map((category) => `<button type="button" data-job-category="${escapeHtml(category)}"><b>${escapeHtml(category)}</b><span>${categoryCounts.get(category)} 个岗位</span></button>`).join("")}</div>
-        </section>
+        ${jobDirectionExplorerMarkup(directionGroups)}
         <section class="module-panel">
           <div class="panel-top"><div><span>RECENT JOBS</span><h2>最近收录岗位</h2></div><span class="status-pill green">${CATALOG.jobs.length} 个总数</span></div>
           ${topJobs.map((job) => jobCatalogRow(job)).join("")}
@@ -6311,6 +6373,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const libraryMenus = [...document.querySelectorAll("[data-library-menu]")];
   const closeLibraryMenu = (menu) => {
     if (!menu) return;
+    window.clearTimeout(menu._libraryCloseTimer);
     menu.classList.remove("is-open", "is-pinned");
     menu.querySelector("[data-library-menu-trigger]")?.setAttribute("aria-expanded", "false");
   };
@@ -6325,18 +6388,36 @@ document.addEventListener("DOMContentLoaded", () => {
     menu.classList.add("is-open");
     menu.querySelector("[data-library-menu-trigger]")?.setAttribute("aria-expanded", "true");
   };
+  const scheduleLibraryMenuClose = (menu) => {
+    if (!menu || menu.classList.contains("is-pinned") || menu.contains(document.activeElement)) return;
+    window.clearTimeout(menu._libraryCloseTimer);
+    menu._libraryCloseTimer = window.setTimeout(() => {
+      if (!menu.matches(":hover") && !menu.contains(document.activeElement) && !menu.classList.contains("is-pinned")) {
+        closeLibraryMenu(menu);
+      }
+    }, 180);
+  };
   libraryMenus.forEach((menu) => {
     menu.addEventListener("pointerenter", (event) => {
-      if (event.pointerType !== "touch") openLibraryMenu(menu);
+      if (event.pointerType === "touch") return;
+      window.clearTimeout(menu._libraryCloseTimer);
+      openLibraryMenu(menu);
     });
-    menu.addEventListener("pointerleave", () => {
-      if (!menu.classList.contains("is-pinned") && !menu.contains(document.activeElement)) closeLibraryMenu(menu);
+    menu.addEventListener("pointermove", (event) => {
+      if (event.pointerType === "touch" || menu.classList.contains("is-open")) return;
+      window.clearTimeout(menu._libraryCloseTimer);
+      openLibraryMenu(menu);
     });
-    menu.addEventListener("focusin", () => openLibraryMenu(menu));
+    menu.addEventListener("pointerleave", (event) => {
+      if (event.pointerType !== "touch") scheduleLibraryMenuClose(menu);
+    });
+    menu.addEventListener("pointercancel", () => scheduleLibraryMenuClose(menu));
+    menu.addEventListener("focusin", () => {
+      window.clearTimeout(menu._libraryCloseTimer);
+      openLibraryMenu(menu);
+    });
     menu.addEventListener("focusout", () => {
-      window.setTimeout(() => {
-        if (!menu.contains(document.activeElement) && !menu.classList.contains("is-pinned")) closeLibraryMenu(menu);
-      }, 0);
+      window.setTimeout(() => scheduleLibraryMenuClose(menu), 0);
     });
   });
   const setPage = (requested) => {
@@ -6660,6 +6741,21 @@ document.addEventListener("DOMContentLoaded", () => {
       const matchesQuery = !query || card.innerText.toLowerCase().includes(query);
       card.hidden = !(matchesCategory && matchesQuery);
     });
+  };
+  const applyJobDirectionFilters = () => {
+    const query = normalizeAutocompleteText(moduleView.querySelector("[data-job-direction-search]")?.value || "");
+    const items = [...moduleView.querySelectorAll("[data-direction-item]")];
+    items.forEach((item) => {
+      item.hidden = Boolean(query) && !normalizeAutocompleteText(item.dataset.directionLabel || item.textContent).includes(query);
+    });
+    const featured = moduleView.querySelector(".direction-feature-grid");
+    const compact = moduleView.querySelector(".direction-compact-grid");
+    const moreHead = moduleView.querySelector(".direction-more-head");
+    if (featured) featured.hidden = ![...featured.querySelectorAll("[data-direction-item]")].some((item) => !item.hidden);
+    if (compact) compact.hidden = ![...compact.querySelectorAll("[data-direction-item]")].some((item) => !item.hidden);
+    if (moreHead && compact) moreHead.hidden = compact.hidden;
+    const empty = moduleView.querySelector("[data-job-direction-empty]");
+    if (empty) empty.hidden = items.some((item) => !item.hidden);
   };
 
   document.addEventListener("click", (event) => {
@@ -8550,6 +8646,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (event.target.matches("[data-comp-search]")) {
       competitionState.q = event.target.value;
       applyCompetitionFilters();
+      return;
+    }
+    if (event.target.matches("[data-job-direction-search]")) {
+      applyJobDirectionFilters();
       return;
     }
     if (event.target.matches("[data-profile-course-search]")) {
