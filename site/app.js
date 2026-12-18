@@ -2817,17 +2817,18 @@ const catalogPager = (kind, page, totalPages, start, end, total) => `
   </div>`;
 
 const jobDirectionExplorerMarkup = (groups) => {
-  const featured = groups.slice(0, 8);
-  const rest = groups.slice(8);
+  const featured = groups.filter((group) => group.label !== "其他岗位").slice(0, 8);
+  const rest = groups
+    .filter((group) => !featured.includes(group))
+    .sort((left, right) => Number(left.label === "其他岗位") - Number(right.label === "其他岗位"));
   return `<section class="module-panel direction-explorer">
     <div class="panel-top"><div><span>EXPLORE DIRECTIONS</span><h2>按岗位方向探索</h2></div><span class="status-pill">${groups.length} 个方向 · ${CATALOG.jobs.length} 个岗位</span></div>
-    <div class="direction-explorer-intro"><p>先从岗位规模较大的方向开始，再进入岗位列表按城市、招聘方式和学历继续筛选。</p><label class="direction-search"><i data-lucide="search" aria-hidden="true"></i><input type="search" data-job-direction-search placeholder="搜索岗位方向" autocomplete="off"></label></div>
+    <div class="direction-explorer-intro"><p>按职能查看岗位，或搜索全部方向。</p><label class="direction-search"><span class="sr-only">搜索岗位方向</span><i data-lucide="search" aria-hidden="true"></i><input type="search" data-job-direction-search placeholder="搜索岗位方向" autocomplete="off"></label></div>
     <div class="direction-feature-grid">
       ${featured.map((group) => `<button class="direction-feature-card tone-${group.tone}" type="button" data-job-category="${escapeHtml(group.id)}" data-direction-item data-direction-label="${escapeHtml(group.label)}" aria-label="查看${escapeHtml(group.label)}的 ${group.count} 个岗位">
         <span class="direction-feature-icon"><i data-lucide="${escapeHtml(group.icon)}" aria-hidden="true"></i></span>
         <span class="direction-feature-copy"><b>${escapeHtml(group.label)}</b><small>${escapeHtml(group.description)}</small></span>
         <span class="direction-feature-count"><em>${group.count}</em><small>个岗位</small></span>
-        <i class="direction-feature-arrow" data-lucide="arrow-up-right" aria-hidden="true"></i>
       </button>`).join("")}
     </div>
     ${rest.length ? `<div class="direction-more-head"><b>全部方向</b><small>${rest.length} 个</small></div><div class="direction-compact-grid">
