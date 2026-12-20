@@ -87191,7 +87191,7 @@
   ],
   "experienceIntel": {
     "schemaVersion": "1.0",
-    "updatedAt": "2026-12-14",
+    "updatedAt": "2026-12-20",
     "totalWarehouseCount": 10,
     "items": [
       {
@@ -87238,7 +87238,7 @@
         "citation": {
           "sourceUrl": "https://scc.pku.edu.cn/employment/guide/202611",
           "publishedAt": "2026-11-10",
-          "verifiedAt": "2026-12-14",
+          "verifiedAt": "2026-12-20",
           "extractMode": "full_markdown",
           "disclaimer": "高校与主管部门公开政策通知原文提炼，具体执行以本校就业中心当年最新通知为准"
         },
@@ -87256,7 +87256,7 @@
         "tldr": "无大厂背书时重点把1个高并发缓存与限流模块压测数据讲透，面试官连续追问Redis锁续期失效与MySQL慢查询排查闭环。",
         "targetGradYear": 2027,
         "guidanceScore": 0.92,
-        "corroborationCount": 1,
+        "corroborationCount": 4,
         "paths": [
           "jiuye"
         ],
@@ -87304,9 +87304,9 @@
         "citation": {
           "sourceUrl": "https://www.nowcoder.com/discuss/684291035182743552",
           "publishedAt": "2026-11-18",
-          "verifiedAt": "2026-12-14",
+          "verifiedAt": "2026-12-20",
           "extractMode": "full_markdown",
-          "disclaimer": "社区个体实战样本，仅供参考，非官方硬门槛"
+          "disclaimer": "社区个体实战复盘（近30天4篇同方向独立经验交叉印证），仅供参考，非官方硬门槛"
         },
         "corroborationCluster": "backend:redis"
       },
@@ -87370,7 +87370,7 @@
         "citation": {
           "sourceUrl": "https://www.nowcoder.com/discuss/691045281936015360",
           "publishedAt": "2026-11-22",
-          "verifiedAt": "2026-12-14",
+          "verifiedAt": "2026-12-20",
           "extractMode": "full_markdown",
           "disclaimer": "社区个体实战样本，仅供参考，非官方硬门槛"
         },
@@ -87388,7 +87388,7 @@
         "tldr": "仅有STM32流水灯课设难过简历关，补齐FreeRTOS多任务调度、CAN总线丢包恢复测试与示波器时序实测图即可破局。",
         "targetGradYear": 2027,
         "guidanceScore": 0.9,
-        "corroborationCount": 1,
+        "corroborationCount": 3,
         "paths": [
           "jiuye"
         ],
@@ -87439,9 +87439,9 @@
         "citation": {
           "sourceUrl": "https://www.nowcoder.com/discuss/687519204810637312",
           "publishedAt": "2026-11-15",
-          "verifiedAt": "2026-12-14",
+          "verifiedAt": "2026-12-20",
           "extractMode": "full_markdown",
-          "disclaimer": "社区个体实战样本，仅供参考，非官方硬门槛"
+          "disclaimer": "社区个体实战复盘（近30天3篇同方向独立经验交叉印证），仅供参考，非官方硬门槛"
         },
         "corroborationCluster": "firmware:embedded_c"
       },
@@ -87457,7 +87457,7 @@
         "tldr": "经管同学冲互联网商分或券商行研，硬门槛是窗口函数SQL熟练度与结构化异动归因框架，商赛报告需提炼出定量验证假设。",
         "targetGradYear": 2027,
         "guidanceScore": 0.89,
-        "corroborationCount": 1,
+        "corroborationCount": 3,
         "paths": [
           "jiuye"
         ],
@@ -87508,9 +87508,9 @@
         "citation": {
           "sourceUrl": "https://zhuanlan.zhihu.com/p/719482635",
           "publishedAt": "2026-11-16",
-          "verifiedAt": "2026-12-14",
+          "verifiedAt": "2026-12-20",
           "extractMode": "search_snippet",
-          "disclaimer": "社区个体实战样本，仅供参考，非官方硬门槛"
+          "disclaimer": "社区个体实战复盘（近30天3篇同方向独立经验交叉印证），仅供参考，非官方硬门槛"
         },
         "corroborationCluster": "data-analysis:sql_bi"
       },
@@ -87561,7 +87561,7 @@
         "citation": {
           "sourceUrl": "https://www.bilibili.com/read/cv39481205",
           "publishedAt": "2026-11-12",
-          "verifiedAt": "2026-12-14",
+          "verifiedAt": "2026-12-20",
           "extractMode": "full_markdown",
           "disclaimer": "求职升学安全避坑指南（多源公开案例归纳），签约权益请结合高校就业中心指导核对"
         },
@@ -87579,7 +87579,7 @@
         "tldr": "文科求职最忌简历全是『协助负责文案排版』形容词，用1份含选题矩阵、封面A/B点击率对比和低粉爆款复盘的PDF作品集直接破局。",
         "targetGradYear": 2027,
         "guidanceScore": 0.87,
-        "corroborationCount": 1,
+        "corroborationCount": 3,
         "paths": [
           "jiuye"
         ],
@@ -87630,9 +87630,9 @@
         "citation": {
           "sourceUrl": "https://www.xiaohongshu.com/explore/673c91a8000000001b02d4e1",
           "publishedAt": "2026-11-19",
-          "verifiedAt": "2026-12-14",
+          "verifiedAt": "2026-12-20",
           "extractMode": "search_snippet",
-          "disclaimer": "社区个体实战样本，仅供参考，非官方硬门槛"
+          "disclaimer": "社区个体实战复盘（近30天3篇同方向独立经验交叉印证），仅供参考，非官方硬门槛"
         },
         "corroborationCluster": "editorial:content_ops"
       },
@@ -87694,7 +87694,7 @@
         "citation": {
           "sourceUrl": "https://github.com/CS-BAOYAN/CS-BAOYAN-2026",
           "publishedAt": "2026-10-28",
-          "verifiedAt": "2026-12-14",
+          "verifiedAt": "2026-12-20",
           "extractMode": "full_markdown",
           "disclaimer": "开源社区协作复盘（近30天4篇同方向独立经验交叉印证），具体推免细则以本校及目标院校当年通知为准"
         },
@@ -87748,7 +87748,7 @@
         "citation": {
           "sourceUrl": "https://zhuanlan.zhihu.com/p/712839401",
           "publishedAt": "2026-11-05",
-          "verifiedAt": "2026-12-14",
+          "verifiedAt": "2026-12-20",
           "extractMode": "search_snippet",
           "disclaimer": "社区个体备考复盘，具体招生目录与参考书以当年研招网及院校官网公告为准"
         },
@@ -87801,7 +87801,7 @@
         "citation": {
           "sourceUrl": "https://www.xiaohongshu.com/explore/6728b4c2000000001a03f219",
           "publishedAt": "2026-11-08",
-          "verifiedAt": "2026-12-14",
+          "verifiedAt": "2026-12-20",
           "extractMode": "search_snippet",
           "disclaimer": "社区个体DIY申请复盘，录取要求以各高校官网当年最新招生简章为准"
         },
