@@ -109,10 +109,9 @@ try {
   assert.equal(await page.locator('.library-menu').first().evaluate(menu => menu.classList.contains('is-open')), false);
   await page.locator('[data-job-view="overview"]').click();
   await page.waitForSelector('.career-atlas-grid');
-  assert.equal(await page.locator('.direction-feature-card').count(), 8);
-  assert.equal(await page.locator('.direction-compact-item').count() >= 10, true);
-  assert.equal(await page.locator('.direction-feature-card').filter({ hasText: '其他岗位' }).count(), 0);
-  assert.match(await page.locator('.direction-compact-item').last().innerText(), /其他岗位/);
+  assert.equal(await page.locator('.direction-function-item').count(), 22);
+  assert.equal(await page.locator('.career-direction-card').count() >= 22, true);
+  assert.match(await page.locator('.direction-function-item').last().innerText(), /其他岗位/);
   const libraryHierarchy = await page.evaluate(() => {
     const pageTitle = document.querySelector('.module-header h1');
     const recommendationTitle = document.querySelector('.recommendation-panel h2');
@@ -124,21 +123,30 @@ try {
   assert.ok(libraryHierarchy.recommendationTitle < libraryHierarchy.pageTitle * 0.6);
   const workspaceDensity = await page.evaluate(() => {
     const header = document.querySelector('.module-header');
+    const tabs = document.querySelector('.catalog-view-tabs');
     const recommendation = document.querySelector('.recommendation-panel');
     const overview = document.querySelector('.catalog-overview');
     return {
-      headerGap: Math.round(recommendation.getBoundingClientRect().top - header.getBoundingClientRect().bottom),
+      headerToTabs: Math.round(tabs.getBoundingClientRect().top - header.getBoundingClientRect().bottom),
+      tabsToRecommendation: Math.round(recommendation.getBoundingClientRect().top - tabs.getBoundingClientRect().bottom),
       overviewGap: parseFloat(getComputedStyle(overview).rowGap)
     };
   });
-  assert.ok(workspaceDensity.headerGap <= 20, `header gap ${workspaceDensity.headerGap}`);
+  assert.ok(workspaceDensity.headerToTabs <= 20, `header/tabs gap ${workspaceDensity.headerToTabs}`);
+  assert.ok(workspaceDensity.tabsToRecommendation <= 20, `tabs/recommendation gap ${workspaceDensity.tabsToRecommendation}`);
   assert.ok(workspaceDensity.overviewGap <= 24, `overview gap ${workspaceDensity.overviewGap}`);
   await page.locator('[data-job-direction-search]').fill('科研');
   assert.equal(await page.locator('[data-direction-item]:visible').count(), 1);
   await page.locator('[data-job-direction-search]').fill('');
-  assert.ok(await page.locator('.career-direction-card').count() >= 4);
+  assert.ok(await page.locator('.career-direction-card').count() >= 22);
   assert.ok(await page.locator('[data-native-job-preferences]').isVisible());
-  await page.locator('[data-job-view="list"]').click();
+  await page.locator('.direction-function-item').first().click();
+  await page.waitForSelector('.job-card');
+  await page.locator('[data-job-category="all"]').click();
+  await page.locator('[data-job-view="overview"]').click();
+  await page.waitForSelector('.career-direction-card');
+  await page.locator('.career-direction-card [data-job-direction-filter]:not([disabled])').first().click();
+  await page.waitForSelector('.job-card');
   const targetTitle = (await page.locator('.job-card .module-row-main b').first().innerText()).trim();
   await page.locator('.job-card').first().click();
   await page.waitForSelector('.eight-dim-grid');

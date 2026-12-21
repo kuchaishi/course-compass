@@ -2816,30 +2816,6 @@ const catalogPager = (kind, page, totalPages, start, end, total) => `
     </div>
   </div>`;
 
-const jobDirectionExplorerMarkup = (groups) => {
-  const featured = groups.filter((group) => group.label !== "其他岗位").slice(0, 8);
-  const rest = groups
-    .filter((group) => !featured.includes(group))
-    .sort((left, right) => Number(left.label === "其他岗位") - Number(right.label === "其他岗位"));
-  return `<section class="module-panel direction-explorer">
-    <div class="panel-top"><div><span>EXPLORE DIRECTIONS</span><h2>按岗位方向探索</h2></div><span class="status-pill">${groups.length} 个方向 · ${CATALOG.jobs.length} 个岗位</span></div>
-    <div class="direction-explorer-intro"><p>按职能查看岗位，或搜索全部方向。</p><label class="direction-search"><span class="sr-only">搜索岗位方向</span><i data-lucide="search" aria-hidden="true"></i><input type="search" data-job-direction-search placeholder="搜索岗位方向" autocomplete="off"></label></div>
-    <div class="direction-feature-grid">
-      ${featured.map((group) => `<button class="direction-feature-card tone-${group.tone}" type="button" data-job-category="${escapeHtml(group.id)}" data-direction-item data-direction-label="${escapeHtml(group.label)}" aria-label="查看${escapeHtml(group.label)}的 ${group.count} 个岗位">
-        <span class="direction-feature-icon"><i data-lucide="${escapeHtml(group.icon)}" aria-hidden="true"></i></span>
-        <span class="direction-feature-copy"><b>${escapeHtml(group.label)}</b><small>${escapeHtml(group.description)}</small></span>
-        <span class="direction-feature-count"><em>${group.count}</em><small>个岗位</small></span>
-      </button>`).join("")}
-    </div>
-    ${rest.length ? `<div class="direction-more-head"><b>全部方向</b><small>${rest.length} 个</small></div><div class="direction-compact-grid">
-      ${rest.map((group) => `<button class="direction-compact-item tone-${group.tone}" type="button" data-job-category="${escapeHtml(group.id)}" data-direction-item data-direction-label="${escapeHtml(group.label)}">
-        <span><i data-lucide="${escapeHtml(group.icon)}" aria-hidden="true"></i><b>${escapeHtml(group.label)}</b></span><em>${group.count}</em><i data-lucide="chevron-right" aria-hidden="true"></i>
-      </button>`).join("")}
-    </div>` : ""}
-    <div class="direction-empty" data-job-direction-empty hidden>没有匹配的岗位方向，请换一个关键词。</div>
-  </section>`;
-};
-
 const jobCatalogRow = (job, matchNote = "") => {
   const logo = JOB_LOGOS[job.org];
   const location = job.locations?.[0] || "地点待定";
@@ -3704,20 +3680,31 @@ const nativeProfileExtrasMarkup = () => {
     </section>`;
 };
 
-const nativeJobOverviewMarkup = () => {
+const nativeJobOverviewMarkup = (groups = []) => {
   if (!window.CC?.careerAtlas) return "";
   const legacy = engineStateFromVisual();
   const preferences = legacy.jobs?.preferences || {};
   const profile = engineProfileFromVisual();
   const jobs = window.CC.allRequirements().filter((job) => job.kind === "job");
   const atlas = window.CC.careerAtlas(profile, jobs, legacy.profile?.courses || [], new Date());
+  const orderedGroups = [...groups].sort((left, right) => Number(left.label === "其他岗位") - Number(right.label === "其他岗位"));
+  const categoryIndexOpen = window.matchMedia?.("(min-width: 900px)")?.matches ? "open" : "";
   return `<div class="native-job-overview">
-    <section class="module-panel">
-      <div class="panel-top"><div><span>CAREER ATLAS</span><h2>职业方向图谱</h2></div><span class="status-pill">${atlas.filter((item) => !item.excluded).length} 个方向</span></div>
+    <section class="module-panel direction-workspace">
+      <div class="direction-workspace-head">
+        <div><h2>选择岗位方向</h2><p>按职能快速缩小范围，或用职业方向设置主次偏好。</p></div>
+        <label class="direction-search"><span class="sr-only">搜索岗位方向</span><i data-lucide="search" aria-hidden="true"></i><input type="search" data-job-direction-search placeholder="搜索岗位方向" autocomplete="off"></label>
+      </div>
+      <details class="direction-function-index" ${categoryIndexOpen}>
+        <summary><span><b>按职能快速筛选</b><small>${orderedGroups.length} 个职能 · ${CATALOG.jobs.length} 个岗位</small></span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+        <div class="direction-function-grid">${orderedGroups.map((group) => `<button class="direction-function-item" type="button" data-job-category="${escapeHtml(group.id)}" data-direction-item data-direction-label="${escapeHtml(`${group.label} ${group.description || ""}`)}" aria-label="按${escapeHtml(group.label)}查看 ${group.count} 个岗位"><i data-lucide="${escapeHtml(group.icon)}" aria-hidden="true"></i><span>${escapeHtml(group.label)}</span><em>${group.count}</em></button>`).join("")}</div>
+      </details>
+      <div class="direction-atlas-head"><b>职业方向</b><small>${atlas.filter((item) => !item.excluded).length} 个可探索方向</small></div>
       <div class="career-atlas-grid">${atlas.map((item) => {
         const primary = preferences.primaryDirectionId === item.id;
         const secondary = (preferences.secondaryDirectionIds || []).includes(item.id);
-        return `<article class="career-direction-card ${item.excluded ? "is-excluded" : ""} ${primary ? "is-primary" : ""}">
+        const searchLabel = [item.name, ...(item.families || []).slice(0, 4).map((family) => family.name)].join(" ");
+        return `<article class="career-direction-card ${item.excluded ? "is-excluded" : ""} ${primary ? "is-primary" : ""}" data-direction-item data-direction-label="${escapeHtml(searchLabel)}">
           <div><span>${item.related ? "与你相关" : "可探索方向"}</span><b>${escapeHtml(item.name)}</b><small>${Number(item.count || 0)} 个真实岗位${item.score != null ? ` · 路径适配 ${item.score}` : ""}${item.reason ? ` · ${escapeHtml(item.reason)}` : ""}</small></div>
           <div class="career-direction-actions">
             <button type="button" class="${primary ? "active" : ""}" data-job-direction-role="primary" data-direction-id="${escapeHtml(item.id)}">主方向</button>
@@ -3728,6 +3715,7 @@ const nativeJobOverviewMarkup = () => {
           <p>${(item.families || []).slice(0, 4).map((family) => escapeHtml(family.name)).join(" / ")}</p>
         </article>`;
       }).join("")}</div>
+      <div class="direction-empty" data-job-direction-empty hidden>没有匹配的岗位方向，请换一个关键词。</div>
     </section>
     <section class="module-panel">
       <div class="panel-top"><div><span>JOB PREFERENCES</span><h2>求职偏好</h2></div></div>
@@ -4339,7 +4327,7 @@ function renderModulePage(page) {
   if (page === "jobs") {
     const state = catalogState.jobs;
     const viewTabs = [
-      ["overview", "推荐与方向"], ["list", "岗位列表"], ["calendar", "校招日历"], ["saved", "投递看板"]
+      ["overview", "岗位总览", "layout-grid"], ["list", "岗位列表", "search"], ["calendar", "校招日历", "calendar-days"], ["saved", "投递看板", "list-checks"]
     ];
     const directionGroups = jobDirectionGroups();
     const categoryCounts = new Map(directionGroups.map((group) => [group.id, group.count]));
@@ -4356,12 +4344,12 @@ function renderModulePage(page) {
     if (state.view === "overview") {
       const topJobs = filteredJobCatalog().slice(0, 6);
       panel = `<div class="catalog-overview">
-        ${jobDirectionExplorerMarkup(directionGroups)}
+        ${jobRecommendationMarkup()}
+        ${nativeJobOverviewMarkup(directionGroups)}
         <section class="module-panel">
           <div class="panel-top"><div><span>RECENT JOBS</span><h2>最近收录岗位</h2></div><span class="status-pill green">${CATALOG.jobs.length} 个总数</span></div>
           ${topJobs.map((job) => jobCatalogRow(job)).join("")}
         </section>
-        ${nativeJobOverviewMarkup()}
       </div>`;
     } else if (state.view === "calendar") {
       const calendar = [...CATALOG.campusCalendar].sort((a, b) => String(a.applyEnd || "9999").localeCompare(String(b.applyEnd || "9999"))).slice(0, 24);
@@ -4417,8 +4405,7 @@ function renderModulePage(page) {
     return `<div class="module-page">
       ${libraryCategoryTabs("jobs")}
       ${moduleHeader("CAREER LIBRARY", "岗位库", "按招聘方式、城市和学历筛选真实岗位，查看要求、来源与投递窗口。", `<button class="button primary" data-action="catalog-filter"><i data-lucide="sliders-horizontal"></i>筛选岗位</button>`)}
-      ${jobRecommendationMarkup()}
-      <div class="catalog-view-tabs">${viewTabs.map(([key, label]) => `<button class="${state.view === key ? "active" : ""}" data-job-view="${key}" aria-pressed="${state.view === key}">${label}</button>`).join("")}</div>
+      <div class="catalog-view-tabs" role="navigation" aria-label="岗位库视图">${viewTabs.map(([key, label, icon]) => `<button class="${state.view === key ? "active" : ""}" data-job-view="${key}" aria-pressed="${state.view === key}"><i data-lucide="${icon}" aria-hidden="true"></i><span>${label}</span></button>`).join("")}</div>
       ${panel}
     </div>`;
   }
@@ -6751,12 +6738,17 @@ document.addEventListener("DOMContentLoaded", () => {
     items.forEach((item) => {
       item.hidden = Boolean(query) && !normalizeAutocompleteText(item.dataset.directionLabel || item.textContent).includes(query);
     });
-    const featured = moduleView.querySelector(".direction-feature-grid");
-    const compact = moduleView.querySelector(".direction-compact-grid");
-    const moreHead = moduleView.querySelector(".direction-more-head");
-    if (featured) featured.hidden = ![...featured.querySelectorAll("[data-direction-item]")].some((item) => !item.hidden);
-    if (compact) compact.hidden = ![...compact.querySelectorAll("[data-direction-item]")].some((item) => !item.hidden);
-    if (moreHead && compact) moreHead.hidden = compact.hidden;
+    const categoryIndex = moduleView.querySelector(".direction-function-index");
+    const categoryItems = [...(categoryIndex?.querySelectorAll("[data-direction-item]") || [])];
+    const hasCategory = categoryItems.some((item) => !item.hidden);
+    if (categoryIndex) {
+      categoryIndex.hidden = !hasCategory;
+      if (query && hasCategory) categoryIndex.open = true;
+    }
+    const atlas = moduleView.querySelector(".career-atlas-grid");
+    const atlasHead = moduleView.querySelector(".direction-atlas-head");
+    if (atlas) atlas.hidden = ![...atlas.querySelectorAll("[data-direction-item]")].some((item) => !item.hidden);
+    if (atlasHead && atlas) atlasHead.hidden = atlas.hidden;
     const empty = moduleView.querySelector("[data-job-direction-empty]");
     if (empty) empty.hidden = items.some((item) => !item.hidden);
   };
