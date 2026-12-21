@@ -113,6 +113,15 @@ try {
   assert.equal(await page.locator('.direction-compact-item').count() >= 10, true);
   assert.equal(await page.locator('.direction-feature-card').filter({ hasText: '其他岗位' }).count(), 0);
   assert.match(await page.locator('.direction-compact-item').last().innerText(), /其他岗位/);
+  const libraryHierarchy = await page.evaluate(() => {
+    const pageTitle = document.querySelector('.module-header h1');
+    const recommendationTitle = document.querySelector('.recommendation-panel h2');
+    return {
+      pageTitle: parseFloat(getComputedStyle(pageTitle).fontSize),
+      recommendationTitle: parseFloat(getComputedStyle(recommendationTitle).fontSize)
+    };
+  });
+  assert.ok(libraryHierarchy.recommendationTitle < libraryHierarchy.pageTitle * 0.6);
   const workspaceDensity = await page.evaluate(() => {
     const header = document.querySelector('.module-header');
     const recommendation = document.querySelector('.recommendation-panel');
@@ -149,6 +158,8 @@ try {
   assert.equal(await page.locator('.competition-card').count(), 97);
   assert.ok(await page.locator('[data-comp-major]').isVisible());
   assert.ok(await page.locator('[data-comp-path]').count() >= 4);
+  assert.equal(await page.locator('.filter-group-label').count(), 2);
+  assert.ok(await page.locator('.competition-skill-tags span').count() >= 10);
 
   await page.evaluate(() => { location.hash = 'paths'; });
   await page.waitForSelector('[data-path-choice="job"]');

@@ -3248,8 +3248,8 @@ const recommendationTagsMarkup = (context) => {
 const jobRecommendationMarkup = () => {
   const result = recommendJobs(3);
   return `<section class="module-panel recommendation-panel" data-library-recommendation="jobs">
-    <div class="panel-top"><div><span>RESUME MATCH</span><h2>${result.personalized ? "根据你的简历推荐岗位" : "岗位推荐"}</h2></div><span class="status-pill ${result.personalized ? "green" : ""}">${result.personalized ? "已按简历匹配" : "待导入简历"}</span></div>
-    <p class="recommendation-copy">${result.personalized ? "从简历识别的岗位名称、技能与专业方向生成，优先展示值得先看的岗位。" : "导入简历或补全档案后，会按岗位名称、技能与专业生成定向推荐；当前先展示可浏览岗位。"}</p>
+    <div class="panel-top"><div class="recommendation-heading"><span class="recommendation-icon"><i data-lucide="sparkles" aria-hidden="true"></i></span><div><h2>${result.personalized ? "根据你的简历推荐岗位" : "岗位推荐"}</h2></div></div><span class="status-pill ${result.personalized ? "green" : ""}">${result.personalized ? "已按简历匹配" : "待导入简历"}</span></div>
+    <p class="recommendation-copy">${result.personalized ? "已按岗位名称、技能与专业方向排序。" : "导入简历后按岗位、技能与专业匹配；当前展示可浏览岗位。"}</p>
     ${recommendationTagsMarkup(result.context)}
     <div class="recommendation-list">${result.items.map((item) => jobCatalogRow(item.job, item.score ? `匹配 ${item.score}` : "")).join("")}</div>
   </section>`;
@@ -3257,8 +3257,8 @@ const jobRecommendationMarkup = () => {
 const abroadRecommendationMarkup = () => {
   const result = recommendAbroadPrograms(3);
   return `<section class="module-panel recommendation-panel" data-library-recommendation="abroad">
-    <div class="panel-top"><div><span>STUDY MATCH</span><h2>${result.personalized ? "根据专业与经历推荐项目" : "留学项目推荐"}</h2></div><span class="status-pill ${result.personalized ? "green" : ""}">${result.personalized ? "已按档案匹配" : "待导入简历"}</span></div>
-    <p class="recommendation-copy">${result.personalized ? "结合专业方向、课程背景、竞赛与项目经历排序；仍可查看全部项目并使用原筛选。" : "导入简历或补全档案后，会结合专业与竞赛、项目经历筛选；当前仍可浏览全部项目。"}</p>
+    <div class="panel-top"><div class="recommendation-heading"><span class="recommendation-icon"><i data-lucide="graduation-cap" aria-hidden="true"></i></span><div><h2>${result.personalized ? "根据专业与经历推荐项目" : "留学项目推荐"}</h2></div></div><span class="status-pill ${result.personalized ? "green" : ""}">${result.personalized ? "已按档案匹配" : "待导入简历"}</span></div>
+    <p class="recommendation-copy">${result.personalized ? "已按专业、课程、竞赛与项目经历排序。" : "导入简历后按专业、竞赛与项目经历匹配；当前展示可浏览项目。"}</p>
     ${recommendationTagsMarkup(result.context)}
     <div class="recommendation-list">${result.items.map((item) => unifiedProgramRow(item.program, item.university, item.score ? `匹配 ${item.score}` : "")).join("")}</div>
   </section>`;
@@ -3870,20 +3870,21 @@ const nativeCompetitionsMarkup = () => {
   });
   const targets = catalog.filter((comp) => targetIds.has(comp.id));
   const coverageFor = (comp) => analyze && status && window.CC.coverageOf ? window.CC.coverageOf(status, comp) : null;
+  const targetHint = targets.length ? "已选目标会同步进成长路线与冲突检查。" : "从下方 97 项竞赛里选择一项，设为行动目标。";
   return `<div class="native-competitions">
     <section class="module-panel competition-targets-panel">
-      <div class="panel-top"><div><span>MY TARGETS</span><h2>我的竞赛目标</h2></div><span class="status-pill ${targets.length ? "green" : ""}">${targets.length} 项</span></div>
+      <div class="panel-top"><div class="section-focus-head"><span class="section-focus-icon"><i data-lucide="target" aria-hidden="true"></i></span><div><h2>我的竞赛目标</h2><p>${targetHint}</p></div></div><span class="status-pill ${targets.length ? "green" : ""}">${targets.length} 项</span></div>
       ${targets.length ? `<div class="competition-target-list">${targets.map((comp) => {
         const cov = coverageFor(comp);
         const missing = cov?.missingSkillIds || [];
         return `<article class="competition-target-card"><div><b>${escapeHtml(comp.title)}</b><small>${analyze && cov ? `技能覆盖 ${Math.round(cov.weightedCoverage * 100)}%${missing.length ? ` · 待补 ${missing.slice(0, 3).map((id) => escapeHtml(window.CC.skillName?.(id) || id)).join("、")}` : " · 核心技能已覆盖"}` : "建立档案后计算技能覆盖"}</small></div><button type="button" data-target-competition="${escapeHtml(comp.id)}">取消目标</button></article>`;
-      }).join("")}</div>` : `<p class="profile-choice-empty">还没有竞赛目标，从下方 97 项竞赛里选择一个即可开始沉淀备赛节点。</p>`}
+      }).join("")}</div>` : ""}
     </section>
     <div class="competition-filters catalog-filters" data-comp-filters>
       <label class="catalog-search">搜索<input type="search" data-comp-search value="${escapeHtml(competitionState.q)}" placeholder="搜索竞赛名称、主办方或能力"></label>
       <label>适用专业<select data-comp-major><option value="all">全部专业</option>${families.map((item) => `<option value="${escapeHtml(item.id)}" ${competitionState.major === item.id ? "selected" : ""}>${escapeHtml(item.shortName || item.name || item.id)}</option>`).join("")}</select></label>
-      <div class="competition-filter-chips"><button type="button" class="filter-chip ${competitionState.category === "all" ? "active" : ""}" data-comp-filter="all">全部类别</button>${categories.map((category) => `<button type="button" class="filter-chip ${competitionState.category === category ? "active" : ""}" data-comp-filter="${escapeHtml(category)}">${escapeHtml(category)}</button>`).join("")}</div>
-      <div class="competition-filter-chips"><button type="button" class="filter-chip ${competitionState.path === "all" ? "active" : ""}" data-comp-path="all">全部路径</button>${paths.map(([key, label]) => `<button type="button" class="filter-chip ${competitionState.path === key ? "active" : ""}" data-comp-path="${key}">${label}</button>`).join("")}<span class="toolbar-spacer"></span><span class="muted">${filtered.length} / ${catalog.length} 项</span></div>
+      <div class="competition-filter-chips"><span class="filter-group-label">类别</span><button type="button" class="filter-chip ${competitionState.category === "all" ? "active" : ""}" data-comp-filter="all">全部类别</button>${categories.map((category) => `<button type="button" class="filter-chip ${competitionState.category === category ? "active" : ""}" data-comp-filter="${escapeHtml(category)}">${escapeHtml(category)}</button>`).join("")}</div>
+      <div class="competition-filter-chips"><span class="filter-group-label">路径</span><button type="button" class="filter-chip ${competitionState.path === "all" ? "active" : ""}" data-comp-path="all">全部路径</button>${paths.map(([key, label]) => `<button type="button" class="filter-chip ${competitionState.path === key ? "active" : ""}" data-comp-path="${key}">${label}</button>`).join("")}<span class="toolbar-spacer"></span><span class="muted">${filtered.length} / ${catalog.length} 项</span></div>
     </div>
     <div class="competition-grid">
       ${filtered.map((comp) => {
@@ -3891,10 +3892,11 @@ const nativeCompetitionsMarkup = () => {
         const pct = cov ? Math.round(cov.weightedCoverage * 100) : null;
         const pathNames = (comp.paths || []).map((key) => paths.find(([id]) => id === key)?.[1]).filter(Boolean);
         const url = comp.citation?.sourceUrl || "";
+        const skillNames = (comp.skills || []).slice(0, 4).map((item) => window.CC.skillName?.(item.skillId) || item.skillId).filter(Boolean);
         return `<article class="competition-card" data-comp-category="${escapeHtml(comp.category || "")}">
-          <span>${escapeHtml(comp.category || "竞赛")} · ${escapeHtml(comp.org || "主办方待核验")}</span>
+          <span class="competition-card-kicker"><em>${escapeHtml(comp.category || "竞赛")}</em><small>${escapeHtml(comp.org || "主办方待核验")}</small></span>
           <h3>${escapeHtml(comp.title)}</h3>
-          <p>${(comp.skills || []).slice(0, 4).map((item) => escapeHtml(window.CC.skillName?.(item.skillId) || item.skillId)).join(" / ")}</p>
+          <div class="competition-skill-tags">${skillNames.length ? skillNames.map((name) => `<span>${escapeHtml(name)}</span>`).join("") : `<span>核心技能待核验</span>`}</div>
           <div class="competition-card-meta"><b>${pathNames.length ? escapeHtml(pathNames.join(" / ")) : "通用能力"}</b><em>${pct != null ? `技能覆盖 ${pct}%` : "建档后匹配"}</em></div>
           <div class="competition-card-actions"><button type="button" class="${targetIds.has(comp.id) ? "active" : ""}" data-target-competition="${escapeHtml(comp.id)}">${targetIds.has(comp.id) ? "✓ 已设目标" : "设为竞赛目标"}</button>${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">官网 / 目录 ↗</a>` : ""}</div>
         </article>`;
@@ -4480,7 +4482,7 @@ function renderModulePage(page) {
           <div class="panel-top"><div><span>DISCIPLINES</span><h2>按学科赛道看</h2></div><span class="status-pill">${disciplineValues.length} 个赛道</span></div>
           <div class="catalog-summary-grid">${disciplineValues.map(([key, label]) => {
             const count = unifiedPrograms.filter(({ program }) => program.discipline === key).length;
-            return `<button type="button" data-abroad-discipline="${key}"><b>${escapeHtml(label)}</b><span>${count} 个项目</span></button>`;
+            return `<button type="button" data-abroad-discipline="${key}"><b>${escapeHtml(label)}</b><span><strong>${count}</strong> 个项目</span></button>`;
           }).join("")}</div>
         </section>
         <section class="module-panel">
