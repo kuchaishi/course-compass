@@ -109,9 +109,10 @@ try {
   assert.equal(await page.locator('.library-menu').first().evaluate(menu => menu.classList.contains('is-open')), false);
   await page.locator('[data-job-view="overview"]').click();
   await page.waitForSelector('.career-atlas-grid');
-  assert.equal(await page.locator('.direction-function-item').count(), 22);
+  assert.equal(await page.locator('.career-category-tags button').count(), 21);
+  assert.ok(await page.locator('.direction-other-chip').isVisible());
+  assert.match(await page.locator('.direction-other-chip').innerText(), /其他岗位/);
   assert.equal(await page.locator('.career-direction-card').count() >= 22, true);
-  assert.match(await page.locator('.direction-function-item').last().innerText(), /其他岗位/);
   const libraryHierarchy = await page.evaluate(() => {
     const pageTitle = document.querySelector('.module-header h1');
     const recommendationTitle = document.querySelector('.recommendation-panel h2');
@@ -140,7 +141,7 @@ try {
   await page.locator('[data-job-direction-search]').fill('');
   assert.ok(await page.locator('.career-direction-card').count() >= 22);
   assert.ok(await page.locator('[data-native-job-preferences]').isVisible());
-  await page.locator('.direction-function-item').first().click();
+  await page.locator('.career-category-tags button').first().click();
   await page.waitForSelector('.job-card');
   await page.locator('[data-job-category="all"]').click();
   await page.locator('[data-job-view="overview"]').click();

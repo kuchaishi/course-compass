@@ -3687,25 +3687,54 @@ const nativeJobOverviewMarkup = (groups = []) => {
   const profile = engineProfileFromVisual();
   const jobs = window.CC.allRequirements().filter((job) => job.kind === "job");
   const atlas = window.CC.careerAtlas(profile, jobs, legacy.profile?.courses || [], new Date());
-  const orderedGroups = [...groups].sort((left, right) => Number(left.label === "其他岗位") - Number(right.label === "其他岗位"));
-  const categoryIndexOpen = window.matchMedia?.("(min-width: 900px)")?.matches ? "open" : "";
+  const groupByLabel = new Map(groups.map((group) => [group.label, group]));
+  const otherGroup = groupByLabel.get("其他岗位");
+  const categoryCounts = new Map();
+  CATALOG.jobs.forEach((job) => {
+    const directionId = window.CC.jobFamilyOf?.(job)?.directionId;
+    const label = (JOB_DIRECTION_META[job.category] || { label: job.category || "其他岗位" }).label;
+    if (!directionId || label === "其他岗位" || !groupByLabel.has(label)) return;
+    if (!categoryCounts.has(label)) categoryCounts.set(label, new Map());
+    const counts = categoryCounts.get(label);
+    counts.set(directionId, (counts.get(directionId) || 0) + 1);
+  });
+  const categoryOwners = new Map(Object.entries({
+    "职能支持": "people",
+    "法学与公共治理": "legal",
+    "酒店与物业": "civil",
+    "采购供应链": "supply",
+    "门店零售": "commerce"
+  }));
+  const atlasIds = new Set(atlas.map((item) => item.id));
+  for (const [label, counts] of categoryCounts) {
+    const override = categoryOwners.get(label);
+    if (override && atlasIds.has(override)) continue;
+    const winner = [...counts.entries()].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))[0]?.[0];
+    if (winner) categoryOwners.set(label, winner);
+  }
+  const categoryGroupsFor = (directionId) => [...categoryOwners.entries()]
+    .filter(([, owner]) => owner === directionId)
+    .map(([label]) => groupByLabel.get(label))
+    .filter(Boolean)
+    .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label, "zh-CN"));
   return `<div class="native-job-overview">
     <section class="module-panel direction-workspace">
       <div class="direction-workspace-head">
-        <div><h2>选择岗位方向</h2><p>按职能快速缩小范围，或用职业方向设置主次偏好。</p></div>
+        <div><h2>选择岗位方向</h2><p>职业方向已合并对应职能，可直接设置主次偏好或查看岗位。</p></div>
         <label class="direction-search"><span class="sr-only">搜索岗位方向</span><i data-lucide="search" aria-hidden="true"></i><input type="search" data-job-direction-search placeholder="搜索岗位方向" autocomplete="off"></label>
       </div>
-      <details class="direction-function-index" ${categoryIndexOpen}>
-        <summary><span><b>按职能快速筛选</b><small>${orderedGroups.length} 个职能 · ${CATALOG.jobs.length} 个岗位</small></span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
-        <div class="direction-function-grid">${orderedGroups.map((group) => `<button class="direction-function-item" type="button" data-job-category="${escapeHtml(group.id)}" data-direction-item data-direction-label="${escapeHtml(`${group.label} ${group.description || ""}`)}" aria-label="按${escapeHtml(group.label)}查看 ${group.count} 个岗位"><i data-lucide="${escapeHtml(group.icon)}" aria-hidden="true"></i><span>${escapeHtml(group.label)}</span><em>${group.count}</em></button>`).join("")}</div>
-      </details>
-      <div class="direction-atlas-head"><b>职业方向</b><small>${atlas.filter((item) => !item.excluded).length} 个可探索方向</small></div>
+      <div class="direction-atlas-head">
+        <div><b>按职业方向选择</b><small>${atlas.filter((item) => !item.excluded).length} 个可探索方向</small></div>
+        ${otherGroup ? `<button class="direction-other-chip" type="button" data-job-category="${escapeHtml(otherGroup.id)}" data-direction-item data-direction-label="其他岗位 未归入主要方向" aria-label="查看其他岗位 ${otherGroup.count} 个"><i data-lucide="${escapeHtml(otherGroup.icon)}" aria-hidden="true"></i><span>其他岗位</span><em>${otherGroup.count}</em></button>` : ""}
+      </div>
       <div class="career-atlas-grid">${atlas.map((item) => {
         const primary = preferences.primaryDirectionId === item.id;
         const secondary = (preferences.secondaryDirectionIds || []).includes(item.id);
-        const searchLabel = [item.name, ...(item.families || []).slice(0, 4).map((family) => family.name)].join(" ");
+        const relatedGroups = categoryGroupsFor(item.id);
+        const searchLabel = [item.name, ...(item.families || []).slice(0, 4).map((family) => family.name), ...relatedGroups.map((group) => group.label)].join(" ");
         return `<article class="career-direction-card ${item.excluded ? "is-excluded" : ""} ${primary ? "is-primary" : ""}" data-direction-item data-direction-label="${escapeHtml(searchLabel)}">
           <div><span>${item.related ? "与你相关" : "可探索方向"}</span><b>${escapeHtml(item.name)}</b><small>${Number(item.count || 0)} 个真实岗位${item.score != null ? ` · 路径适配 ${item.score}` : ""}${item.reason ? ` · ${escapeHtml(item.reason)}` : ""}</small></div>
+          ${relatedGroups.length ? `<div class="career-category-tags"><span class="career-category-label">相关职能</span>${relatedGroups.map((group) => `<button type="button" data-job-category="${escapeHtml(group.id)}" aria-label="查看${escapeHtml(group.label)}的 ${group.count} 个岗位"><span>${escapeHtml(group.label)}</span><em>${group.count}</em></button>`).join("")}</div>` : ""}
           <div class="career-direction-actions">
             <button type="button" class="${primary ? "active" : ""}" data-job-direction-role="primary" data-direction-id="${escapeHtml(item.id)}">主方向</button>
             <button type="button" class="${secondary ? "active" : ""}" data-job-direction-role="secondary" data-direction-id="${escapeHtml(item.id)}">次方向</button>
@@ -6738,17 +6767,8 @@ document.addEventListener("DOMContentLoaded", () => {
     items.forEach((item) => {
       item.hidden = Boolean(query) && !normalizeAutocompleteText(item.dataset.directionLabel || item.textContent).includes(query);
     });
-    const categoryIndex = moduleView.querySelector(".direction-function-index");
-    const categoryItems = [...(categoryIndex?.querySelectorAll("[data-direction-item]") || [])];
-    const hasCategory = categoryItems.some((item) => !item.hidden);
-    if (categoryIndex) {
-      categoryIndex.hidden = !hasCategory;
-      if (query && hasCategory) categoryIndex.open = true;
-    }
     const atlas = moduleView.querySelector(".career-atlas-grid");
-    const atlasHead = moduleView.querySelector(".direction-atlas-head");
     if (atlas) atlas.hidden = ![...atlas.querySelectorAll("[data-direction-item]")].some((item) => !item.hidden);
-    if (atlasHead && atlas) atlasHead.hidden = atlas.hidden;
     const empty = moduleView.querySelector("[data-job-direction-empty]");
     if (empty) empty.hidden = items.some((item) => !item.hidden);
   };
