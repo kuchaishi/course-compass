@@ -2961,6 +2961,125 @@ body.library-mode .catalog-filters .catalog-multiselect-option{display:flex;flex
   .direction-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .direction-compact-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Compact workspace pages and integrated modules */
+body.library-mode .module-page,
+body.journey-mode .module-page{width:min(1320px,calc(100% - 64px));padding:20px 0 56px}
+body.library-mode .module-page:has(>.catalog-tabs){padding-top:0}
+body.library-mode .module-page>.catalog-tabs{min-height:46px;margin-bottom:16px;padding:4px;border-radius:8px;background:#e4ded0}
+body.library-mode .module-page>.catalog-tabs a{min-height:38px;padding:0 15px}
+body.library-mode .module-header,
+body.journey-mode .module-header{align-items:center;gap:18px;margin:0 0 16px;padding:0;border:0}
+body.library-mode .module-header h1,
+body.journey-mode .module-header h1{max-width:780px;margin:5px 0 4px;font-size:36px;line-height:1.16;text-wrap:balance}
+body.library-mode .module-header p,
+body.journey-mode .module-header p{max-width:720px;font-size:13px;line-height:1.55;text-wrap:pretty}
+body.library-mode .module-header .button,
+body.journey-mode .module-header .button{min-height:40px;padding:0 14px}
+body.library-mode .panel-top{margin:0 0 12px}
+body.library-mode .panel-top h2{font-size:22px;line-height:1.25}
+body.library-mode .catalog-view-tabs{min-height:42px;margin-bottom:14px;padding:4px}
+body.library-mode .catalog-view-tabs button{min-height:34px}
+body.library-mode .catalog-overview{gap:18px}
+body.library-mode .catalog-summary-grid{gap:8px;border:0}
+body.library-mode .catalog-summary-grid button,
+body.library-mode .catalog-summary-grid button:nth-child(4n+1){min-height:68px;padding:11px 12px;border:1px solid #d6ddd2;border-radius:7px;background:#fffdf8}
+body.library-mode .catalog-summary-grid b{font-size:13px;line-height:1.35}
+body.library-mode .catalog-summary-grid span{margin-top:4px;font-size:10.5px}
+body.library-mode .empty-state,
+body.journey-mode .empty-state{min-height:0;padding:24px}
+body.library-mode .empty-state h2,
+body.journey-mode .empty-state h2{margin:12px 0 6px;font-size:22px}
+body.library-mode .empty-state p,
+body.journey-mode .empty-state p{margin-bottom:14px}
+body.library-mode .recommendation-panel,
+body.journey-mode .recommendation-panel{margin:0 0 16px;padding:0}
+body.library-mode .recommendation-panel .panel-top,
+body.journey-mode .recommendation-panel .panel-top{align-items:center;margin:0 0 5px}
+body.library-mode .recommendation-panel .panel-top h2,
+body.journey-mode .recommendation-panel .panel-top h2{margin-top:3px;font-size:22px;line-height:1.25}
+.recommendation-copy{margin:0 0 9px;font-size:12px;line-height:1.55}
+.recommendation-tags{margin:0 0 10px}
+.recommendation-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border-top:0}
+body.library-mode .recommendation-list .module-row,
+body.journey-mode .recommendation-list .module-row{min-width:0;min-height:100px;margin:0;padding:12px;border:1px solid #d6ddd2;border-radius:9px;background:#fffdf8;align-items:center}
+body.library-mode .recommendation-list .module-row:first-of-type,
+body.journey-mode .recommendation-list .module-row:first-of-type{border-top:1px solid #d6ddd2}
+body.library-mode .recommendation-list .module-row:hover{background:#f1eee5}
+.recommendation-list .module-row-main b{font-size:12.5px;line-height:1.45}
+.recommendation-list .module-row-main span{font-size:10.5px;line-height:1.5}
+.recommendation-list .module-row-main small{font-size:10px;line-height:1.5}
+.recommendation-list .row-action{width:34px;height:34px;flex:none}
+.native-job-overview{grid-template-columns:minmax(0,1.6fr) minmax(300px,.72fr);gap:16px}
+.career-atlas-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.career-direction-card{padding:11px;border-color:#d6ddd2;border-radius:8px;background:#fffdf8}
+.career-direction-card>div:first-child span{color:#5d6e63;font-size:9.5px;letter-spacing:.08em}
+.career-direction-card b{font-size:13px}
+.career-direction-card small,.career-direction-card p{font-size:10px;line-height:1.45}
+.career-direction-actions{gap:5px;margin-top:9px}
+.career-direction-actions button{min-height:30px;font-size:10px}
+body.library-mode .native-job-overview>.module-panel:last-child{padding:16px;border:1px solid #d6ddd2;border-radius:9px;background:#f8f5ed}
+body.library-mode .native-competitions .competition-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin-bottom:12px;padding:14px}
+body.library-mode .native-competitions .competition-filters .catalog-search{grid-column:1}
+body.library-mode .native-competitions .competition-filters .competition-filter-chips{grid-column:1/-1}
+.competition-targets-panel .panel-top{margin-bottom:7px}
+.competition-targets-panel .profile-choice-empty{margin:0}
+.competition-target-card b{font-size:11.5px}
+.competition-target-card small,.competition-target-card button{font-size:10px}
+body.library-mode .toolbar{margin-bottom:12px}
+.native-intel{gap:10px;margin-bottom:8px}
+.intel-section-head{margin:8px 0;padding-top:0;border-top:0}
+.intel-digest-grid span{color:#5d6e63;font-size:9.5px}
+.intel-digest-grid b{font-size:11.5px}
+.intel-digest-grid p{font-size:10.5px}
+.native-path-extras{gap:12px;margin-top:14px}
+.path-competition-grid span{color:#5d6e63;font-size:9.5px}
+.path-competition-grid b{font-size:11px}
+.path-competition-grid p,.path-competition-grid button{font-size:10px}
+.roadmap-summary-band{margin:0 0 14px}
+.roadmap-route-plan+.roadmap-route-plan{padding-top:20px}
+.roadmap-growth-panel{margin-top:12px}
+.profile-advanced-grid{gap:12px;margin-top:12px}
+.profile-tools-panel{margin-top:12px}
+
+@media(max-width:1180px){
+  .career-atlas-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .recommendation-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:920px){
+  body.library-mode .module-page,
+  body.journey-mode .module-page{width:calc(100% - 32px);padding:20px 0 44px}
+  body.library-mode .module-page:has(>.catalog-tabs){padding-top:0}
+  body.library-mode .module-page>.catalog-tabs{min-height:46px;margin-bottom:14px}
+  body.library-mode .module-header,
+  body.journey-mode .module-header{align-items:flex-start;flex-direction:column;gap:12px;margin-bottom:14px}
+  body.library-mode .module-header h1,
+  body.journey-mode .module-header h1{margin:5px 0 3px;font-size:32px}
+  body.library-mode .module-header p,
+  body.journey-mode .module-header p{font-size:12.5px}
+  body.library-mode .module-header-actions,
+  body.journey-mode .module-header-actions{width:100%}
+  body.library-mode .module-header-actions .button,
+  body.journey-mode .module-header-actions .button{width:100%;min-height:42px}
+  .native-job-overview{grid-template-columns:1fr}
+  .roadmap-layout,.tech-grid{row-gap:16px}
+}
+@media(max-width:720px){
+  .recommendation-list{grid-template-columns:1fr}
+  body.library-mode .recommendation-panel .panel-top,
+  body.journey-mode .recommendation-panel .panel-top{align-items:flex-start;gap:8px}
+  body.library-mode .recommendation-panel .panel-top h2,
+  body.journey-mode .recommendation-panel .panel-top h2{font-size:20px}
+  body.library-mode .recommendation-list .module-row{min-height:92px;padding:11px}
+}
+@media(max-width:620px){
+  body.library-mode .native-competitions .competition-filters{grid-template-columns:1fr;padding:12px}
+  body.library-mode .native-competitions .competition-filters .catalog-search,
+  body.library-mode .native-competitions .competition-filters .competition-filter-chips{grid-column:1}
+}
+@media(hover:hover){
+  body.library-mode .catalog-summary-grid button:hover{border-color:#a9bcad;background:#f3f5ef}
+}
 @media(max-width:620px){
   .profile-advanced-grid .form-grid,.profile-time-preferences{grid-template-columns:1fr}
   .schedule-add-form{grid-template-columns:1fr}

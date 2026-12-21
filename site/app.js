@@ -3718,7 +3718,7 @@ const nativeJobOverviewMarkup = () => {
         const primary = preferences.primaryDirectionId === item.id;
         const secondary = (preferences.secondaryDirectionIds || []).includes(item.id);
         return `<article class="career-direction-card ${item.excluded ? "is-excluded" : ""} ${primary ? "is-primary" : ""}">
-          <div><span>${item.related ? "与你相关" : item.domain || "职业方向"}</span><b>${escapeHtml(item.name)}</b><small>${Number(item.count || 0)} 个真实岗位${item.score != null ? ` · 路径适配 ${item.score}` : ""}${item.reason ? ` · ${escapeHtml(item.reason)}` : ""}</small></div>
+          <div><span>${item.related ? "与你相关" : "可探索方向"}</span><b>${escapeHtml(item.name)}</b><small>${Number(item.count || 0)} 个真实岗位${item.score != null ? ` · 路径适配 ${item.score}` : ""}${item.reason ? ` · ${escapeHtml(item.reason)}` : ""}</small></div>
           <div class="career-direction-actions">
             <button type="button" class="${primary ? "active" : ""}" data-job-direction-role="primary" data-direction-id="${escapeHtml(item.id)}">主方向</button>
             <button type="button" class="${secondary ? "active" : ""}" data-job-direction-role="secondary" data-direction-id="${escapeHtml(item.id)}">次方向</button>

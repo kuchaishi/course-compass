@@ -113,6 +113,17 @@ try {
   assert.equal(await page.locator('.direction-compact-item').count() >= 10, true);
   assert.equal(await page.locator('.direction-feature-card').filter({ hasText: '其他岗位' }).count(), 0);
   assert.match(await page.locator('.direction-compact-item').last().innerText(), /其他岗位/);
+  const workspaceDensity = await page.evaluate(() => {
+    const header = document.querySelector('.module-header');
+    const recommendation = document.querySelector('.recommendation-panel');
+    const overview = document.querySelector('.catalog-overview');
+    return {
+      headerGap: Math.round(recommendation.getBoundingClientRect().top - header.getBoundingClientRect().bottom),
+      overviewGap: parseFloat(getComputedStyle(overview).rowGap)
+    };
+  });
+  assert.ok(workspaceDensity.headerGap <= 20, `header gap ${workspaceDensity.headerGap}`);
+  assert.ok(workspaceDensity.overviewGap <= 24, `overview gap ${workspaceDensity.overviewGap}`);
   await page.locator('[data-job-direction-search]').fill('科研');
   assert.equal(await page.locator('[data-direction-item]:visible').count(), 1);
   await page.locator('[data-job-direction-search]').fill('');
