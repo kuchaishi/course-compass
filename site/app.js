@@ -3641,7 +3641,7 @@ const nativeProfileExtrasMarkup = () => {
     <div class="profile-advanced-grid">
       <section class="module-panel profile-academic-card">
         <div class="panel-top"><div><span>ACADEMIC RECORD</span><h2>学业信息</h2></div></div>
-        <div class="form-grid">
+        <div class="form-grid profile-academic-grid">
           <label>百分制均分<input type="number" min="0" max="100" step="0.1" data-engine-profile-field="gpa" value="${profile.gpa ?? ""}" placeholder="例如 86.5"></label>
           <label>专业排名<input type="number" min="1" step="1" data-engine-profile-field="rank" value="${profile.rank ?? ""}" placeholder="例如 12"></label>
           <label>专业总人数<input type="number" min="1" step="1" data-engine-profile-field="rankTotal" value="${profile.rankTotal ?? ""}" placeholder="例如 120"></label>
@@ -3658,6 +3658,7 @@ const nativeProfileExtrasMarkup = () => {
           ${schedules.length ? schedules.map((item, index) => `<div class="profile-schedule-item"><span><b>${escapeHtml(item.category || "固定安排")} · ${escapeHtml(item.title || "")}</b><small>${escapeHtml(item.startDate || "近期")} → ${escapeHtml(item.endDate || "待定")}${item.slots ? ` · ${escapeHtml(item.slots)}` : ""} · ${Number(item.weeklyHours) || 0}h/周</small></span><button type="button" class="icon-button" data-remove-schedule="${index}" aria-label="删除日程"><i data-lucide="x"></i></button></div>`).join("") : `<p class="profile-choice-empty">还没有固定日程，可在下方直接添加课程、考试、实习或竞赛安排。</p>`}
         </div>
         <form class="schedule-add-form" data-schedule-form>
+          <div class="schedule-form-head"><b>添加固定日程</b><span>课程、考试、实习或竞赛安排</span></div>
           <label>类型<select name="category"><option>课程</option><option>考试</option><option>实习</option><option>其他固定安排</option></select></label>
           <label class="schedule-title-field">安排名称<input name="title" required placeholder="例如 期末集中考试 / 暑期实习"></label>
           <label>开始<input name="startDate" type="date"></label>
