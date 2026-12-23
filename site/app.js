@@ -3698,25 +3698,28 @@ const nativeJobOverviewMarkup = (groups = []) => {
     const counts = categoryCounts.get(label);
     counts.set(directionId, (counts.get(directionId) || 0) + 1);
   });
-  const categoryOwners = new Map(Object.entries({
-    "职能支持": "people",
-    "法学与公共治理": "legal",
-    "酒店与物业": "civil",
-    "采购供应链": "supply",
-    "门店零售": "commerce"
-  }));
-  const atlasIds = new Set(atlas.map((item) => item.id));
+  const relatedByDirection = new Map(atlas.map((item) => [item.id, []]));
   for (const [label, counts] of categoryCounts) {
-    const override = categoryOwners.get(label);
-    if (override && atlasIds.has(override)) continue;
-    const winner = [...counts.entries()].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))[0]?.[0];
-    if (winner) categoryOwners.set(label, winner);
+    const group = groupByLabel.get(label);
+    for (const [directionId, count] of counts) {
+      if (relatedByDirection.has(directionId)) relatedByDirection.get(directionId).push({ group, count });
+    }
   }
-  const categoryGroupsFor = (directionId) => [...categoryOwners.entries()]
-    .filter(([, owner]) => owner === directionId)
-    .map(([label]) => groupByLabel.get(label))
-    .filter(Boolean)
-    .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label, "zh-CN"));
+  for (const list of relatedByDirection.values()) {
+    list.sort((left, right) => right.count - left.count || left.group.label.localeCompare(right.group.label, "zh-CN"));
+    list.splice(3);
+  }
+  const displayedCategoryLabels = new Set([...relatedByDirection.values()].flat().map((entry) => entry.group.label));
+  for (const [label, counts] of categoryCounts) {
+    if (displayedCategoryLabels.has(label)) continue;
+    const winner = [...counts.entries()].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))[0]?.[0];
+    const group = groupByLabel.get(label);
+    const list = relatedByDirection.get(winner);
+    if (group && list) {
+      list.push({ group, count: counts.get(winner) || group.count });
+      displayedCategoryLabels.add(label);
+    }
+  }
   return `<div class="native-job-overview">
     <section class="module-panel direction-workspace">
       <div class="direction-workspace-head">
@@ -3730,16 +3733,17 @@ const nativeJobOverviewMarkup = (groups = []) => {
       <div class="career-atlas-grid">${atlas.map((item) => {
         const primary = preferences.primaryDirectionId === item.id;
         const secondary = (preferences.secondaryDirectionIds || []).includes(item.id);
-        const relatedGroups = categoryGroupsFor(item.id);
-        const searchLabel = [item.name, ...(item.families || []).slice(0, 4).map((family) => family.name), ...relatedGroups.map((group) => group.label)].join(" ");
+        const directionName = escapeHtml(item.name);
+        const relatedGroups = relatedByDirection.get(item.id) || [];
+        const searchLabel = [item.name, ...(item.families || []).slice(0, 4).map((family) => family.name), ...relatedGroups.map(({ group }) => group.label)].join(" ");
         return `<article class="career-direction-card ${item.excluded ? "is-excluded" : ""} ${primary ? "is-primary" : ""}" data-direction-item data-direction-label="${escapeHtml(searchLabel)}">
           <div><span>${item.related ? "与你相关" : "可探索方向"}</span><b>${escapeHtml(item.name)}</b><small>${Number(item.count || 0)} 个真实岗位${item.score != null ? ` · 路径适配 ${item.score}` : ""}${item.reason ? ` · ${escapeHtml(item.reason)}` : ""}</small></div>
-          ${relatedGroups.length ? `<div class="career-category-tags"><span class="career-category-label">相关职能</span>${relatedGroups.map((group) => `<button type="button" data-job-category="${escapeHtml(group.id)}" aria-label="查看${escapeHtml(group.label)}的 ${group.count} 个岗位"><span>${escapeHtml(group.label)}</span><em>${group.count}</em></button>`).join("")}</div>` : ""}
+          ${relatedGroups.length ? `<div class="career-category-tags"><span class="career-category-label">相关职能</span>${relatedGroups.map(({ group, count }) => `<button type="button" data-job-category="${escapeHtml(group.id)}" data-direction-scope="${escapeHtml(item.id)}" aria-label="查看「${directionName}」中的${escapeHtml(group.label)}岗位 ${count} 个"><span>${escapeHtml(group.label)}</span><em>${count}</em></button>`).join("")}</div>` : ""}
           <div class="career-direction-actions">
-            <button type="button" class="${primary ? "active" : ""}" data-job-direction-role="primary" data-direction-id="${escapeHtml(item.id)}">主方向</button>
-            <button type="button" class="${secondary ? "active" : ""}" data-job-direction-role="secondary" data-direction-id="${escapeHtml(item.id)}">次方向</button>
-            <button type="button" class="${item.excluded ? "active" : ""}" data-job-direction-role="excluded" data-direction-id="${escapeHtml(item.id)}">暂不考虑</button>
-            <button type="button" data-job-direction-filter="${escapeHtml(item.id)}" ${item.excluded ? "disabled" : ""}>看岗位</button>
+            <button type="button" class="${primary ? "active" : ""}" data-job-direction-role="primary" data-direction-id="${escapeHtml(item.id)}" aria-label="主方向：${directionName}" aria-pressed="${primary}">主方向</button>
+            <button type="button" class="${secondary ? "active" : ""}" data-job-direction-role="secondary" data-direction-id="${escapeHtml(item.id)}" aria-label="次方向：${directionName}" aria-pressed="${secondary}">次方向</button>
+            <button type="button" class="${item.excluded ? "active" : ""}" data-job-direction-role="excluded" data-direction-id="${escapeHtml(item.id)}" aria-label="暂不考虑：${directionName}" aria-pressed="${item.excluded}">暂不考虑</button>
+            <button type="button" data-job-direction-filter="${escapeHtml(item.id)}" aria-label="看岗位：${directionName}" ${item.excluded ? "disabled" : ""}>看岗位</button>
           </div>
           <p>${(item.families || []).slice(0, 4).map((family) => escapeHtml(family.name)).join(" / ")}</p>
         </article>`;
@@ -6439,7 +6443,8 @@ document.addEventListener("DOMContentLoaded", () => {
       window.setTimeout(() => scheduleLibraryMenuClose(menu), 0);
     });
   });
-  const setPage = (requested) => {
+  const setPage = (requested, renderOptions = {}) => {
+    const previousScrollY = window.scrollY;
     const page = Object.hasOwn(PAGE_META, requested) ? requested : "home";
     if (page === "abroad") {
       loadWechatCourses();
@@ -6577,7 +6582,14 @@ document.addEventListener("DOMContentLoaded", () => {
     saveVisualState();
     document.querySelector(".experience-modules")?.removeAttribute("open");
     setMenu(false);
-    if (evidenceEditorFocus) {
+    if (renderOptions.preserveScroll) {
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: previousScrollY, behavior: "instant" });
+        if (renderOptions.focusSelector) {
+          moduleView.querySelector(renderOptions.focusSelector)?.focus({ preventScroll: true });
+        }
+      });
+    } else if (evidenceEditorFocus) {
       requestAnimationFrame(() => moduleView.querySelector("#evidence-editor")?.scrollIntoView({ block: "start", behavior: "instant" }));
     } else if (homeSection) {
       requestAnimationFrame(() => document.getElementById(homeSection)?.scrollIntoView({ block: "start", behavior: "instant" }));
@@ -7632,7 +7644,10 @@ document.addEventListener("DOMContentLoaded", () => {
         prefs.secondaryDirectionIds = (prefs.secondaryDirectionIds || []).filter((id) => id !== directionId);
       }
       writeStoredJson(LEGACY_STATE_KEY, legacy);
-      setPage("jobs");
+      setPage("jobs", {
+        preserveScroll: true,
+        focusSelector: `[data-job-direction-role="${role}"][data-direction-id="${directionId}"]`
+      });
       showToast("求职方向偏好已更新。");
       return;
     }
@@ -7640,6 +7655,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const directionFilter = event.target.closest("[data-job-direction-filter]");
     if (directionFilter) {
       catalogState.jobs.direction = directionFilter.dataset.jobDirectionFilter;
+      catalogState.jobs.category = "all";
       catalogState.jobs.view = "list";
       catalogState.jobs.page = 1;
       setPage("jobs");
@@ -7912,6 +7928,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const jobCategory = event.target.closest("[data-job-category]");
     if (jobCategory) {
       catalogState.jobs.category = jobCategory.dataset.jobCategory;
+      catalogState.jobs.direction = jobCategory.dataset.directionScope || "all";
       catalogState.jobs.view = "list";
       catalogState.jobs.page = 1;
       setPage("jobs");
@@ -8166,7 +8183,10 @@ document.addEventListener("DOMContentLoaded", () => {
       legacy.jobs.personalized = fields.has("personalized");
       writeStoredJson(LEGACY_STATE_KEY, legacy);
       if (nativeVault?.id) nativeEngineStateShadow = legacy;
-      setPage("jobs");
+      setPage("jobs", {
+        preserveScroll: true,
+        focusSelector: '[data-native-job-preferences] button[type="submit"]'
+      });
       showToast("求职偏好已保存，岗位匹配已重新计算。");
       return;
     }

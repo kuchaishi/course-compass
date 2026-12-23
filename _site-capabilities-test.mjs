@@ -109,7 +109,7 @@ try {
   assert.equal(await page.locator('.library-menu').first().evaluate(menu => menu.classList.contains('is-open')), false);
   await page.locator('[data-job-view="overview"]').click();
   await page.waitForSelector('.career-atlas-grid');
-  assert.equal(await page.locator('.career-category-tags button').count(), 21);
+  assert.equal(await page.locator('.career-category-tags button span').evaluateAll((labels) => new Set(labels.map((label) => label.textContent.trim())).size), 21);
   assert.ok(await page.locator('.direction-other-chip').isVisible());
   assert.match(await page.locator('.direction-other-chip').innerText(), /其他岗位/);
   assert.equal(await page.locator('.career-direction-card').count() >= 22, true);
@@ -137,13 +137,42 @@ try {
   assert.ok(workspaceDensity.tabsToRecommendation <= 20, `tabs/recommendation gap ${workspaceDensity.tabsToRecommendation}`);
   assert.ok(workspaceDensity.overviewGap <= 24, `overview gap ${workspaceDensity.overviewGap}`);
   await page.locator('[data-job-direction-search]').fill('科研');
-  assert.equal(await page.locator('[data-direction-item]:visible').count(), 1);
+  const researchMatches = page.locator('[data-direction-item]:visible');
+  assert.ok(await researchMatches.count() >= 1);
+  assert.equal(await researchMatches.evaluateAll((items) => items.every((item) => item.dataset.directionLabel.includes('科研'))), true);
   await page.locator('[data-job-direction-search]').fill('');
   assert.ok(await page.locator('.career-direction-card').count() >= 22);
   assert.ok(await page.locator('[data-native-job-preferences]').isVisible());
+  const reliabilityCard = page.locator('.career-direction-card').filter({ hasText: '测试与可靠性' });
+  const reliabilityPrimary = reliabilityCard.locator('[data-job-direction-role="primary"]');
+  await reliabilityPrimary.scrollIntoViewIfNeeded();
+  await reliabilityPrimary.focus();
+  const scrollBeforePreference = await page.evaluate(() => Math.round(scrollY));
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(120);
+  const preferenceUpdate = await page.evaluate(() => ({
+    scrollY: Math.round(scrollY),
+    focusLabel: document.activeElement?.getAttribute('aria-label')
+  }));
+  assert.ok(Math.abs(preferenceUpdate.scrollY - scrollBeforePreference) <= 2);
+  assert.equal(preferenceUpdate.focusLabel, '主方向：测试与可靠性');
   await page.locator('.career-category-tags button').first().click();
   await page.waitForSelector('.job-card');
+  assert.notEqual((await page.evaluate(() => catalogState.jobs.direction)), 'all');
   await page.locator('[data-job-category="all"]').click();
+  await page.locator('[data-job-view="overview"]').click();
+  await page.waitForSelector('.career-direction-card');
+  await page.locator('.career-direction-card [data-job-direction-filter]:not([disabled])').first().click();
+  await page.waitForSelector('.job-card');
+  await page.locator('[data-job-view="overview"]').click();
+  await page.waitForSelector('.career-direction-card');
+  await page.locator('.career-direction-card').filter({ hasText: '教学、教研与心理发展' }).locator('.career-category-tags button').filter({ hasText: '教育培训' }).first().click();
+  await page.waitForSelector('.job-card');
+  const scopedFilter = await page.evaluate(() => ({ category: catalogState.jobs.category, direction: catalogState.jobs.direction }));
+  assert.deepEqual(scopedFilter, { category: '教育培训', direction: 'education' });
+  assert.ok(await page.locator('.job-card').count() >= 1);
+  await page.locator('[data-job-category="all"]').click();
+  await page.waitForSelector('.job-card');
   await page.locator('[data-job-view="overview"]').click();
   await page.waitForSelector('.career-direction-card');
   await page.locator('.career-direction-card [data-job-direction-filter]:not([disabled])').first().click();
