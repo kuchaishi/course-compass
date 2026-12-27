@@ -87191,7 +87191,7 @@
   ],
   "experienceIntel": {
     "schemaVersion": "1.0",
-    "updatedAt": "2026-12-20",
+    "updatedAt": "2026-12-27",
     "totalWarehouseCount": 10,
     "items": [
       {
@@ -87238,7 +87238,7 @@
         "citation": {
           "sourceUrl": "https://scc.pku.edu.cn/employment/guide/202611",
           "publishedAt": "2026-11-10",
-          "verifiedAt": "2026-12-20",
+          "verifiedAt": "2026-12-27",
           "extractMode": "full_markdown",
           "disclaimer": "高校与主管部门公开政策通知原文提炼，具体执行以本校就业中心当年最新通知为准"
         },
@@ -87304,7 +87304,7 @@
         "citation": {
           "sourceUrl": "https://www.nowcoder.com/discuss/684291035182743552",
           "publishedAt": "2026-11-18",
-          "verifiedAt": "2026-12-20",
+          "verifiedAt": "2026-12-27",
           "extractMode": "full_markdown",
           "disclaimer": "社区个体实战复盘（近30天4篇同方向独立经验交叉印证），仅供参考，非官方硬门槛"
         },
@@ -87322,7 +87322,7 @@
         "tldr": "面试已不再满足于调通LangChain Demo，核心考察切片召回准确率量化评估集、幻觉溯源校验与工具调用超时回退。",
         "targetGradYear": 2027,
         "guidanceScore": 0.91,
-        "corroborationCount": 1,
+        "corroborationCount": 3,
         "paths": [
           "jiuye"
         ],
@@ -87370,9 +87370,9 @@
         "citation": {
           "sourceUrl": "https://www.nowcoder.com/discuss/691045281936015360",
           "publishedAt": "2026-11-22",
-          "verifiedAt": "2026-12-20",
+          "verifiedAt": "2026-12-27",
           "extractMode": "full_markdown",
-          "disclaimer": "社区个体实战样本，仅供参考，非官方硬门槛"
+          "disclaimer": "社区个体实战复盘（近30天3篇同方向独立经验交叉印证），仅供参考，非官方硬门槛"
         },
         "corroborationCluster": "ai-applications:llm_app_dev"
       },
@@ -87439,7 +87439,7 @@
         "citation": {
           "sourceUrl": "https://www.nowcoder.com/discuss/687519204810637312",
           "publishedAt": "2026-11-15",
-          "verifiedAt": "2026-12-20",
+          "verifiedAt": "2026-12-27",
           "extractMode": "full_markdown",
           "disclaimer": "社区个体实战复盘（近30天3篇同方向独立经验交叉印证），仅供参考，非官方硬门槛"
         },
@@ -87508,7 +87508,7 @@
         "citation": {
           "sourceUrl": "https://zhuanlan.zhihu.com/p/719482635",
           "publishedAt": "2026-11-16",
-          "verifiedAt": "2026-12-20",
+          "verifiedAt": "2026-12-27",
           "extractMode": "search_snippet",
           "disclaimer": "社区个体实战复盘（近30天3篇同方向独立经验交叉印证），仅供参考，非官方硬门槛"
         },
@@ -87561,7 +87561,7 @@
         "citation": {
           "sourceUrl": "https://www.bilibili.com/read/cv39481205",
           "publishedAt": "2026-11-12",
-          "verifiedAt": "2026-12-20",
+          "verifiedAt": "2026-12-27",
           "extractMode": "full_markdown",
           "disclaimer": "求职升学安全避坑指南（多源公开案例归纳），签约权益请结合高校就业中心指导核对"
         },
@@ -87630,7 +87630,7 @@
         "citation": {
           "sourceUrl": "https://www.xiaohongshu.com/explore/673c91a8000000001b02d4e1",
           "publishedAt": "2026-11-19",
-          "verifiedAt": "2026-12-20",
+          "verifiedAt": "2026-12-27",
           "extractMode": "search_snippet",
           "disclaimer": "社区个体实战复盘（近30天3篇同方向独立经验交叉印证），仅供参考，非官方硬门槛"
         },
@@ -87694,7 +87694,7 @@
         "citation": {
           "sourceUrl": "https://github.com/CS-BAOYAN/CS-BAOYAN-2026",
           "publishedAt": "2026-10-28",
-          "verifiedAt": "2026-12-20",
+          "verifiedAt": "2026-12-27",
           "extractMode": "full_markdown",
           "disclaimer": "开源社区协作复盘（近30天4篇同方向独立经验交叉印证），具体推免细则以本校及目标院校当年通知为准"
         },
@@ -87748,7 +87748,7 @@
         "citation": {
           "sourceUrl": "https://zhuanlan.zhihu.com/p/712839401",
           "publishedAt": "2026-11-05",
-          "verifiedAt": "2026-12-20",
+          "verifiedAt": "2026-12-27",
           "extractMode": "search_snippet",
           "disclaimer": "社区个体备考复盘，具体招生目录与参考书以当年研招网及院校官网公告为准"
         },
@@ -87801,7 +87801,7 @@
         "citation": {
           "sourceUrl": "https://www.xiaohongshu.com/explore/6728b4c2000000001a03f219",
           "publishedAt": "2026-11-08",
-          "verifiedAt": "2026-12-20",
+          "verifiedAt": "2026-12-27",
           "extractMode": "search_snippet",
           "disclaimer": "社区个体DIY申请复盘，录取要求以各高校官网当年最新招生简章为准"
         },
