@@ -9,6 +9,12 @@ const envFile = resolve(runtimeRoot, '.env.local');
 const previewDir = resolve(runtimeRoot, '.design-audit/visual-product');
 const publicUrlFile = resolve(root, '.public-preview-url.txt');
 const children = new Map();
+let tunnelUrl = '';
+let tunnelReadyAt = 0;
+let tunnelCheckedAt = 0;
+let tunnelFailures = 0;
+let checking = false;
+let tunnelChecking = false;
 
 const services = [
   {
@@ -25,11 +31,17 @@ const services = [
         args: [resolve(previewDir, 'server.mjs')],
       }]
     : []),
+  {
+    name: 'public',
+    url: 'http://127.0.0.1:8092/',
+    cwd: root,
+    args: [resolve(root, '_public-preview.mjs')],
+  },
 ];
 
-const isUp = async (url) => {
+const isUp = async (url, timeout = 1500) => {
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(1500) });
+    const response = await fetch(url, { signal: AbortSignal.timeout(timeout) });
     return response.ok;
   } catch {
     return false;
@@ -54,9 +66,11 @@ const startTunnel = () => {
     '-T',
     '-o', 'StrictHostKeyChecking=no',
     '-o', 'UserKnownHostsFile=NUL',
+    '-o', 'ConnectTimeout=15',
     '-o', 'ServerAliveInterval=30',
+    '-o', 'ServerAliveCountMax=3',
     '-o', 'ExitOnForwardFailure=yes',
-    '-R', '80:127.0.0.1:8091',
+    '-R', '80:127.0.0.1:8092',
     'nokey@localhost.run',
   ], {
     cwd: root,
@@ -64,26 +78,75 @@ const startTunnel = () => {
     windowsHide: true,
   });
   children.set('tunnel', child);
+  tunnelUrl = '';
+  tunnelReadyAt = 0;
+  tunnelCheckedAt = 0;
+  tunnelFailures = 0;
   let lastUrl = '';
   const readPublicUrl = (chunk) => {
     const text = chunk.toString().replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '');
     const match = text.match(/https:\/\/[a-z0-9-]+\.(?:app\.lhr\.life|lhr\.life)/i);
     if (match && match[0] !== lastUrl) {
       lastUrl = match[0];
+      tunnelUrl = lastUrl;
+      tunnelReadyAt = Date.now() + 8000;
+      tunnelCheckedAt = 0;
+      tunnelFailures = 0;
       writeFileSync(publicUrlFile, `${lastUrl}\n`, 'utf8');
     }
   };
   child.stdout.on('data', readPublicUrl);
   child.stderr.on('data', readPublicUrl);
-  child.once('exit', () => children.delete('tunnel'));
+  child.once('exit', () => {
+    children.delete('tunnel');
+    tunnelUrl = '';
+    tunnelReadyAt = 0;
+    tunnelCheckedAt = 0;
+    tunnelFailures = 0;
+  });
   child.once('error', () => children.delete('tunnel'));
 };
 
+const checkTunnel = async () => {
+  const tunnel = children.get('tunnel');
+  if (!tunnel || tunnelChecking || !tunnelUrl || Date.now() < tunnelReadyAt ||
+      Date.now() - tunnelCheckedAt < 20_000) return;
+  tunnelChecking = true;
+  tunnelCheckedAt = Date.now();
+  try {
+    if (await isUp(tunnelUrl, 30_000)) {
+      tunnelFailures = 0;
+      return;
+    }
+    if (children.get('tunnel') !== tunnel) return;
+    tunnelFailures += 1;
+    if (tunnelFailures >= 2) {
+      children.delete('tunnel');
+      tunnel.kill();
+    }
+  } finally {
+    tunnelChecking = false;
+  }
+};
+
 const ensureServices = async () => {
-  await Promise.all(services.map(async (service) => {
-    if (!(await isUp(service.url))) start(service);
-  }));
-  if (await isUp('http://127.0.0.1:8091/')) startTunnel();
+  if (checking) return;
+  checking = true;
+  try {
+    await Promise.all(services.map(async (service) => {
+      if (!(await isUp(service.url))) start(service);
+    }));
+    if (!(await isUp('http://127.0.0.1:8092/'))) return;
+
+    const tunnel = children.get('tunnel');
+    if (!tunnel) {
+      startTunnel();
+      return;
+    }
+    void checkTunnel();
+  } finally {
+    checking = false;
+  }
 };
 
 await ensureServices();
