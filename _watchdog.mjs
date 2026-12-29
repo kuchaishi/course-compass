@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -7,6 +7,7 @@ const root = dirname(fileURLToPath(import.meta.url));
 const runtimeRoot = resolve(root, '../course-compass-full/course-compass-main');
 const envFile = resolve(runtimeRoot, '.env.local');
 const previewDir = resolve(runtimeRoot, '.design-audit/visual-product');
+const publicUrlFile = resolve(root, '.public-preview-url.txt');
 const children = new Map();
 
 const services = [
@@ -47,10 +48,42 @@ const start = (service) => {
   child.once('error', () => children.delete(service.name));
 };
 
+const startTunnel = () => {
+  if (children.has('tunnel')) return;
+  const child = spawn('ssh', [
+    '-T',
+    '-o', 'StrictHostKeyChecking=no',
+    '-o', 'UserKnownHostsFile=NUL',
+    '-o', 'ServerAliveInterval=30',
+    '-o', 'ExitOnForwardFailure=yes',
+    '-R', '80:127.0.0.1:8091',
+    'nokey@localhost.run',
+  ], {
+    cwd: root,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+  });
+  children.set('tunnel', child);
+  let lastUrl = '';
+  const readPublicUrl = (chunk) => {
+    const text = chunk.toString().replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '');
+    const match = text.match(/https:\/\/[a-z0-9-]+\.(?:app\.lhr\.life|lhr\.life)/i);
+    if (match && match[0] !== lastUrl) {
+      lastUrl = match[0];
+      writeFileSync(publicUrlFile, `${lastUrl}\n`, 'utf8');
+    }
+  };
+  child.stdout.on('data', readPublicUrl);
+  child.stderr.on('data', readPublicUrl);
+  child.once('exit', () => children.delete('tunnel'));
+  child.once('error', () => children.delete('tunnel'));
+};
+
 const ensureServices = async () => {
   await Promise.all(services.map(async (service) => {
     if (!(await isUp(service.url))) start(service);
   }));
+  if (await isUp('http://127.0.0.1:8091/')) startTunnel();
 };
 
 await ensureServices();

@@ -1,4 +1,5 @@
 /node_modules/
+.public-preview-url.txt
 /_research/
 .env
 .env.local

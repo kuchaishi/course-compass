@@ -14,6 +14,8 @@ const PAGE_META = {
   conflict: "冲突海图",
   tech: "引擎与技术"
 };
+const API_BASE = String(window.CC_API_BASE || "").replace(/\/+$/, "");
+const apiUrl = (path) => /^https?:\/\//i.test(path) ? path : `${API_BASE}${path}`;
 
 const PATH_DIAGNOSIS = {
   abroad: {
@@ -1426,7 +1428,7 @@ const engineAbroadMatch = (programId) => {
   return { program, result, profile: effectiveProfile };
 };
 const streamEngineLlm = async (endpoint, payload) => {
-  const response = await fetch(endpoint, {
+  const response = await fetch(apiUrl(endpoint), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...payload, stream: true }),
@@ -5713,7 +5715,7 @@ document.addEventListener("DOMContentLoaded", () => {
       headers["Content-Type"] = "application/json";
       options.body = JSON.stringify(body);
     }
-    const response = await fetch(`/api/${route}`, options);
+    const response = await fetch(apiUrl(`/api/${route}`), options);
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || "本机账号服务暂不可用");
     return result;
@@ -6065,7 +6067,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 100000);
-      const response = await fetch("/api/copilot/chat", {
+      const response = await fetch(apiUrl("/api/copilot/chat"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
@@ -7871,7 +7873,7 @@ document.addEventListener("DOMContentLoaded", () => {
       void (async () => {
         try {
           const legacy = engineStateFromVisual();
-          const response = await fetch("/api/abroad/llm/outline", {
+          const response = await fetch(apiUrl("/api/abroad/llm/outline"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ programId, useCloud: true, profile: match.profile, abroadPrefs: legacy.abroadPrefs || {} }),
@@ -8257,7 +8259,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (host) host.innerHTML = `<p class="muted">正在检索全量岗位仓…</p>`;
       void (async () => {
         try {
-          const response = await fetch(`/api/employment/warehouse/search?${params}`);
+          const response = await fetch(apiUrl(`/api/employment/warehouse/search?${params}`));
           if (!response.ok) throw new Error("UNAVAILABLE");
           const data = await response.json();
           const items = data.items || [];
@@ -8278,7 +8280,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (host) host.innerHTML = `<p class="muted">正在全网检索公开岗位…</p>`;
       void (async () => {
         try {
-          const response = await fetch("/api/employment/live/web-jobs", {
+          const response = await fetch(apiUrl("/api/employment/live/web-jobs"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ query, city: "", jobType: "", major: profileBasics?.major || profileDraft?.major || "", limit: 8 })
@@ -8334,7 +8336,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (host) host.innerHTML = `<p class="muted">正在检索高校官网公开页面…</p>`;
       void (async () => {
         try {
-          const response = await fetch("/api/abroad/live-lookup", {
+          const response = await fetch(apiUrl("/api/abroad/live-lookup"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ query }),
