@@ -6,6 +6,7 @@
     "node": ">=22.5.0"
   },
   "scripts": {
+    "watchdog": "node _watchdog.mjs",
     "firecrawl:serve": "node _firecrawl-local-serve.mjs",
     "crawl:experiences": "node _crawl-experiences.mjs",
     "crawl:abroad": "node _crawl-abroad.mjs --manifest docs/sdd/study-abroad/reviewed-programs.json",
