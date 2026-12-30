@@ -4,7 +4,10 @@ import { runUnifiedWebSearch } from '../../_web-search-api.mjs';
 const handler = createEmploymentLlmHandler({ webSearchFn: runUnifiedWebSearch });
 const rateBuckets = new Map();
 
-function isAllowedOrigin(origin) {
+function isAllowedOrigin(origin, host) {
+  try {
+    if (new URL(origin).host.toLowerCase() === String(host || '').toLowerCase()) return true;
+  } catch {}
   return origin === 'https://kuchaishi.github.io'
     || /^https:\/\/course-compass-[a-z0-9-]+\.vercel\.app$/i.test(origin)
     || /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/i.test(origin);
@@ -28,7 +31,7 @@ function rateLimited(request) {
 
 export default async function copilotChat(request, response) {
   const origin = String(request.headers.origin || '').trim().replace(/\/+$/, '');
-  const corsOrigin = isAllowedOrigin(origin) ? origin : '';
+  const corsOrigin = isAllowedOrigin(origin, request.headers.host) ? origin : '';
   if (corsOrigin) {
     response.setHeader('Access-Control-Allow-Origin', corsOrigin);
     response.setHeader('Vary', 'Origin');

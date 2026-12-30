@@ -7873,7 +7873,7 @@ document.addEventListener("DOMContentLoaded", () => {
       void (async () => {
         try {
           const legacy = engineStateFromVisual();
-          const response = await fetch(apiUrl("/api/abroad/llm/outline"), {
+          const response = await fetch(apiUrl("/api/abroad/llm/sop-outline"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ programId, useCloud: true, profile: match.profile, abroadPrefs: legacy.abroadPrefs || {} }),

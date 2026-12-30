@@ -1,6 +1,10 @@
 {
+  "outputDirectory": "site",
   "functions": {
     "api/copilot/chat.mjs": {
+      "maxDuration": 60
+    },
+    "api/[...path].mjs": {
       "maxDuration": 60
     }
   }
