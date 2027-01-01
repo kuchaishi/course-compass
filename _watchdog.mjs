@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
-import { existsSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -9,12 +9,21 @@ const envFile = resolve(runtimeRoot, '.env.local');
 const previewDir = resolve(runtimeRoot, '.design-audit/visual-product');
 const publicUrlFile = resolve(root, '.public-preview-url.txt');
 const children = new Map();
-let tunnelUrl = '';
-let tunnelReadyAt = 0;
-let tunnelCheckedAt = 0;
-let tunnelFailures = 0;
 let checking = false;
-let tunnelChecking = false;
+
+const findTunnelmole = () => {
+  const cacheRoot = resolve(process.env.LOCALAPPDATA || '', 'pnpm-cache', 'dlx');
+  if (!existsSync(cacheRoot)) return '';
+  for (const cacheId of readdirSync(cacheRoot)) {
+    const idDir = join(cacheRoot, cacheId);
+    if (!existsSync(idDir)) continue;
+    for (const installId of readdirSync(idDir)) {
+      const entry = join(idDir, installId, 'node_modules', 'tunnelmole', 'dist', 'bin', 'tunnelmole.js');
+      if (existsSync(entry)) return entry;
+    }
+  }
+  return '';
+};
 
 const services = [
   {
@@ -62,7 +71,9 @@ const start = (service) => {
 
 const startTunnel = () => {
   if (children.has('tunnel')) return;
-  const child = spawn('ssh', [
+  const tunnelmole = findTunnelmole();
+  const command = tunnelmole ? process.execPath : 'ssh';
+  const args = tunnelmole ? [tunnelmole, '8092'] : [
     '-T',
     '-o', 'StrictHostKeyChecking=no',
     '-o', 'UserKnownHostsFile=NUL',
@@ -72,61 +83,26 @@ const startTunnel = () => {
     '-o', 'ExitOnForwardFailure=yes',
     '-R', '80:127.0.0.1:8092',
     'nokey@localhost.run',
-  ], {
+  ];
+  const child = spawn(command, args, {
     cwd: root,
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
   });
   children.set('tunnel', child);
-  tunnelUrl = '';
-  tunnelReadyAt = 0;
-  tunnelCheckedAt = 0;
-  tunnelFailures = 0;
   let lastUrl = '';
   const readPublicUrl = (chunk) => {
     const text = chunk.toString().replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '');
-    const match = text.match(/https:\/\/[a-z0-9-]+\.(?:app\.lhr\.life|lhr\.life)/i);
+    const match = text.match(/https:\/\/[a-z0-9-]+\.(?:app\.lhr\.life|lhr\.life|tunnelmole\.net)/i);
     if (match && match[0] !== lastUrl) {
       lastUrl = match[0];
-      tunnelUrl = lastUrl;
-      tunnelReadyAt = Date.now() + 8000;
-      tunnelCheckedAt = 0;
-      tunnelFailures = 0;
       writeFileSync(publicUrlFile, `${lastUrl}\n`, 'utf8');
     }
   };
   child.stdout.on('data', readPublicUrl);
   child.stderr.on('data', readPublicUrl);
-  child.once('exit', () => {
-    children.delete('tunnel');
-    tunnelUrl = '';
-    tunnelReadyAt = 0;
-    tunnelCheckedAt = 0;
-    tunnelFailures = 0;
-  });
+  child.once('exit', () => children.delete('tunnel'));
   child.once('error', () => children.delete('tunnel'));
-};
-
-const checkTunnel = async () => {
-  const tunnel = children.get('tunnel');
-  if (!tunnel || tunnelChecking || !tunnelUrl || Date.now() < tunnelReadyAt ||
-      Date.now() - tunnelCheckedAt < 20_000) return;
-  tunnelChecking = true;
-  tunnelCheckedAt = Date.now();
-  try {
-    if (await isUp(tunnelUrl, 30_000)) {
-      tunnelFailures = 0;
-      return;
-    }
-    if (children.get('tunnel') !== tunnel) return;
-    tunnelFailures += 1;
-    if (tunnelFailures >= 2) {
-      children.delete('tunnel');
-      tunnel.kill();
-    }
-  } finally {
-    tunnelChecking = false;
-  }
 };
 
 const ensureServices = async () => {
@@ -141,9 +117,7 @@ const ensureServices = async () => {
     const tunnel = children.get('tunnel');
     if (!tunnel) {
       startTunnel();
-      return;
     }
-    void checkTunnel();
   } finally {
     checking = false;
   }
